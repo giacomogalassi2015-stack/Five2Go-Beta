@@ -1993,12 +1993,13 @@ window.initPendingMaps = function() {
         const map = L.map(item.id, {
             zoomControl: false, scrollWheelZoom: false, dragging: false,
             touchZoom: false, doubleClickZoom: false, boxZoom: false,
-            tap: false, attributionControl: false, keyboard: false
+            tap: false, keyboard: false
         });
         map.dragging.disable(); map.touchZoom.disable(); map.doubleClickZoom.disable();
         if (map.tap) map.tap.disable();
 
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20 }).addTo(map);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+        map.attributionControl.setPrefix(false);
 
         new L.GPX(item.gpx, {
             async: true,
@@ -2702,8 +2703,8 @@ window.initBusMap = function(fermate) {
     const map = L.map('bus-map', { zoomControl: false }).setView([44.1000, 9.7385], 13);
     window.currentBusMap = map;
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        attribution: '© OpenStreetMap, © CARTO', subdomains: 'abcd', maxZoom: 20,
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>', maxZoom: 19,
     }).addTo(map);
 
     const busIcon = L.divIcon({
@@ -2896,14 +2897,10 @@ window.loadAllStops = async function() {
     if (!window._busConnMap) {
         selPart.innerHTML = `<option value="" disabled selected>⏳ Caricamento orari...</option>`;
         selPart.disabled  = true;
-        const { data: allOrari, error: errOrari } = await window.supabaseClient.from('Orari_bus').select('ID_FERMATA, ID_CORSA');
-        if (!errOrari && allOrari) {
-            const map = new Map();
-            for (const row of allOrari) {
-                if (!map.has(row.ID_FERMATA)) map.set(row.ID_FERMATA, new Set());
-                map.get(row.ID_FERMATA).add(row.ID_CORSA);
-            }
-            window._busConnMap = map;
+        // Corse in vigore oggi per ogni fermata (una riga per fermata, niente limite delle 1000 righe)
+        const { data: conn, error: errConn } = await window.supabaseClient.rpc('fermate_collegate', { p_data: window._oggiISO() });
+        if (!errConn && conn) {
+            window._busConnMap = new Map(conn.map(r => [r.id_fermata, new Set(r.corse)]));
         }
         selPart.disabled = false;
     }
@@ -2965,6 +2962,12 @@ window.flashInputFeedback = function(elementId) {
 // ─────────────────────────────────────────────────────────────────────────
 //  TRANSPORT SEARCH (bus + traghetto)
 // ─────────────────────────────────────────────────────────────────────────
+// Data di oggi in formato YYYY-MM-DD (ora locale, non UTC)
+window._oggiISO = function() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 window.eseguiRicercaBus = async function() {
     const selPartenza = document.getElementById('selPartenza');
     const selArrivo   = document.getElementById('selArrivo');
@@ -2989,8 +2992,10 @@ window.eseguiRicercaBus = async function() {
     list.innerHTML = '';
     setTimeout(() => resultsContainer.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
 
-    const { data, error } = await window.supabaseClient.rpc('trova_bus', {
+    // trova_bus_v2: usa solo le corse valide nella data scelta (colonne VALIDO_DAL / VALIDO_AL di Corse_bus)
+    const { data, error } = await window.supabaseClient.rpc('trova_bus_v2', {
         p_partenza_id: partenzaId, p_arrivo_id: arrivoId, p_orario_min: selOra.value, p_is_festivo: isFestivo,
+        p_data: selData.value,
     });
 
     if (error || !data?.length) {

@@ -599,14 +599,14 @@ window._mapInit = async function() {
     mapEl.style.bottom = '0';
 
     const map = L.map('map-leaflet', {
-        zoomControl: false, attributionControl: false,
+        zoomControl: false,
         scrollWheelZoom: true, tap: true,
     }).setView(MAP_CENTER, MAP_ZOOM);
 
     window._mapLeaflet = map;
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        maxZoom:19, subdomains:'abcd'
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
     }).addTo(map);
 
     // Zoom controls dentro la mappa visibile, margine dal basso
