@@ -1161,9 +1161,13 @@
 <script src="js/features.js"></script>
 <script src="js/app.js"></script>
 
-<a href="#" id="ghost-cookie-btn" class="lb-cs-settings-link hidden"></a>
-<script type="text/javascript" src="https://app.legalblink.it/api/scripts/lb_cs.js"></script>
-<script id="lb_cs" type="text/javascript">lb_cs("6973df3d9398e90022bdb48d");</script>
+<!-- Banner cookie LegalBlink (nuovo CMP, dicembre 2026): il vecchio lb_cs.js leggeva
+     una configurazione senza la categoria statistiche, quindi GA non riceveva mai il consenso. -->
+<a href="#" id="ghost-cookie-btn" data-lb="c-settings" class="hidden"></a>
+<script type="text/javascript" src="https://app.legalblink.it/api/scripts/cmp/loader.js"
+  data-license-id="6973df3d9398e90022bdb48d"
+  data-blocking-mode="auto"
+  data-consent-mode="true"></script>
 
 <script>
 // ── Registrazione Service Worker ──────────────────────────────────────────
