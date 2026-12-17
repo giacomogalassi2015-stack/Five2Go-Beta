@@ -9,6 +9,22 @@
          (CDN, font, tile server, API). Riduce il data leakage cross-origin. -->
     <meta name="referrer" content="strict-origin-when-cross-origin">
 
+    <!-- Google Analytics (G-0L8KBD0G5W), dichiarato nella Cookie Policy LegalBlink.
+         Consent Mode v2: tutto negato di default, nessun cookie finché il visitatore
+         non accetta dal banner LegalBlink (che aggiorna il consenso). -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('consent', 'default', {
+        analytics_storage: 'denied', ad_storage: 'denied',
+        ad_user_data: 'denied', ad_personalization: 'denied',
+        wait_for_update: 500
+      });
+      gtag('js', new Date());
+      gtag('config', 'G-0L8KBD0G5W');
+    </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-0L8KBD0G5W"></script>
+
     <!-- PWA Manifest + meta cross-browser
          href RELATIVO: con path assoluto (/manifest.json) il file risulta 404
          quando l'app è servita da un sottopercorso (es. GitHub Pages). -->

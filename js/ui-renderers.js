@@ -332,10 +332,10 @@ window.spiaggiaRenderer = function(item) {
     const lat = item.lat_sp; const lon = item.long_sp;
     const imgUrl = nomeIT ? window.getSmartUrl(nomeIT, '', 600) : null;
 
-    const wlItem = { wl_id: String(item.id), wl_type: 'spiaggia', wl_name: nome, wl_sub: paesi, wl_modal_type: 'Spiagge', wl_modal_payload: safeObj };
+    const wlItem = { wl_id: String(item.POI_ID || item.id || nomeIT), wl_type: 'spiaggia', wl_name: nome, wl_sub: paesi, wl_modal_type: 'Spiagge', wl_modal_payload: safeObj };
 
     return renderMasterCard({
-        id: item.id,
+        id: item.POI_ID || item.id,
         onClick: `openModal('Spiagge', '${safeObj}')`,
         label: `${tipo} • ${paesi}`,
         title: nome,

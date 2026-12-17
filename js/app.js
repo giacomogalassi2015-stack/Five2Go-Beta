@@ -295,7 +295,8 @@ const _VIEW_RENDERERS = {
     outdoor: () => renderSubMenu([
         { label: window.t('menu_monu'),  table: 'Attrazioni', icon: 'attractions',  color: 'blue'  },
         { label: window.t('menu_beach'), table: 'Spiagge',    icon: 'beach_access', color: 'blue'  },
-        { label: window.t('menu_trail'), table: 'Sentieri',   icon: 'hiking',       color: 'green' },
+        { label: window.t('menu_trail'), table: 'Sentieri',   icon: 'hiking',       color: 'green',
+          note: window._isTrailWinter() ? window.t('trail_badge_winter') : '' },
     ], 'Attrazioni'),
 
    
@@ -613,6 +614,7 @@ window.renderSubMenu = function(options, defaultTable) {
             </div>
             <div class="flex-1 min-w-0">
                 <h3 class="font-bold text-slate-800 text-base">${opt.label}</h3>
+                ${opt.note ? `<p class="mt-1 text-xs font-semibold text-amber-700 flex items-center gap-1"><span class="material-icons text-sm">warning_amber</span>${opt.note}</p>` : ''}
             </div>
             <span class="material-icons text-slate-300 text-lg shrink-0">chevron_right</span>
         </button>`;
@@ -884,6 +886,7 @@ window.loadTableData = async function(tableName, btnEl) {
             break;
         case 'Sentieri':
             renderHorizontalFilterView(data, 'difficolta_cai', subContent, window.sentieroRenderer);
+            subContent.querySelector('#dynamic-list')?.insertAdjacentHTML('beforebegin', window._trailNoticeHtml());
             break;
         case 'Farmacie':
             subContent.innerHTML = `<div class="flex flex-col gap-3 animate-fade pt-2">
@@ -2962,6 +2965,33 @@ window.flashInputFeedback = function(elementId) {
 // ─────────────────────────────────────────────────────────────────────────
 //  TRANSPORT SEARCH (bus + traghetto)
 // ─────────────────────────────────────────────────────────────────────────
+// Sentieri: avviso invernale da novembre a marzo (si ripete ogni anno)
+window._isTrailWinter = function() { const m = new Date().getMonth(); return m >= 10 || m <= 2; };
+
+// Riquadro in testa alla lista Sentieri: il sito non segue le chiusure, link allo stato ufficiale del Parco
+window._trailNoticeHtml = function() {
+    const winter = window._isTrailWinter() ? `<strong class="block mb-1">${window.t('trail_notice_winter')}</strong>` : '';
+    return `<div class="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex gap-3">
+        <span class="material-icons text-amber-600 shrink-0">warning_amber</span>
+        <div>${winter}${window.t('trail_notice')}
+            <a href="https://www.parconazionale5terre.it/rete-sentieristica.php" target="_blank" rel="noopener"
+               class="mt-2 inline-flex items-center gap-1 font-bold text-amber-800 underline">${window.t('trail_notice_link')}<span class="material-icons text-sm">open_in_new</span></a>
+        </div>
+    </div>`;
+};
+
+// Battelli: la data è fuori da tutti i periodi di servizio caricati (ferry_validity_periods)?
+window._ferryPeriods = null;
+window._isFerryOutOfSeason = async function(isoDate) {
+    if (!window._ferryPeriods) {
+        const { data, error } = await window.supabaseClient.from('ferry_validity_periods').select('start_date, end_date, extra_dates');
+        if (error || !data) return false;
+        window._ferryPeriods = data;
+    }
+    return !window._ferryPeriods.some(p =>
+        (isoDate >= p.start_date && isoDate <= p.end_date) || (p.extra_dates || []).includes(isoDate));
+};
+
 // Data di oggi in formato YYYY-MM-DD (ora locale, non UTC)
 window._oggiISO = function() {
     const d = new Date();
@@ -3054,7 +3084,17 @@ window.eseguiRicercaTraghetto = async function() {
     });
 
     if (error || !data?.length) {
-        // ── Caso 2: diagnostica — la fermata è servita oggi? ──
+        // ── Caso 2: fuori stagione — nessun periodo di servizio copre la data ──
+        if (await window._isFerryOutOfSeason(selData.value)) {
+            nextCard.innerHTML = `<div class="text-center py-6 text-white">
+                <div class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-3 backdrop-blur-sm border border-white/30">
+                    <span class="material-icons text-3xl">ac_unit</span>
+                </div>
+                <div class="opacity-90 text-sm px-4 leading-relaxed">${window.t('ferry_winter')}</div>
+            </div>`;
+            return;
+        }
+        // ── Caso 3: diagnostica — la fermata è servita oggi? ──
         // Rifacciamo la query con orario 00:00 per capire se esistono
         // corse in QUALUNQUE momento della giornata per questa tratta.
         const { data: allDay } = await window.supabaseClient.rpc('next_departures', {

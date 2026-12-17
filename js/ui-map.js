@@ -650,7 +650,7 @@ window._mapLoadData = async function() {
         const spiagge = (spRes.data || [])
             .filter(s => s.lat_sp && s.long_sp)
             .map(s => ({
-                id:          s.id,
+                id:          'sp-' + (s.POI_ID || s.id),
                 nome:        window.dbCol(s, 'Nome') || s.Nome || 'Spiaggia',
                 borgo:       window.dbCol(s, 'Paesi') || s.Paesi || '',
                 categoria:   'spiaggia',
@@ -664,7 +664,7 @@ window._mapLoadData = async function() {
         const attrazioni = (atRes.data || [])
             .filter(a => a.lat_at && a.long_at)
             .map(a => ({
-                id:          a.POI_ID || a.id,
+                id:          'at-' + (a.POI_ID || a.id),
                 nome:        window.dbCol(a, 'Attrazioni') || window.dbCol(a, 'Titolo') || 'Attrazione',
                 borgo:       window.dbCol(a, 'Paese') || a.Paese || '',
                 categoria:   'attrazione',
@@ -781,7 +781,7 @@ window._mapUpdateListFromBounds = function() {
             html += `
             <div class="place-card bg-white rounded-[1.25rem] border border-slate-100 shadow-soft overflow-hidden cursor-pointer flex mb-2"
                 style="animation: popIn 0.3s ${i * 0.04}s cubic-bezier(0.2,0.8,0.2,1) both;"
-                onclick="window.mapFocusItem(${item.id})">
+                onclick="window.mapFocusItem('${item.id}')">
                 <div class="w-1.5 flex-shrink-0 rounded-l-[1.25rem]"
                     style="background:linear-gradient(to bottom, ${cfg.markerBorder}, ${cfg.color}80);"></div>
                 <div class="flex items-center justify-center w-12 flex-shrink-0 py-3.5" style="background:${cfg.markerBg};">
