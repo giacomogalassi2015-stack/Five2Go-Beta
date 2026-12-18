@@ -45,10 +45,11 @@ window.getModalContent = function(type, payload, item) {
     const desc = esc(window.dbCol(item, 'Descrizioni') || window.t('desc_missing')); 
     
     const imgUrl = window.getSmartUrl(nomeIT, '', 600);
+    const cover = window._restaurantCover(nomeIT);
 
     contentHtml = `
         <div class="relative h-72 w-full bg-slate-200">
-            <img src="${imgUrl}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\'material-icons text-5xl text-slate-400\'>restaurant</span>'">
+            <img src="${imgUrl}" loading="lazy" class="w-full h-full object-cover" onerror="${cover ? `this.onerror=null;this.src='${cover}'` : ''};${cover ? 'return;' : ''}this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\\'material-icons text-5xl text-slate-400\\'>restaurant</span>'">
             <div class="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent pointer-events-none"></div>
             <div class="absolute bottom-0 left-0 p-6 w-full">
                 <h2 class="text-3xl font-serif font-bold text-white mb-2 leading-tight shadow-black drop-shadow-md">${nome}</h2>
@@ -72,7 +73,7 @@ window.getModalContent = function(type, payload, item) {
 
         contentHtml = `
             <div class="relative h-72 w-full bg-slate-200">
-                <img src="${bigImg}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\'material-icons text-5xl text-slate-400\'>lunch_dining</span>'">
+                <img src="${bigImg}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\\'material-icons text-5xl text-slate-400\\'>lunch_dining</span>'">
                 <div class="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent pointer-events-none"></div>
                 <div class="absolute bottom-0 left-0 p-6 w-full">
                     <h2 class="text-3xl font-serif font-bold text-white mb-2 leading-tight shadow-black drop-shadow-md">${nome}</h2>
@@ -208,17 +209,19 @@ window.getModalContent = function(type, payload, item) {
     const esc = window.escapeHtml || (s => s);
 
     const nome = esc(window.dbCol(item, 'nome') || item.Titolo || 'Dettagli Sentiero');
-   const desc = window.dbCol(item, 'Descrizione') || window.dbCol(item, 'descrizione') || window.t('desc_missing');
-
-    const dist = item.distanza_km ? item.distanza_km + ' km' : (item.Distanza || '--');
-    const dur  = item.durata_minuti ? item.durata_minuti + ' min' : (item.Durata || '--');
-    const diff = item.Tag || item.Difficolta || item.difficolta_cai || 'Medio';
-
-    let diffColor = 'text-yellow-600 bg-yellow-50 border-yellow-100';
-    if (diff.toLowerCase().includes('facile') || diff.toLowerCase().includes('turistic'))
-        diffColor = 'text-green-600 bg-green-50 border-green-100';
-    if (diff.toLowerCase().includes('esperto') || diff.toLowerCase().includes('difficile'))
-        diffColor = 'text-red-600 bg-red-50 border-red-100';
+    const desc = window.dbCol(item, 'Descrizione') || window.dbCol(item, 'descrizione') || '';
+    const f = window._trailFacts(item);
+    const safeObj = encodeURIComponent(JSON.stringify(item)).replace(/'/g, "%27");
+    const stat = (icon, value, label) => `
+                    <div class="flex flex-col items-center text-center px-1 min-w-0">
+                        <span class="material-icons text-ct-sage text-xl mb-1">${icon}</span>
+                        <span class="text-[13px] font-extrabold text-slate-700 leading-tight">${esc(value)}</span>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase mt-1">${label}</span>
+                    </div>`;
+    const action = (icon, label, onclick, color) => `
+                    <button onclick="${onclick}" class="flex-1 min-h-[44px] px-3 py-2.5 rounded-2xl border ${color} flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wide active:scale-95 transition-all touch-manipulation">
+                        <span class="material-icons text-sm">${icon}</span>${label}
+                    </button>`;
 
     contentHtml = `
         <div class="relative w-full bg-white min-h-[400px]">
@@ -238,37 +241,30 @@ window.getModalContent = function(type, payload, item) {
             </div>
 
             <div class="px-6 relative z-20 -mt-8">
-                <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/60 p-4 border border-slate-100 grid grid-cols-3 divide-x divide-slate-100">
-                    <div class="flex flex-col items-center justify-center text-center px-1">
-                        <span class="material-icons text-ct-sage text-xl mb-1">schedule</span>
-                        <span class="text-sm font-extrabold text-slate-700 leading-none">${dur}</span>
-                        <span class="text-[11px] font-bold text-slate-400 uppercase mt-1">${window.t('trail_duration_label')}</span>
-                    </div>
-                    <div class="flex flex-col items-center justify-center text-center px-1">
-                        <span class="material-icons text-ct-sage text-xl mb-1">straighten</span>
-                        <span class="text-sm font-extrabold text-slate-700 leading-none">${dist}</span>
-                        <span class="text-[11px] font-bold text-slate-400 uppercase mt-1">${window.t('trail_length_label')}</span>
-                    </div>
-                    <div class="flex flex-col items-center justify-center text-center px-1">
-                        <span class="material-icons text-ct-sage text-xl mb-1">signal_cellular_alt</span>
-                        <span class="text-sm font-extrabold text-slate-700 leading-none truncate w-full">${diff.slice(0,8)}</span>
-                        <span class="text-[11px] font-bold text-slate-400 uppercase mt-1">${window.t('trail_level_label')}</span>
-                    </div>
+                <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/60 px-2 py-4 border border-slate-100 grid grid-cols-4 divide-x divide-slate-100">
+                    ${stat('schedule', f.durata, window.t('trail_duration_label'))}
+                    ${stat('straighten', f.dist, window.t('trail_length_label'))}
+                    ${stat('trending_up', f.salita, window.t('ascent'))}
+                    ${stat('hiking', f.livello, window.t('trail_level_label'))}
                 </div>
             </div>
 
             <div class="p-6 pt-8">
+                ${item.gpx_url ? `<div class="flex gap-2 mb-4">
+                    ${item.POI_ID ? action('map', window.t('trail_btn_onmap'), `window._dismissModal(this.closest('.fixed')); window.openTrailOnMap('${item.POI_ID}')`, 'text-ct-shore border-ct-shore/40 active:bg-ct-shore active:text-white') : ''}
+                    ${action('route', window.t('gps_track'), `window.openTechMap('${safeObj}')`, 'text-ct-sage border-ct-sage/40 active:bg-ct-sage active:text-white')}
+                </div>` : ''}
                 ${item.accesso ? `<div class="mb-6">${window._trailAccessHtml(item)}</div>` : ''}
 
-                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 border-b border-slate-100 pb-2">
+                ${desc ? `<h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 border-b border-slate-100 pb-2">
                     ${window.t('trail_desc_label')}
                 </h3>
-                <div class="prose prose-slate prose-p:text-slate-600 prose-p:text-lg prose-p:leading-relaxed text-justify">
+                <div class="prose prose-slate prose-p:text-slate-600 prose-p:text-lg prose-p:leading-relaxed text-justify mb-8">
                     ${desc}
-                </div>
+                </div>` : ''}
 
                 <!-- Sezione Regole -->
-                <div class="mt-8 pt-6 border-t border-slate-100">
+                <div class="pt-2">
                     <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 pb-2 border-b border-slate-100">
                         ${window.t('trail_rules_title')}
                     </h3>
@@ -319,7 +315,7 @@ window.getModalContent = function(type, payload, item) {
             </div>
         </div>
     `;
-    return { html: contentHtml, class: 'bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl overflow-hidden relative max-h-[85vh] overflow-y-auto' };
+    return { html: contentHtml, class: '' };
 }
 
     // --- SPIAGGE ---
@@ -338,7 +334,7 @@ window.getModalContent = function(type, payload, item) {
         
         contentHtml = `
             <div class="relative h-72 w-full bg-slate-200">
-                <img src="${imgUrl}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\'material-icons text-5xl text-slate-400\'>beach_access</span>'">
+                <img src="${imgUrl}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\\'material-icons text-5xl text-slate-400\\'>beach_access</span>'">
                 <div class="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent pointer-events-none"></div>
                 <div class="absolute bottom-0 left-0 p-6 w-full">
                     <h2 class="text-3xl font-serif font-bold text-white mb-2 leading-tight shadow-black drop-shadow-md">${nome}</h2>
@@ -364,7 +360,7 @@ window.getModalContent = function(type, payload, item) {
 
         contentHtml = `
             ${img ? 
-            `<div class="h-64 w-full relative bg-slate-200"><img src="${img}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\'material-icons text-5xl text-slate-400\'>attractions</span>'"><div class="absolute inset-0 bg-gradient-to-t from-slate-900/70 to-transparent pointer-events-none"></div></div>` : 
+            `<div class="h-64 w-full relative bg-slate-200"><img src="${img}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\\'material-icons text-5xl text-slate-400\\'>attractions</span>'"><div class="absolute inset-0 bg-gradient-to-t from-slate-900/70 to-transparent pointer-events-none"></div></div>` : 
             `<div class="py-8 bg-slate-100 flex justify-center border-b border-slate-200"><span class="material-icons text-6xl text-slate-400">attractions</span></div>`}
 
             <div class="p-8 ${img ? '-mt-12 relative z-10' : ''}">

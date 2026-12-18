@@ -620,12 +620,12 @@ window.openTechMap = function(safeObj) {
                                 <div class="flex flex-col items-center justify-center text-center py-3">
                                     <span class="material-icons text-slate-300 text-lg mb-1">keyboard_arrow_up</span>
                                     <div class="text-xl font-bold text-slate-700 leading-none">${alt_max}<span class="text-[11px] text-slate-400 font-normal ml-0.5">m</span></div>
-                                    <div class="text-[11px] uppercase font-bold text-slate-400 mt-1.5">Massima</div>
+                                    <div class="text-[11px] uppercase font-bold text-slate-400 mt-1.5">${window.t('alt_max')}</div>
                                 </div>
                                 <div class="flex flex-col items-center justify-center text-center py-3">
                                     <span class="material-icons text-slate-300 text-lg mb-1">keyboard_arrow_down</span>
                                     <div class="text-xl font-bold text-slate-700 leading-none">${alt_min}<span class="text-[11px] text-slate-400 font-normal ml-0.5">m</span></div>
-                                    <div class="text-[11px] uppercase font-bold text-slate-400 mt-1.5">Minima</div>
+                                    <div class="text-[11px] uppercase font-bold text-slate-400 mt-1.5">${window.t('alt_min')}</div>
                                 </div>
                             </div>
                         </div>

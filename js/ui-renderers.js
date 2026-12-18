@@ -124,7 +124,7 @@ function getCandyBtn(icon, label, color, onclick) {
 //    - SENZA immagine: sfondo gradiente con icona grande + titolo sotto
 //  La barra azioni in basso ha: chip paese (sinistra) + bottoni (destra)
 // ───────────────────────────────────────────────────────────────────────
-function renderMasterCard({ id, onClick, label, title, subText, image, iconFallback, themeColor, buttonsHtml, heartOverlayHtml }) {
+function renderMasterCard({ id, onClick, label, title, subText, image, imageFallback, iconFallback, themeColor, buttonsHtml, heartOverlayHtml }) {
     const esc = window.escapeHtml || (s => s);
     title = esc(title); subText = esc(subText); label = esc(label);
 
@@ -132,8 +132,8 @@ function renderMasterCard({ id, onClick, label, title, subText, image, iconFallb
         return `
         <div class="bg-white rounded-2xl shadow-soft overflow-hidden flex flex-col relative group cursor-pointer hover:shadow-lg transition-all duration-300 active:scale-[0.98] active:shadow-sm touch-manipulation border border-slate-100/30 master-card"
             data-card-id="${id}" onclick="${onClick}">
-            <div class="master-card-img w-full relative overflow-hidden shrink-0">
-                <img src="${image}" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" alt="${title}">
+            <div class="master-card-img w-full relative overflow-hidden shrink-0 bg-ct-service-light">
+                <img src="${image}" onerror="${imageFallback ? `this.onerror=null;this.src='${imageFallback}'` : 'this.remove()'}" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" alt="${title}">
                 <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"></div>
                 ${heartOverlayHtml || ''}
                 <div class="absolute bottom-0 left-0 right-0 p-4 z-10">
@@ -231,9 +231,9 @@ function renderWineCard({ id, onClick, typeLabel, title, producer, grapes, theme
 }
 
 // UTILITY CARD — Layout compatto per farmacie e numeri utili (icona + nome + telefono)
-function renderUtilityCard({ id, icon, title, subtitle, phone, color }) {
+function renderUtilityCard({ id, icon, title, subtitle, phone, color, note }) {
     const esc = window.escapeHtml || (s => s);
-    title = esc(title); subtitle = esc(subtitle);
+    title = esc(title); subtitle = esc(subtitle); note = esc(note || '');
     const iconColors = {
         'green':  'bg-ct-health-light text-ct-health',
         'blue':   'bg-ct-service-light text-ct-service',
@@ -250,12 +250,22 @@ function renderUtilityCard({ id, icon, title, subtitle, phone, color }) {
         <div class="flex-1 min-w-0">
             <h3 class="font-bold text-primary text-sm truncate">${title}</h3>
             <p class="text-[11px] font-bold uppercase text-slate-400 tracking-wide truncate">${subtitle}</p>
+            ${note ? `<p class="text-xs text-slate-500 leading-snug mt-1">${note}</p>` : ''}
         </div>
         ${phone ? `<button onclick="window.location.href='tel:${phone}'" class="ml-3 w-11 h-11 rounded-2xl border border-ct-sage/40 flex items-center justify-center text-ct-sage active:bg-ct-sage active:text-white active:scale-95 transition-all duration-300 touch-manipulation cursor-pointer"><span class="material-icons text-xl">call</span></button>` : ''}
     </div>`;
 }
 
 // --- RENDERERS ---
+
+// Illustrazioni usate finché su Cloudinary non c'è la foto vera del locale:
+// appena la foto viene caricata (stesso nome del ristorante) prende il loro posto.
+const RESTAURANT_COVERS = {
+    'Fuori Rotta':             './icons/cover-fuori-rotta.svg',
+    'Il Grottino':             './icons/cover-il-grottino.svg',
+    'La Cantina del Macellaio': './icons/cover-cantina-macellaio.svg',
+};
+window._restaurantCover = (nomeIT) => RESTAURANT_COVERS[String(nomeIT || '').trim()] || '';
 
 // RISTORANTE — Card con foto, paese, bottoni Mappa e Tel
 // Apre il modale 'ristorante' al tap. Usata da: loadTableData('Ristoranti')
@@ -277,6 +287,7 @@ window.ristoranteRenderer = (r) => {
         title: nome,
         subText: '',
         image: imgUrl,
+        imageFallback: window._restaurantCover(nomeIT),
         iconFallback: 'restaurant',
         themeColor: 'yellow',
         heartOverlayHtml: window.renderHeartBtnOverlay ? window.renderHeartBtnOverlay(wlItem) : '',
@@ -410,57 +421,81 @@ window.vinoRenderer = function(item) {
     });
 };
 
-// SENTIERO — Card con mini-mappa GPX Leaflet, durata, distanza, bottoni Mappa/Info
+// Dati di un sentiero già pronti da mostrare (card e scheda)
+window._trailFacts = (s) => {
+    const min = Number(s.durata_minuti) || 0;
+    const h = Math.floor(min / 60), m = min % 60;
+    const lvl = String(s.difficolta_cai || '').trim();
+    return {
+        durata: !min ? '--' : !h ? `${m} min` : m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`,
+        dist:   s.distanza_km ? `${Number(s.distanza_km).toLocaleString(window.currentLang)} km` : '--',
+        salita: s.dislivello_positivo ? `+${s.dislivello_positivo} m` : '--',
+        livello: window._trailLevel(lvl),
+    };
+};
+// Sigla CAI (T, E, EE) -> parola comprensibile nella lingua scelta
+window._trailLevel = (code) => ['T', 'E', 'EE'].includes(code) ? window.t('trail_level_' + code) : (code || '--');
+
+// SENTIERO — Stessa card di ristoranti e attrazioni, con la mappa del percorso al posto della foto.
 // La mini-mappa viene caricata lazy tramite window.pendingMaps + initPendingMaps()
-// Apre: openTechMap() per mappa grande, openModal('sentieroInfo') per dettagli
+// Tap sulla card: openModal('sentieroInfo'). Bottoni: mappa interattiva e traccia GPS (openTechMap)
 // Usata da: loadTableData('Sentieri')
 window.sentieroRenderer = (s) => {
-    const uniqueId = 'k-map-' + (s.poi_id || Math.floor(Math.random() * 99999));
+    const esc = window.escapeHtml || (x => x);
+    const uniqueId = 'k-map-' + (s.POI_ID || Math.floor(Math.random() * 99999));
     const nome = s.nome || s.Titolo || 'Sentiero';
     const safeObj = encodeURIComponent(JSON.stringify(s)).replace(/'/g, "%27");
-    const durata = s.durata_minuti ? s.durata_minuti + ' min' : (s.Durata || '--');
-    const dist = s.distanza_km ? s.distanza_km + ' km' : (s.Distanza || '--');
+    const f = window._trailFacts(s);
 
-    if(s.gpx_url) { 
-        if(!window.pendingMaps) window.pendingMaps = []; 
-        window.pendingMaps.push({ id: uniqueId, gpx: s.gpx_url, startLabel: s.nome_partenza, endLabel: s.nome_arrivo }); 
+    if (s.gpx_url) {
+        if (!window.pendingMaps) window.pendingMaps = [];
+        window.pendingMaps.push({ id: uniqueId, gpx: s.gpx_url });
     }
 
-    // Oggetti per wishlist (V1.0: itinerario rimosso)
-    const sId      = String(s.poi_id || s.id || uniqueId);
-    const wlItem   = { wl_id: sId, wl_type: 'sentiero', wl_name: nome, wl_sub: durata + ' · ' + dist, wl_modal_type: 'sentieroInfo', wl_modal_payload: safeObj };
+    const wlItem = { wl_id: 'sentiero-' + (s.POI_ID || nome), wl_type: 'sentiero', wl_name: nome, wl_sub: f.durata + ' · ' + f.dist, wl_modal_type: 'sentieroInfo', wl_modal_payload: safeObj };
+    const fact = (icon, text) => `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="material-icons text-[16px] text-ct-sage">${icon}</span>${esc(text)}</span>`;
 
     return `
-    <div class="bg-white rounded-2xl shadow-soft overflow-hidden flex flex-col h-full relative mb-4 group border border-slate-100/50 hover:shadow-lg transition-all">
-        <div id="${uniqueId}" class="h-48 w-full bg-slate-100 relative border-b border-slate-100 cursor-pointer" onclick="window.openTechMap('${safeObj}')">
-            <div class="absolute top-3 left-3 bg-white/90 backdrop-blur px-3 py-1 rounded-2xl text-[11px] font-bold text-ct-sage shadow-sm z-[400] font-sans tracking-widest uppercase">
-                🥾 Outdoor
+    <div class="bg-white rounded-2xl shadow-soft overflow-hidden flex flex-col relative group cursor-pointer hover:shadow-lg transition-all duration-300 active:scale-[0.98] active:shadow-sm touch-manipulation border border-slate-100/30 master-card"
+        data-card-id="${s.POI_ID || ''}" onclick="openModal('sentieroInfo', '${safeObj}')">
+        <div class="master-card-img w-full relative overflow-hidden shrink-0 bg-ct-sage-light">
+            <div id="${uniqueId}" class="absolute inset-0 z-0"><div class="absolute inset-0 z-[700]"></div></div>
+            <div class="absolute inset-x-0 bottom-0 h-28 z-10 bg-gradient-to-t from-black/80 via-black/40 to-transparent pointer-events-none"></div>
+            ${window.renderHeartBtnOverlay ? window.renderHeartBtnOverlay(wlItem) : ''}
+            <div class="absolute bottom-0 left-0 right-0 p-4 z-10 pointer-events-none">
+                <h3 class="font-serif text-lg font-bold text-white leading-tight drop-shadow-sm line-clamp-2">${esc(nome)}</h3>
             </div>
-            ${window.renderHeartBtnOverlay ? window.renderHeartBtnOverlay(wlItem).replace('z-20', 'z-[401]') : ''}
-            <div class="absolute inset-0 z-[300]"></div>
         </div>
-        <div class="p-4 flex-1 flex flex-col min-w-0">
-            <div class="flex items-center gap-2 mb-2">
-                 <span class="text-[11px] font-bold uppercase tracking-widest text-slate-400 font-sans">
-                    ⏱ ${durata} • 📏 ${dist}
-                 </span>
+        <div class="px-4 py-3 flex flex-wrap gap-x-3 gap-y-1.5 text-xs font-bold text-slate-600">
+            ${fact('schedule', f.durata)}${fact('straighten', f.dist)}${fact('trending_up', f.salita)}${fact('hiking', f.livello)}
+        </div>
+        ${window._trailAccessLineHtml(s)}
+        <div class="px-3 py-2 flex items-center justify-between bg-white shrink-0 border-t border-slate-100">
+            <div class="flex items-center gap-2 shrink-0">
+                ${s.gpx_url && s.POI_ID ? getCandyBtn('map', window.t('btn_map'), 'map', `event.stopPropagation(); window.openTrailOnMap('${s.POI_ID}')`) : ''}
+                ${s.gpx_url ? getCandyBtn('route', 'GPS', 'green', `event.stopPropagation(); window.openTechMap('${safeObj}')`) : ''}
             </div>
-            <h3 class="font-serif text-xl font-bold text-slate-800 leading-tight mb-2 line-clamp-2">${nome}</h3>
-            ${window._trailAccessHtml(s)}
-        </div>
-        
-        <div class="px-3 py-3 border-t border-slate-100/60 bg-white flex items-center gap-2 flex-wrap">
-             <button onclick="window.openTechMap('${safeObj}')" class="flex-1 min-w-[80px] py-2.5 bg-transparent text-ct-sage border border-ct-sage/40 rounded-2xl font-bold text-[11px] uppercase tracking-wide active:bg-ct-sage active:text-white active:scale-[0.97] transition-all duration-300 touch-manipulation flex items-center justify-center gap-1.5">
-                <span class="material-icons text-sm">map</span> ${window.t('gps_track')}
-             </button>
-             <button onclick="window.openModal('sentieroInfo', '${safeObj}')" class="flex-1 min-w-[80px] py-2.5 bg-transparent text-ct-shore border border-ct-shore/40 rounded-2xl font-bold text-[11px] uppercase tracking-wide active:bg-ct-shore active:text-white active:scale-[0.97] transition-all duration-300 touch-manipulation flex items-center justify-center gap-1.5">
-                <span class="material-icons text-sm">visibility</span> ${window.t('btn_info')}
-             </button>
-             ${s.gpx_url && s.POI_ID ? `<button onclick="window.openTrailOnMap('${s.POI_ID}')" class="basis-full py-2.5 bg-transparent text-violet-700 border border-violet-300 rounded-2xl font-bold text-[11px] uppercase tracking-wide flex items-center justify-center gap-1.5 active:scale-95 transition-all touch-manipulation">
-                <span class="material-icons text-sm">explore</span> ${window.t('trail_btn_onmap')}
-             </button>` : ''}
+            <div class="flex items-center gap-1 text-slate-400 group-hover:text-slate-700 transition-colors ml-auto pl-2">
+                <span class="text-[11px] font-bold uppercase tracking-widest">${window.t('btn_details')}</span>
+                <span class="material-icons text-[14px]">arrow_forward</span>
+            </div>
         </div>
     </div>`;
+};
+
+const _trailAccessUrl = (s) => s.accesso === 'card_prenotazione' ? 'https://www.viadellamore.info/biglietti' : 'https://card.parconazionale5terre.it';
+
+// Versione breve per la card: cosa serve + link. Il testo completo è nella scheda.
+window._trailAccessLineHtml = (s) => {
+    const booking = s.accesso === 'card_prenotazione';
+    if (!booking && s.accesso !== 'card') return '';
+    return `<a href="${_trailAccessUrl(s)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
+        class="mx-4 mb-3 min-h-[44px] flex items-center gap-2 rounded-xl bg-ct-sage-light px-3 py-2 text-xs font-bold text-[#4a5d42] active:scale-[0.98] transition-transform">
+        <span class="material-icons text-lg shrink-0">confirmation_number</span>
+        <span class="flex-1 min-w-0">${window.t(booking ? 'trail_short_booking' : 'trail_short_card')}</span>
+        <span class="shrink-0 underline underline-offset-2">${window.t(booking ? 'trail_btn_book' : 'trail_btn_buy')}</span>
+        <span class="material-icons text-sm shrink-0">open_in_new</span>
+    </a>`;
 };
 
 // Regole di accesso a un sentiero (colonna Sentieri.accesso: 'card' | 'card_prenotazione').
@@ -468,12 +503,12 @@ window.sentieroRenderer = (s) => {
 window._trailAccessHtml = (s) => {
     const booking = s.accesso === 'card_prenotazione';
     if (!booking && s.accesso !== 'card') return '';
-    const url = booking ? 'https://www.viadellamore.info/biglietti' : 'https://card.parconazionale5terre.it';
-    return `<div class="flex items-center gap-2.5 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs leading-snug text-violet-900">
-        <span class="material-icons text-lg text-violet-700 shrink-0">confirmation_number</span>
+    const url = _trailAccessUrl(s);
+    return `<div class="flex items-center gap-2.5 rounded-xl border border-ct-sage/30 bg-ct-sage-light px-3 py-2 text-xs leading-snug text-[#4a5d42]">
+        <span class="material-icons text-lg shrink-0">confirmation_number</span>
         <span class="flex-1 min-w-0">${window.t(booking ? 'trail_access_booking' : 'trail_access_card')}</span>
         <a href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
-           class="shrink-0 max-w-[96px] text-center rounded-xl bg-violet-700 px-3 py-2.5 font-bold text-white active:scale-95 transition-transform">${window.t(booking ? 'trail_btn_book' : 'trail_btn_card')}</a>
+           class="shrink-0 max-w-[96px] text-center rounded-xl bg-[#5a7050] px-3 py-2.5 font-bold text-white active:scale-95 transition-transform">${window.t(booking ? 'trail_btn_book' : 'trail_btn_card')}</a>
     </div>`;
 };
 
@@ -547,7 +582,8 @@ window.numeriUtiliRenderer = (n) => {
         title: nome,
         subtitle: n.Paesi || 'Info',
         phone: n.Numero,
-        color: color
+        color: color,
+        note: window.dbCol(n, 'Utile_per')
     });
 };
 

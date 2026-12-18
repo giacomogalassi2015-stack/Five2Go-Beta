@@ -1021,6 +1021,7 @@ function renderHorizontalFilterView(allData, filterKey, container, cardRenderer,
     const nearMeId  = `nearbyme-${filterId}`;
     const labelAll  = window.t('label_all');
     const hasNearMe = !!(latKey && lonKey);
+    const tagLabel  = tag => tag === '__ALL__' ? labelAll : filterKey === 'difficolta_cai' ? window._trailLevel(tag) : tag;
 
     const secondaryBtnHtml = hasNearMe
             ? `<button id="${nearMeId}"
@@ -1065,7 +1066,7 @@ function renderHorizontalFilterView(allData, filterKey, container, cardRenderer,
             const style      = isActive
                 ? 'bg-ct-terracotta text-white border-transparent shadow-md'
                 : 'bg-white text-slate-600 border-stone-200';
-            const displayTag = tag === '__ALL__' ? labelAll : tag;
+            const displayTag = tagLabel(tag);
             return `<button class="flex-shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold border transition-all active:scale-95 touch-manipulation ${style}"
                         onclick="window.applySingleSmartFilter('${tag}','${filterId}',true)">${displayTag}</button>`;
         }).join('');
@@ -1074,7 +1075,7 @@ function renderHorizontalFilterView(allData, filterKey, container, cardRenderer,
     window.applySingleSmartFilter = (tag, fId, fromClick = false) => {
         activeTag = tag;
         renderChips();
-        labelSpan.innerText = tag === '__ALL__' ? labelAll : tag;
+        labelSpan.innerText = tagLabel(tag);
         if (fromClick) toggleSmartFilter(panelId, triggerId);
 
         // Pinning: emergenza sempre prima, taxi sempre seconda
@@ -2003,6 +2004,7 @@ window.initPendingMaps = function() {
 
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
         map.attributionControl.setPrefix(false);
+        map.attributionControl.setPosition('topleft'); // in basso c'è il titolo della card
 
         new L.GPX(item.gpx, {
             async: true,
@@ -2010,7 +2012,8 @@ window.initPendingMaps = function() {
             polyline_options:{ color: '#D32F2F', opacity: 1, weight: 4 },
         }).on('loaded', function(e) {
             const gpxLayer = e.target;
-            map.fitBounds(gpxLayer.getBounds(), { padding: [20, 20] });
+            // spazio in basso per il titolo, in alto per cuore e crediti
+            map.fitBounds(gpxLayer.getBounds(), { paddingTopLeft: [24, 24], paddingBottomRight: [24, 64], animate: false });
 
             const points = gpxLayer.getLayers()
                 .filter(l => l instanceof L.Polyline)
@@ -2021,17 +2024,9 @@ window.initPendingMaps = function() {
 
             if (!points.length) return;
 
-            const createLabelIcon = (text, color) => L.divIcon({
-                className: 'custom-map-label',
-                html: `<div style="display:flex;flex-direction:column;align-items:center;">
-                    <div style="background:white;padding:2px 6px;border-radius:4px;border:1px solid #ccc;font-size:10px;font-weight:bold;color:#333;white-space:nowrap;box-shadow:0 2px 4px rgba(0,0,0,0.2);margin-bottom:2px;">${text}</div>
-                    <div style="width:10px;height:10px;background:${color};border:2px solid white;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,0.3);"></div>
-                </div>`,
-                iconSize: [100, 40], iconAnchor: [50, 38],
-            });
-
-            if (item.startLabel) L.marker(points[0],            { icon: createLabelIcon(item.startLabel, '#27ae60'), interactive: false }).addTo(map);
-            if (item.endLabel)   L.marker(points[points.length-1],{ icon: createLabelIcon(item.endLabel,   '#c0392b'), interactive: false }).addTo(map);
+            const dot = (ll, color) => L.circleMarker(ll, { radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, interactive: false }).addTo(map);
+            dot(points[0], '#27ae60');
+            dot(points[points.length - 1], '#c0392b');
         }).addTo(map);
     });
     window.pendingMaps = [];
