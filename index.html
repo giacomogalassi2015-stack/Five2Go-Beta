@@ -21,7 +21,15 @@
         wait_for_update: 500
       });
       gtag('js', new Date());
-      gtag('config', 'G-0L8KBD0G5W');
+      // La visita parte solo a consenso dato: con 'config' immediato il page_view
+      // veniva inviato come "negato" e non più ripetuto dopo "Accetta tutti".
+      // LegalBlink emette l'evento sia al clic sia a ogni caricamento successivo.
+      let gaAvviato = false;
+      window.addEventListener('legalblink_consent_update', function (e) {
+        if (gaAvviato || !Array.isArray(e.detail) || !e.detail.includes('third_party_stats_cookies')) return;
+        gaAvviato = true;
+        gtag('config', 'G-0L8KBD0G5W');
+      });
     </script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-0L8KBD0G5W"></script>
 
@@ -1162,11 +1170,13 @@
 <script src="js/app.js"></script>
 
 <!-- Banner cookie LegalBlink (nuovo CMP, dicembre 2026): il vecchio lb_cs.js leggeva
-     una configurazione senza la categoria statistiche, quindi GA non riceveva mai il consenso. -->
+     una configurazione senza la categoria statistiche, quindi GA non riceveva mai il consenso.
+     blocking-mode "manual": con "auto" il blocco dei cookie impedisce a GA di inviare dati
+     anche dopo "Accetta tutti". Il consenso è garantito dallo script GA in testa alla pagina. -->
 <a href="#" id="ghost-cookie-btn" data-lb="c-settings" class="hidden"></a>
 <script type="text/javascript" src="https://app.legalblink.it/api/scripts/cmp/loader.js"
   data-license-id="6973df3d9398e90022bdb48d"
-  data-blocking-mode="auto"
+  data-blocking-mode="manual"
   data-consent-mode="true"></script>
 
 <script>
