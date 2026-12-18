@@ -264,7 +264,7 @@ window.ristoranteRenderer = (r) => {
     const nomeIT = window.valIT(r, 'Nome'); 
     const paesi = window.dbCol(r, 'Paesi') || '5 Terre';
     const safeObj = encodeURIComponent(JSON.stringify(r)).replace(/'/g, "%27");
-    const mapLink = r.Mappa || '#';
+    const lat = r.lat_ri; const lon = r.long_ri;
     const numero = r.Numero || r.Telefono;
     const imgUrl = nomeIT ? window.getSmartUrl(nomeIT, '', 600) : null;
 
@@ -281,7 +281,7 @@ window.ristoranteRenderer = (r) => {
         themeColor: 'yellow',
         heartOverlayHtml: window.renderHeartBtnOverlay ? window.renderHeartBtnOverlay(wlItem) : '',
         buttonsHtml: `
-            ${getCandyBtn('map', window.t('btn_map'), 'map', `event.stopPropagation(); window.open('${mapLink}', '_blank')`)}
+            ${(lat && lon) ? getCandyBtn('map', window.t('btn_map'), 'map', `window.openMapBtn(event, ${lat}, ${lon}, 'ristorante')`) : ''}
             ${numero ? getCandyBtn('call', 'Tel', 'phone', `event.stopPropagation(); window.location.href='tel:${numero}'`) : ''}
         `
     });

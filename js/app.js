@@ -882,7 +882,7 @@ window.loadTableData = async function(tableName, btnEl) {
             renderDoubleHorizontalFilterView(data, culturaConfig, subContent, window.attrazioniRenderer, 'lat_at', 'long_at');
             break;
         case 'Ristoranti':
-            renderHorizontalFilterView(data, 'Paesi', subContent, window.ristoranteRenderer);
+            renderHorizontalFilterView(data, 'Paesi', subContent, window.ristoranteRenderer, 'lat_ri', 'long_ri');
             break;
         case 'Sentieri':
             renderHorizontalFilterView(data, 'difficolta_cai', subContent, window.sentieroRenderer);

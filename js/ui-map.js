@@ -59,6 +59,7 @@ const BORGHI_BOUNDS = {
 const CATEGORIE = {
     spiaggia:   { icon:"beach_access",   label:"Spiaggia",   color:"#0369A1", pill:"bg-sky-100 text-sky-700 border-sky-200",            markerBg:"#EFF6FF", markerBorder:"#38BDF8" },
     attrazione: { icon:"account_balance",label:"Attrazioni", color:"#15803D", pill:"bg-emerald-100 text-emerald-700 border-emerald-200", markerBg:"#ECFDF5", markerBorder:"#34D399" },
+    ristorante: { icon:"restaurant",     label:"Ristoranti", color:"#B45309", pill:"bg-amber-100 text-amber-700 border-amber-200",       markerBg:"#FFFBEB", markerBorder:"#FBBF24" },
 };
 
 const BORGHI_COLORS = {
@@ -571,7 +572,7 @@ window.renderMappaInterattiva = async function() {
                 window._mapLeaflet.flyTo([lat, lon], 17, { duration: 0.8 });
                 // Cerca il POI più vicino e apri il detail
                 setTimeout(() => {
-                    const closest = window._mapAllData.reduce((best, item) => {
+                    const closest = window._mapAllData.filter(i => !cat || i.categoria === cat).reduce((best, item) => {
                         const dist = Math.abs(item.lat - lat) + Math.abs(item.lon - lon);
                         return (!best || dist < best.dist) ? { item, dist } : best;
                     }, null);
@@ -639,13 +640,15 @@ window._mapInit = async function() {
 window._mapLoadData = async function() {
     if (window._mapAllData && window._mapAllData.length > 0) return;
     try {
-        // Fetch parallelo da Spiagge e Attrazioni
-        const [spRes, atRes] = await Promise.all([
+        // Fetch parallelo da Spiagge, Attrazioni e Ristoranti
+        const [spRes, atRes, riRes] = await Promise.all([
             window.supabaseClient.from('Spiagge').select('*'),
-            window.supabaseClient.from('Attrazioni').select('*')
+            window.supabaseClient.from('Attrazioni').select('*'),
+            window.supabaseClient.from('Ristoranti').select('*')
         ]);
         if (spRes.error) throw spRes.error;
         if (atRes.error) throw atRes.error;
+        if (riRes.error) throw riRes.error;
 
         const spiagge = (spRes.data || [])
             .filter(s => s.lat_sp && s.long_sp)
@@ -675,9 +678,24 @@ window._mapLoadData = async function() {
                 _raw:        a
             }));
 
-        window._mapAllData = [...spiagge, ...attrazioni];
+        const ristoranti = (riRes.data || [])
+            .filter(r => r.lat_ri && r.long_ri)
+            .map(r => ({
+                id:          'ri-' + (r.POI_ID || r.id),
+                nome:        window.dbCol(r, 'Nome') || 'Ristorante',
+                borgo:       window.dbCol(r, 'Paesi') || r.Paesi || '',
+                categoria:   'ristorante',
+                lat:         parseFloat(r.lat_ri),
+                lon:         parseFloat(r.long_ri),
+                descrizione: '',
+                indirizzo:   window.escapeHtml(r.Indirizzo || ''),
+                _src:        'Ristoranti',
+                _raw:        r
+            }));
+
+        window._mapAllData = [...spiagge, ...attrazioni, ...ristoranti];
     } catch(err) {
-        console.error("❌ Mappa — errore fetch Spiagge/Attrazioni:", err.message);
+        console.error("❌ Mappa — errore fetch Spiagge/Attrazioni/Ristoranti:", err.message);
         window._mapAllData = [];
     }
 };
@@ -1149,6 +1167,11 @@ window.mapOpenDetail = function(item) {
                 const poiId = item._raw.POI_ID || item._raw.id;
                 window.mapCloseDetail();
                 window.openModal('attrazione', String(poiId));
+            } else if (item._src === 'Ristoranti' && item._raw) {
+                // Apri modale ristorante con il record originale
+                const safePayload = encodeURIComponent(JSON.stringify(item._raw)).replace(/'/g, '%27');
+                window.mapCloseDetail();
+                window.openModal('ristorante', safePayload);
             } else {
                 // Fallback generico
                 const safePayload = encodeURIComponent(JSON.stringify(item)).replace(/'/g, '%27');
