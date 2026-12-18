@@ -207,12 +207,12 @@ window.getModalContent = function(type, payload, item) {
     try { item = JSON.parse(decodeURIComponent(payload)); } catch(e) {}
     const esc = window.escapeHtml || (s => s);
 
-    const nome = esc(window.dbCol(item, 'Nome') || item.Nome || item.Titolo || 'Dettagli Sentiero');
+    const nome = esc(window.dbCol(item, 'nome') || item.Titolo || 'Dettagli Sentiero');
    const desc = window.dbCol(item, 'Descrizione') || window.dbCol(item, 'descrizione') || window.t('desc_missing');
 
     const dist = item.distanza_km ? item.distanza_km + ' km' : (item.Distanza || '--');
     const dur  = item.durata_minuti ? item.durata_minuti + ' min' : (item.Durata || '--');
-    const diff = item.Tag || item.Difficolta || 'Medio';
+    const diff = item.Tag || item.Difficolta || item.difficolta_cai || 'Medio';
 
     let diffColor = 'text-yellow-600 bg-yellow-50 border-yellow-100';
     if (diff.toLowerCase().includes('facile') || diff.toLowerCase().includes('turistic'))
@@ -258,6 +258,7 @@ window.getModalContent = function(type, payload, item) {
             </div>
 
             <div class="p-6 pt-8">
+                ${item.accesso ? `<div class="mb-6">${window._trailAccessHtml(item)}</div>` : ''}
 
                 <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 border-b border-slate-100 pb-2">
                     ${window.t('trail_desc_label')}

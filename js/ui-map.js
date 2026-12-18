@@ -60,6 +60,7 @@ const CATEGORIE = {
     spiaggia:   { icon:"beach_access",   label:"Spiaggia",   color:"#0369A1", pill:"bg-sky-100 text-sky-700 border-sky-200",            markerBg:"#EFF6FF", markerBorder:"#38BDF8" },
     attrazione: { icon:"account_balance",label:"Attrazioni", color:"#15803D", pill:"bg-emerald-100 text-emerald-700 border-emerald-200", markerBg:"#ECFDF5", markerBorder:"#34D399" },
     ristorante: { icon:"restaurant",     label:"Ristoranti", color:"#B45309", pill:"bg-amber-100 text-amber-700 border-amber-200",       markerBg:"#FFFBEB", markerBorder:"#FBBF24" },
+    sentiero:   { icon:"hiking",         label:"Sentieri",   color:"#6D28D9", pill:"bg-violet-100 text-violet-700 border-violet-200",    markerBg:"#F5F3FF", markerBorder:"#A78BFA" },
 };
 
 const BORGHI_COLORS = {
@@ -310,6 +311,10 @@ window._mapLeaflet      = null;
 window._mapMarkers      = [];
 window._mapAllData      = [];
 window._mapActiveCat    = 'Tutte';
+window._mapTrailsReady  = null;   // Promise del caricamento tracciati (una volta per sessione)
+window._mapTrailLines   = [];     // Linee dei sentieri disegnate: { id, casing, line }
+window._mapSelTrail     = null;   // Id del sentiero selezionato
+window._mapTrailEnds    = [];     // Etichette partenza/arrivo del sentiero selezionato
 
 // Bottom sheet stato: 'open' | 'closed'
 window._sheetState      = 'closed';
@@ -332,6 +337,9 @@ window.renderMappaInterattiva = async function() {
 
     // Reset always to 'Tutte' — pre-filter (if any) is applied after init
     window._mapActiveCat = 'Tutte';
+    window._mapSelTrail  = null;
+    // Arrivo da una scheda: il GPS automatico non deve spostare la vista dal punto scelto
+    window._mapKeepView  = !!window._mapFlyToTarget;
 
     await window._mapLoadData();
 
@@ -411,7 +419,7 @@ window.renderMappaInterattiva = async function() {
                     <button data-cat="${key}"
                         class="cat-toggle flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold text-white/80 border border-white/15"
                         style="background:rgba(255,255,255,0.10); backdrop-filter:blur(8px);"
-                        onclick="window.mapSetCat('${key}', this)">
+                        onclick="window.mapSetCat('${key}', this)${key === 'sentiero' ? '; window.mapFitTrails()' : ''}">
                         <span class="material-icons text-[13px] leading-none" style="color:${cfg.color}; filter:brightness(1.3);">${cfg.icon}</span> ${cfg.label}
                     </button>`).join('')}
                 </div>
@@ -519,6 +527,7 @@ window.renderMappaInterattiva = async function() {
                     </div>
                 </div>
 
+                <div id="map-detail-notice" class="hidden px-3 pb-3 space-y-2"></div>
             </div>
         </div>
 
@@ -527,6 +536,7 @@ window.renderMappaInterattiva = async function() {
 
     await window._mapInit();
     window._sheetInit();
+    window._mapLoadTrails(); // in sottofondo: la mappa è già utilizzabile
 
     // Apply pre-filter if set (e.g. coming from aperitivo shortcut)
     if (window._mapPreFilter) {
@@ -548,7 +558,7 @@ window.renderMappaInterattiva = async function() {
 
     // Fly-to target: quando l'utente arriva dal bottone mappa di una card spiaggia/attrazione
     if (window._mapFlyToTarget) {
-        const { lat, lon, cat } = window._mapFlyToTarget;
+        const { lat, lon, cat, id } = window._mapFlyToTarget;
         window._mapFlyToTarget = null; // consuma — non ri-applicare al prossimo accesso
 
         // Nascondi il bottom bar (lista/gps/info) — entrata contestuale, non serve
@@ -566,6 +576,12 @@ window.renderMappaInterattiva = async function() {
                     window._mapRenderMarkers();
                     window._mapUpdateListFromBounds();
                 }
+            }
+
+            // Sentiero: aspetta il tracciato, poi inquadra tutto il percorso
+            if (id) {
+                window._mapLoadTrails().then(() => window.mapFocusItem(id));
+                return;
             }
 
             if (window._mapLeaflet) {
@@ -701,6 +717,88 @@ window._mapLoadData = async function() {
 };
 
 // ---------------------------------------------------------------------------
+// SENTIERI — tracciati GPX disegnati come linee
+// Caricati dopo l'apertura della mappa. Un GPX non raggiungibile viene saltato
+// e ritentato alla prossima apertura.
+// ---------------------------------------------------------------------------
+window._mapLoadTrails = function() {
+    if (window._mapTrailsReady) return window._mapTrailsReady;
+    window._mapTrailsReady = (async () => {
+        const { data, error } = await window.supabaseClient.from('Sentieri').select('*');
+        if (error) throw error;
+        const trails = await Promise.all((data || []).filter(s => s.gpx_url).map(async s => {
+            try {
+                const res = await fetch(s.gpx_url.trim());
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const xml   = new DOMParser().parseFromString(await res.text(), 'application/xml');
+                const linea = [...xml.querySelectorAll('trkpt, rtept')]
+                    .map(p => [parseFloat(p.getAttribute('lat')), parseFloat(p.getAttribute('lon'))])
+                    .filter(p => !isNaN(p[0]) && !isNaN(p[1]));
+                if (linea.length < 2) throw new Error('tracciato vuoto');
+                return {
+                    id:          'se-' + s.POI_ID,
+                    nome:        window.escapeHtml(s.nome || 'Sentiero'),
+                    borgo:       (s.nome_partenza || '').trim(),
+                    arrivo:      (s.nome_arrivo || '').trim(),
+                    categoria:   'sentiero',
+                    lat:         linea[0][0],
+                    lon:         linea[0][1],
+                    linea,
+                    bounds:      L.latLngBounds(linea),
+                    descrizione: [s.durata_minuti && s.durata_minuti + ' min', s.distanza_km && s.distanza_km + ' km', s.difficolta_cai && 'CAI ' + s.difficolta_cai].filter(Boolean).join(' · '),
+                    _src:        'Sentieri',
+                    _raw:        s
+                };
+            } catch(err) {
+                console.warn('Mappa — tracciato non caricato:', s.nome, err.message);
+                window._mapTrailsReady = null;
+                return null;
+            }
+        }));
+        window._mapAllData = window._mapAllData.filter(i => i.categoria !== 'sentiero').concat(trails.filter(Boolean));
+        window._mapRenderMarkers();
+        window._mapUpdateListFromBounds();
+    })().catch(err => {
+        console.error('❌ Mappa — errore fetch Sentieri:', err.message);
+        window._mapTrailsReady = null;
+    });
+    return window._mapTrailsReady;
+};
+
+// Stile delle linee: sottili in "Tutte", evidenti nel filtro Sentieri,
+// in risalto quella selezionata (le altre si attenuano).
+window._mapStyleTrails = function() {
+    const map = window._mapLeaflet;
+    if (!map) return;
+    const sel   = window._mapSelTrail;
+    const focus = window._mapActiveCat === 'sentiero';
+    window._mapTrailLines.forEach(({ id, casing, line }) => {
+        const on = id === sel;
+        const weight  = on ? 6 : focus ? 4 : 3;
+        const opacity = on ? 1 : sel ? 0.3 : focus ? 0.9 : 0.55;
+        line.setStyle({ weight, opacity });
+        casing.setStyle({ weight: weight + 4, opacity: on || (focus && !sel) ? 0.9 : 0 });
+        if (on) { casing.bringToFront(); line.bringToFront(); }
+    });
+
+    window._mapTrailEnds.forEach(m => map.removeLayer(m));
+    window._mapTrailEnds = [];
+    const item = sel && window._mapAllData.find(d => d.id === sel);
+    if (!item) return;
+    [[item.linea[0], item.borgo, '#15803D'], [item.linea[item.linea.length - 1], item.arrivo, '#B91C1C']].forEach(([pos, text, color]) => {
+        const icon = L.divIcon({
+            className: '',
+            html: `<div style="display:flex;flex-direction:column;align-items:center;">
+                <div style="background:white;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;color:#1e293b;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3);margin-bottom:2px;">${window.escapeHtml(text)}</div>
+                <div style="width:12px;height:12px;background:${color};border:2px solid white;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.4);"></div>
+            </div>`,
+            iconSize: [160, 34], iconAnchor: [80, 28],
+        });
+        window._mapTrailEnds.push(L.marker(pos, { icon, interactive: false, zIndexOffset: 600 }).addTo(map));
+    });
+};
+
+// ---------------------------------------------------------------------------
 // MARKER (tutti, filtrati solo per categoria)
 // ---------------------------------------------------------------------------
 window._mapRenderMarkers = function() {
@@ -709,6 +807,7 @@ window._mapRenderMarkers = function() {
 
     window._mapMarkers.forEach(m => map.removeLayer(m));
     window._mapMarkers = [];
+    window._mapTrailLines = [];
 
     const cat = window._mapActiveCat;
     const toShow = window._mapAllData.filter(item =>
@@ -717,6 +816,19 @@ window._mapRenderMarkers = function() {
 
     toShow.forEach(item => {
         const cfg  = CATEGORIE[item.categoria] || CATEGORIE.attrazione;
+        if (item.linea) {
+            const casing = L.polyline(item.linea, { color: '#fff', interactive: false }).addTo(map);
+            const line   = L.polyline(item.linea, { color: cfg.color, interactive: false }).addTo(map);
+            // Linea invisibile e larga: si tocca facilmente col dito
+            const touch  = L.polyline(item.linea, { color: cfg.color, weight: 24, opacity: 0 }).addTo(map);
+            touch.on('click', e => {
+                L.DomEvent.stopPropagation(e);
+                window.mapOpenDetail(item);
+            });
+            window._mapMarkers.push(casing, line, touch);
+            window._mapTrailLines.push({ id: item.id, casing, line });
+            return;
+        }
         const icon = L.divIcon({
             className: '',
             html: `<div class="map-dot-marker" style="background:${cfg.color};">
@@ -732,6 +844,7 @@ window._mapRenderMarkers = function() {
         });
         window._mapMarkers.push(marker);
     });
+    window._mapStyleTrails();
 };
 
 // ---------------------------------------------------------------------------
@@ -746,7 +859,7 @@ window._mapUpdateListFromBounds = function() {
 
     // Filtra per visibilità geografica + categoria attiva
     const visible = window._mapAllData.filter(item => {
-        const inBounds = bounds.contains(L.latLng(item.lat, item.lon));
+        const inBounds = item.bounds ? bounds.intersects(item.bounds) : bounds.contains(L.latLng(item.lat, item.lon));
         const inCat    = cat === 'Tutte' || item.categoria === cat;
         return inBounds && inCat;
     });
@@ -1071,10 +1184,21 @@ window.mapSetCat = function(cat, btnEl) {
     btnEl.classList.remove('text-white/80','border-white/15');
     btnEl.style.background = cfg ? cfg.color : '#E76F51';
     btnEl.style.color = 'white';
+    btnEl.scrollIntoView({ inline: 'center', block: 'nearest' });
 
     window.mapCloseDetail();
     window._mapRenderMarkers();
     window._mapUpdateListFromBounds();
+};
+
+// Inquadra tutti i sentieri (tap sul filtro Sentieri)
+window.mapFitTrails = function() {
+    window._mapLoadTrails().then(() => {
+        const trails = window._mapAllData.filter(i => i.bounds);
+        if (!window._mapLeaflet || window._mapActiveCat !== 'sentiero' || window._mapSelTrail || !trails.length) return;
+        const all = trails.reduce((b, i) => b.extend(i.bounds), L.latLngBounds([]));
+        window._mapLeaflet.flyToBounds(all, { paddingTopLeft: [20, 30], paddingBottomRight: [20, 80], duration: 0.6 });
+    });
 };
 
 // Tap su card lista → nascondi sheet, vola al marker, apri detail
@@ -1087,7 +1211,12 @@ window.mapFocusItem = function(id) {
 
     // 2. FlyTo con feedback toast
     _showMapToast('📍 ' + item.nome);
-    window._mapLeaflet.flyTo([item.lat, item.lon], 16, { duration: 0.6 });
+    if (item.bounds) {
+        // Tutto il percorso visibile sopra il riquadro di dettaglio
+        window._mapLeaflet.flyToBounds(item.bounds, { paddingTopLeft: [50, 50], paddingBottomRight: [50, 270], maxZoom: 16, duration: 0.6 });
+    } else {
+        window._mapLeaflet.flyTo([item.lat, item.lon], 16, { duration: 0.6 });
+    }
 
     // 3. Mostra il detail banner dopo il volo
     setTimeout(() => window.mapOpenDetail(item), 550);
@@ -1131,7 +1260,24 @@ window.mapOpenDetail = function(item) {
         </span>`;
 
     // Title
-    if (titleEl) titleEl.textContent = item.nome;
+    if (titleEl) {
+        titleEl.textContent = item._src === 'Sentieri' ? item._raw.nome : item.nome;
+        titleEl.classList.toggle('truncate', !item.linea);
+    }
+
+    // Sentiero: evidenzia la linea, mostra regole di accesso e link allo stato ufficiale
+    window._mapSelTrail = item.linea ? item.id : null;
+    window._mapStyleTrails();
+    const noticeEl = document.getElementById('map-detail-notice');
+    if (noticeEl) {
+        noticeEl.classList.toggle('hidden', !item.linea);
+        noticeEl.innerHTML = item.linea ? `${window._trailAccessHtml(item._raw)}
+            <a href="https://www.parconazionale5terre.it/rete-sentieristica.php" target="_blank" rel="noopener"
+               class="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-900">
+                <span class="material-icons text-lg text-amber-600">warning_amber</span>
+                <span class="flex-1">${window.t('trail_notice_link')}</span>
+                <span class="material-icons text-sm">open_in_new</span></a>` : '';
+    }
 
     // Description (short)
     if (descEl) {
@@ -1172,6 +1318,11 @@ window.mapOpenDetail = function(item) {
                 const safePayload = encodeURIComponent(JSON.stringify(item._raw)).replace(/'/g, '%27');
                 window.mapCloseDetail();
                 window.openModal('ristorante', safePayload);
+            } else if (item._src === 'Sentieri' && item._raw) {
+                // Apri scheda sentiero con il record originale
+                const safePayload = encodeURIComponent(JSON.stringify(item._raw)).replace(/'/g, '%27');
+                window.mapCloseDetail();
+                window.openModal('sentieroInfo', safePayload);
             } else {
                 // Fallback generico
                 const safePayload = encodeURIComponent(JSON.stringify(item)).replace(/'/g, '%27');
@@ -1224,6 +1375,7 @@ window.mapToggleGPS = function(autoStart = false) {
     const icon  = document.getElementById('map-gps-icon');
     const label = document.getElementById('map-gps-label');
     if (!map) return;
+    if (!autoStart) window._mapKeepView = false;
 
     // ── Se GPS già attivo e non è auto-start → spegnilo ──────────────────
     const isTracking = window.GeoTracker && window.GeoTracker._isTracking('mappa');
@@ -1311,7 +1463,7 @@ function _doStartMapGPS() {
             fillOpacity: 0.07, weight: 1.5, opacity: 0.35,
         }).addTo(map);
 
-        if (isFirst) {
+        if (isFirst && !window._mapKeepView) {
             map.flyTo([lat, lng], 16, { duration: 0.8 });
             _showMapToast('📡 Posizione trovata!');
         }
@@ -1338,6 +1490,7 @@ window.mapToggleLegend = function() {
 window.mapCloseDetail = function() {
     const sheet = document.getElementById('map-detail-sheet');
     if (sheet) sheet.classList.add('hidden');
+    if (window._mapSelTrail) { window._mapSelTrail = null; window._mapStyleTrails(); }
     // Ripristina bottom bar (poteva essere nascosta dall'entrata contestuale da card)
     const bottomBar = document.getElementById('map-bottom-bar');
     if (bottomBar) bottomBar.style.display = '';

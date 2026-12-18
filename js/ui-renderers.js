@@ -446,17 +446,41 @@ window.sentieroRenderer = (s) => {
                  </span>
             </div>
             <h3 class="font-serif text-xl font-bold text-slate-800 leading-tight mb-2 line-clamp-2">${nome}</h3>
+            ${window._trailAccessHtml(s)}
         </div>
         
         <div class="px-3 py-3 border-t border-slate-100/60 bg-white flex items-center gap-2 flex-wrap">
              <button onclick="window.openTechMap('${safeObj}')" class="flex-1 min-w-[80px] py-2.5 bg-transparent text-ct-sage border border-ct-sage/40 rounded-2xl font-bold text-[11px] uppercase tracking-wide active:bg-ct-sage active:text-white active:scale-[0.97] transition-all duration-300 touch-manipulation flex items-center justify-center gap-1.5">
-                <span class="material-icons text-sm">map</span> ${window.t('btn_map')}
+                <span class="material-icons text-sm">map</span> ${window.t('gps_track')}
              </button>
              <button onclick="window.openModal('sentieroInfo', '${safeObj}')" class="flex-1 min-w-[80px] py-2.5 bg-transparent text-ct-shore border border-ct-shore/40 rounded-2xl font-bold text-[11px] uppercase tracking-wide active:bg-ct-shore active:text-white active:scale-[0.97] transition-all duration-300 touch-manipulation flex items-center justify-center gap-1.5">
                 <span class="material-icons text-sm">visibility</span> ${window.t('btn_info')}
              </button>
+             ${s.gpx_url && s.POI_ID ? `<button onclick="window.openTrailOnMap('${s.POI_ID}')" class="basis-full py-2.5 bg-transparent text-violet-700 border border-violet-300 rounded-2xl font-bold text-[11px] uppercase tracking-wide flex items-center justify-center gap-1.5 active:scale-95 transition-all touch-manipulation">
+                <span class="material-icons text-sm">explore</span> ${window.t('trail_btn_onmap')}
+             </button>` : ''}
         </div>
     </div>`;
+};
+
+// Regole di accesso a un sentiero (colonna Sentieri.accesso: 'card' | 'card_prenotazione').
+// Usata da: card sentiero, scheda sentiero (ui-modal-contents.js), mappa (ui-map.js)
+window._trailAccessHtml = (s) => {
+    const booking = s.accesso === 'card_prenotazione';
+    if (!booking && s.accesso !== 'card') return '';
+    const url = booking ? 'https://www.viadellamore.info/biglietti' : 'https://card.parconazionale5terre.it';
+    return `<div class="flex items-center gap-2.5 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs leading-snug text-violet-900">
+        <span class="material-icons text-lg text-violet-700 shrink-0">confirmation_number</span>
+        <span class="flex-1 min-w-0">${window.t(booking ? 'trail_access_booking' : 'trail_access_card')}</span>
+        <a href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
+           class="shrink-0 max-w-[96px] text-center rounded-xl bg-violet-700 px-3 py-2.5 font-bold text-white active:scale-95 transition-transform">${window.t(booking ? 'trail_btn_book' : 'trail_btn_card')}</a>
+    </div>`;
+};
+
+// Apre la mappa interattiva sul tracciato di un sentiero
+window.openTrailOnMap = function(poiId) {
+    window._mapFlyToTarget = { cat: 'sentiero', id: 'se-' + poiId };
+    window.switchView('mappa');
 };
 
 // FARMACIA — Card compatta con icona verde, nome, indirizzo, bottone telefono
