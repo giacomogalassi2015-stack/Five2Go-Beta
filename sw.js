@@ -36,7 +36,7 @@
 //     - LegalBlink (cookie consent) → script di terze parti
 // ═══════════════════════════════════════════════════════════════════════════
 
-const APP_VERSION  = 'v12';
+const APP_VERSION  = 'v13';
 const STATIC_CACHE = `five2go-static-${APP_VERSION}`;
 const CDN_CACHE    = `five2go-cdn-${APP_VERSION}`;
 const IMAGE_CACHE  = `five2go-images-${APP_VERSION}`;
@@ -67,6 +67,7 @@ const STATIC_ASSETS = [
     './js/ui-map.js',
     './js/features.js',
     './js/app.js',
+    './js/analytics.js',
 ];
 
 // Domini CDN da servire con Cache First
@@ -91,7 +92,9 @@ const MAP_TILE_HOSTNAMES = [
 self.addEventListener('install', event => {
     event.waitUntil(
         caches.open(STATIC_CACHE)
-            .then(cache => cache.addAll(STATIC_ASSETS))
+            // cache:'reload' salta la cache HTTP del browser (4 ore): senza, una versione
+            // nuova poteva salvare i file vecchi e restarci bloccata
+            .then(cache => cache.addAll(STATIC_ASSETS.map(u => new Request(u, { cache: 'reload' }))))
             .then(() => self.skipWaiting())
     );
 });

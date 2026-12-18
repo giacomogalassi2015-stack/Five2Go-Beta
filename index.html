@@ -185,6 +185,23 @@
         #app-content::-webkit-scrollbar { display: none; }
         .no-scrollbar, #app-content { -ms-overflow-style: none; scrollbar-width: none; }
 
+        /* Con il mouse (PC): barra visibile al bordo della finestra e rotella attiva
+           su tutta la larghezza, non solo sopra la colonna centrale */
+        @media (hover: hover) and (pointer: fine) {
+            #app-content {
+                max-width: none;
+                padding-left:  max(1rem, calc((100vw - 42rem) / 2 + 1rem));
+                padding-right: max(1rem, calc((100vw - 42rem) / 2 + 1rem));
+            }
+            #app-content, #search-results-sheet, .no-scrollbar, .chip-scroll-row {
+                scrollbar-width: thin !important;
+                scrollbar-color: #A9A08C transparent;
+                -ms-overflow-style: auto !important;
+            }
+            #app-content { scrollbar-width: auto !important; }
+            .chip-scroll-row { padding-bottom: 5px !important; } /* la barra non copre i filtri */
+        }
+
         @keyframes popIn {
             0%   { opacity: 0; transform: translateY(10px) scale(0.95); }
             100% { opacity: 1; transform: translateY(0) scale(1); }
@@ -1168,6 +1185,7 @@
 <script src="js/ui-map.js"></script>
 <script src="js/features.js"></script>
 <script src="js/app.js"></script>
+<script src="js/analytics.js"></script>
 
 <!-- Banner cookie LegalBlink (nuovo CMP, dicembre 2026): il vecchio lb_cs.js leggeva
      una configurazione senza la categoria statistiche, quindi GA non riceveva mai il consenso.
@@ -1196,6 +1214,16 @@ if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js')
             .then(reg => console.info('[SW] Registrato, scope:', reg.scope))
             .catch(err => console.warn('[SW] Registrazione fallita:', err));
+
+        // Versione nuova appena installata: ricarica subito, ma solo se l'utente è
+        // ancora fermo sulla Home. Altrimenti la vedrà alla prossima apertura.
+        if (navigator.serviceWorker.controller) {
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                const fermo = window.currentViewName === 'home' && !document.querySelector('.fixed.z-\\[100\\]')
+                    && !document.getElementById('global-search-input')?.value;
+                if (fermo) location.reload();
+            }, { once: true });
+        }
     });
 }
 </script>

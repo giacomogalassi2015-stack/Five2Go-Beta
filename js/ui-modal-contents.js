@@ -28,6 +28,20 @@
 //  USATO DA: ui-modal.js → openModal()
 // ═══════════════════════════════════════════════════════════════════════════
 
+// Bottone d'azione dentro una scheda (stesso stile per tutte le sezioni)
+const _sheetBtn = (icon, label, onclick, color) => `
+                    <button onclick="${onclick}" class="flex-1 min-h-[44px] px-3 py-2.5 rounded-2xl border ${color} flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wide active:scale-95 transition-all touch-manipulation">
+                        <span class="material-icons text-sm">${icon}</span>${label}
+                    </button>`;
+const _SHEET_BLUE  = 'text-ct-shore border-ct-shore/40 active:bg-ct-shore active:text-white';
+const _SHEET_GREEN = 'text-ct-sage border-ct-sage/40 active:bg-ct-sage active:text-white';
+// "Vedi sulla mappa" + "Chiama" (se ci sono coordinate / telefono)
+const _sheetActions = (lat, lon, cat, tel) => {
+    const b = (lat && lon ? _sheetBtn('map', window.t('trail_btn_onmap'), `window._dismissModal(this.closest('.fixed')); window.openMapBtn(event, ${Number(lat)}, ${Number(lon)}, '${cat}')`, _SHEET_BLUE) : '')
+            + (tel ? _sheetBtn('call', window.t('btn_call'), `window.location.href='tel:${String(tel).replace(/[^+\d]/g, '')}'`, _SHEET_GREEN) : '');
+    return b ? `<div class="flex gap-2 mt-6">${b}</div>` : '';
+};
+
 // Funzione principale: riceve il tipo di modale e il payload (dati),
 // restituisce l'HTML da inserire nel bottom-sheet.
 window.getModalContent = function(type, payload, item) {
@@ -58,6 +72,7 @@ window.getModalContent = function(type, payload, item) {
         </div>
         <div class="p-6">
             <p class="text-slate-600 leading-relaxed text-lg">${desc}</p>
+            ${_sheetActions(item.lat_ri, item.long_ri, 'ristorante', item.Numero || item.Telefono)}
         </div>`;
         }
     // --- PRODOTTI ---
@@ -218,10 +233,6 @@ window.getModalContent = function(type, payload, item) {
                         <span class="text-[13px] font-extrabold text-slate-700 leading-tight">${esc(value)}</span>
                         <span class="text-[10px] font-bold text-slate-400 uppercase mt-1">${label}</span>
                     </div>`;
-    const action = (icon, label, onclick, color) => `
-                    <button onclick="${onclick}" class="flex-1 min-h-[44px] px-3 py-2.5 rounded-2xl border ${color} flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wide active:scale-95 transition-all touch-manipulation">
-                        <span class="material-icons text-sm">${icon}</span>${label}
-                    </button>`;
 
     contentHtml = `
         <div class="relative w-full bg-white min-h-[400px]">
@@ -251,8 +262,8 @@ window.getModalContent = function(type, payload, item) {
 
             <div class="p-6 pt-8">
                 ${item.gpx_url ? `<div class="flex gap-2 mb-4">
-                    ${item.POI_ID ? action('map', window.t('trail_btn_onmap'), `window._dismissModal(this.closest('.fixed')); window.openTrailOnMap('${item.POI_ID}')`, 'text-ct-shore border-ct-shore/40 active:bg-ct-shore active:text-white') : ''}
-                    ${action('route', window.t('gps_track'), `window.openTechMap('${safeObj}')`, 'text-ct-sage border-ct-sage/40 active:bg-ct-sage active:text-white')}
+                    ${item.POI_ID ? _sheetBtn('map', window.t('trail_btn_onmap'), `window._dismissModal(this.closest('.fixed')); window.openTrailOnMap('${item.POI_ID}')`, _SHEET_BLUE) : ''}
+                    ${_sheetBtn('route', window.t('gps_track'), `window.openTechMap('${safeObj}')`, _SHEET_GREEN)}
                 </div>` : ''}
                 ${item.accesso ? `<div class="mb-6">${window._trailAccessHtml(item)}</div>` : ''}
 
@@ -344,6 +355,7 @@ window.getModalContent = function(type, payload, item) {
             </div>
             <div class="p-6">
                 <p class="text-slate-600 leading-relaxed text-lg">${desc || window.t('desc_missing')}</p>
+                ${_sheetActions(beachItem.lat_sp, beachItem.long_sp, 'spiaggia')}
             </div>
         `;
     }
@@ -377,6 +389,7 @@ window.getModalContent = function(type, payload, item) {
                     </div>` : ''}
                     
                     <p class="text-slate-600 text-lg leading-relaxed text-justify">${desc || window.t('desc_missing')}</p>
+                    ${_sheetActions(item.lat_at, item.long_at, 'attrazione')}
                 </div>
             </div>`;
     }

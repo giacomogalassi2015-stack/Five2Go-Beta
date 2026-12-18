@@ -70,6 +70,7 @@ window.addEventListener('popstate', function(e) {
         else { genericModal.classList.add('opacity-0'); setTimeout(() => genericModal.remove(), 200); }
         return;
     }
+    if (window.currentViewName === 'mappa' && window._mapRestoreList()) return;
 
     window._historyNav = false;
     if (state?.view) {
@@ -229,7 +230,7 @@ function _applyViewBodyStyle(view) {
 // Rimuove tutti gli elementi della pagina precedente prima di mostrare quella nuova.
 // Senza questo, i filtri, FAB e la mappa resterebbero sovrapposti.
 function _cleanupPreviousView() {
-    document.querySelectorAll('.smart-filter-bar-container').forEach(el => el.remove());
+    if (!window._mapReturn) document.querySelectorAll('.smart-filter-bar-container').forEach(el => el.remove());
     window._destroyScrollFABs?.();
     window._cleanupOverscrollPeek?.();
     // Cleanup mappa fullscreen: rimuove il contenitore fixed se presente
@@ -241,16 +242,36 @@ function _cleanupPreviousView() {
     window._closeChiccoCard();
 }
 
+// Rimette la lista da cui si era aperta la mappa: stesso filtro, stesso punto di scorrimento.
+window._mapRestoreList = function() {
+    const r = window._mapReturn;
+    const content = document.getElementById('app-content');
+    if (!r?.nodes || !content) return false;
+    window._mapReturn = null;
+    window._mapReturnView = null;
+    window._mapTeardown?.();
+    _cleanupPreviousView();
+    content.replaceChildren(...r.nodes);
+    // Sulla mappa si possono aggiungere o togliere preferiti
+    if (r.view === 'wishlist') window.renderWishlist();
+    else content.querySelectorAll('.wl-heart-btn').forEach(b => window._paintHeart(b, window.WL.has(b.dataset.wlId)));
+    window.currentViewName = r.view;
+    _applyViewBodyStyle(r.view);
+    _setActiveNav(r.view);
+    _showBottomNav();
+    content.style.scrollBehavior = 'auto';
+    content.scrollTop = r.scroll;
+    requestAnimationFrame(() => { content.style.scrollBehavior = ''; });
+    history.replaceState(r.table ? { view: r.view, subTable: r.table } : { view: r.view }, '', '#/' + r.view + (r.table ? '/' + r.table : ''));
+    return true;
+};
+
 // Torna dalla mappa alla pagina precedente. Usata dal bottone "←" nella mappa.
 // Chiamata da: ui-map.js (bottone back nella mappa interattiva)
 window.mapGoBack = function() {
-    const nav = document.getElementById('bottom-nav');
-    if (nav) {
-        nav.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s ease';
-        nav.style.transform  = '';
-        nav.style.opacity    = '';
-        nav.style.pointerEvents = '';
-    }
+    // Aperta da una scheda: stesso percorso del tasto indietro del telefono (popstate)
+    if (window._mapReturn?.nodes) { history.back(); return; }
+    _showBottomNav();
 
     const returnView = window._mapReturnView || null;
     window._mapReturnView = null;
@@ -262,6 +283,16 @@ window.mapGoBack = function() {
         switchView('home', document.querySelector('.nav-item[onclick*="home"]'));
     }
 };
+
+function _showBottomNav() {
+    const nav = document.getElementById('bottom-nav');
+    if (nav) {
+        nav.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s ease';
+        nav.style.transform  = '';
+        nav.style.opacity    = '';
+        nav.style.pointerEvents = '';
+    }
+}
 
 // Evidenzia il bottone corretto nella navbar (aggiunge la classe "active")
 function _setActiveNav(view, el) {
@@ -316,12 +347,28 @@ window.switchView = async function(view, el) {
     // Salva la view corrente prima di navigare alla mappa, per il ritorno
     if (view === 'mappa' && window.currentViewName && window.currentViewName !== 'mappa') {
         window._mapReturnView = window.currentViewName;
+        // Arrivo da una scheda: la lista viene messa da parte (non distrutta) e
+        // ripresa tale e quale al ritorno. renderMappaInterattiva() sposta i nodi.
+        if (window._mapFlyToTarget) {
+            const inList = !!document.getElementById('sub-content');
+            window._mapReturn = {
+                view:   window.currentViewName,
+                table:  inList ? window.currentActiveTable : null,
+                label:  inList ? (window.currentMenuOptions || []).find(o => o.table === window.currentActiveTable)?.label : window.currentViewName === 'wishlist' ? window.t('fav_filter') : '',
+                scroll: content.scrollTop,
+                nodes:  null,
+            };
+        }
+    } else if (view !== 'mappa') {
+        window._mapReturn = null;
     }
 
     // Reset scroll istantaneo
-    content.style.scrollBehavior = 'auto';
-    content.scrollTop = 0;
-    requestAnimationFrame(() => { content.style.scrollBehavior = ''; });
+    if (!window._mapReturn) {
+        content.style.scrollBehavior = 'auto';
+        content.scrollTop = 0;
+        requestAnimationFrame(() => { content.style.scrollBehavior = ''; });
+    }
 
     window.currentViewName = view;
     window._pushViewState(view);
@@ -1878,12 +1925,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     clearTimeout(netErrorTimer);
 
     window.currentViewName = 'home';
+    const lista = _listaNelLink();
     history.replaceState({ view: 'home' }, '', '#/home');
     setupHeaderElements?.();
     updateNavBar?.();
     switchView('home');
     window._initPullToRefresh();
+    if (lista) _apriLista(lista);
+    // Link con i preferiti aperto mentre il sito è già in questa scheda
+    window.addEventListener('hashchange', () => {
+        const l = _listaNelLink();
+        if (!l) return;
+        history.replaceState({ view: 'home' }, '', '#/home');
+        _apriLista(l);
+    });
 });
+
+// Link #/preferiti/… creato da _shareWishlist() in features.js
+function _listaNelLink() { return (location.hash.match(/^#\/preferiti\/([\w-]+)$/) || [])[1] || null; }
+async function _apriLista(codici) {
+    await window._importWishlist(codici);
+    switchView('wishlist');
+}
 
 // ───────────────────────────────────────────────────────────────────────
 //  PINCH-ZOOM CON AUTO-RESET (TERZIARIO — UX mobile)

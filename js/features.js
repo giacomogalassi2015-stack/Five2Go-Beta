@@ -134,10 +134,50 @@ window._showStorageToast = function() {
 window.WL = {
     _key: 'f2g_wishlist',
 
+    // Tipo di preferito → tabella Supabase e scheda che lo apre
+    TIPI: {
+        ristorante: { tabella: 'Ristoranti', modale: 'ristorante' },
+        attrazione: { tabella: 'Attrazioni', modale: 'attrazione' },
+        spiaggia:   { tabella: 'Spiagge',    modale: 'Spiagge' },
+        sentiero:   { tabella: 'Sentieri',   modale: 'sentieroInfo' },
+        prodotto:   { tabella: 'Prodotti',   modale: 'product' },
+        vino:       { tabella: 'Vini',       modale: 'Vini' },
+    },
+
+    /** Codice unico: il tipo serve perché 'P01' esiste in più tabelle */
+    idDi(tipo, riga) { return tipo + '-' + (riga.POI_ID ?? riga.ID ?? riga.id ?? window.valIT(riga, 'Nome')); },
+
+    /** Preferito completo a partire dalla riga del database. Unico punto in cui si costruisce. */
+    crea(tipo, riga) {
+        const col = (...k) => k.map(x => window.dbCol(riga, x)).find(Boolean) || '';
+        const [nome, sotto] = {
+            ristorante: () => [col('Nome'), col('Paesi')],
+            attrazione: () => [col('Attrazioni', 'Titolo'), col('Paese')],
+            spiaggia:   () => [col('Nome'), col('Paesi')],
+            sentiero:   () => { const f = window._trailFacts(riga); return [riga.nome || 'Sentiero', f.durata + ' · ' + f.dist]; },
+            prodotto:   () => [col('Prodotti', 'Nome'), 'Prodotto locale'],
+            vino:       () => [col('Nome'), riga.Produttore || ''],
+        }[tipo]();
+        const soloCodice = tipo === 'attrazione' || tipo === 'vino';
+        return {
+            wl_id: this.idDi(tipo, riga), wl_type: tipo, wl_name: nome, wl_sub: sotto,
+            wl_modal_type: this.TIPI[tipo].modale,
+            wl_modal_payload: soloCodice ? String(riga.POI_ID ?? riga.ID ?? riga.id) : encodeURIComponent(JSON.stringify(riga)).replace(/'/g, '%27'),
+        };
+    },
+
     /** Restituisce l'array corrente (fallback []) */
     get() {
-        try { return JSON.parse(localStorage.getItem(this._key) || '[]'); }
+        try { return JSON.parse(localStorage.getItem(this._key) || '[]').map(i => this._aggiorna(i)); }
         catch { return []; }
+    },
+
+    // Fino alla v12 il codice non aveva il tipo: si ricava dai dati salvati
+    _aggiorna(i) {
+        if (i.wl_id.startsWith(i.wl_type + '-') || !this.TIPI[i.wl_type]) return i;
+        let riga = null;
+        try { riga = JSON.parse(decodeURIComponent(i.wl_modal_payload)); } catch { /* payload = solo codice */ }
+        return { ...i, wl_id: this.idDi(i.wl_type, riga && typeof riga === 'object' ? riga : { POI_ID: i.wl_id }) };
     },
 
     /** Persiste l'array — con feedback toast se la quota è esaurita */
@@ -153,6 +193,8 @@ window.WL = {
     add(item) {
         const list = this.get();
         if (!this.has(item.wl_id)) { list.push(item); this._save(list); }
+        // Chiede al browser di non cancellare i dati. Non su Firefox: mostrerebbe un avviso.
+        if (!/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {});
     },
 
     /** Rimuove per id */
@@ -269,12 +311,22 @@ window.renderHeartBtnOverlay = function(wlItem, theme) {
 window.toggleHeart = function(btn, encoded) {
     const item   = JSON.parse(decodeURIComponent(encoded));
     const added  = window.WL.toggle(item);   // true = appena aggiunto
-    const isOverlay = btn.classList.contains('wl-heart-overlay');
 
     // Haptic: buzz più lungo quando si aggiunge, breve quando si rimuove
     window._haptic(added ? 12 : 6);
+    window._paintHeart(btn, added);
 
-    const icon       = btn.querySelector('.material-icons');
+    // Micro-animazione "pop"
+    btn.style.transform = 'scale(1.3)';
+    setTimeout(() => { btn.style.transform = ''; }, 280);
+
+    window._updateHomeBadges();
+};
+
+/** Aggiorna un cuore già in pagina: pieno se added, vuoto altrimenti. */
+window._paintHeart = function(btn, added) {
+    const isOverlay = btn.classList.contains('wl-heart-overlay');
+    const icon      = btn.querySelector('.material-icons');
 
     if (isOverlay) {
         // ── Overlay style (cerchio nel top-right della card) ──
@@ -312,12 +364,6 @@ window.toggleHeart = function(btn, encoded) {
             if (label)   { label.classList.replace('text-rose-400', 'text-slate-400'); }
         }
     }
-
-    // Micro-animazione "pop"
-    btn.style.transform = isOverlay ? 'scale(1.3)' : 'scale(1.25)';
-    setTimeout(() => { btn.style.transform = ''; }, 280);
-
-    window._updateHomeBadges();
 };
 
 
@@ -404,7 +450,15 @@ window.renderWishlist = function() {
             <p class="text-sm text-slate-400 max-w-xs leading-relaxed">${L.emptyHint}</p>
         </div>`;
     } else {
-        html += `<div class="flex flex-col gap-2.5">`;
+        const inMappa = items.some(i => ['ristorante', 'attrazione', 'spiaggia', 'sentiero'].includes(i.wl_type));
+        html += `<div class="flex gap-2 mb-3">
+            ${inMappa ? `<button onclick="window.openFavsOnMap()" class="flex-1 min-h-[48px] px-3 rounded-2xl bg-ct-blue text-white flex items-center justify-center gap-2 text-sm font-bold active:scale-95 transition-transform touch-manipulation">
+                <span class="material-icons text-lg">map</span>${window.t('trail_btn_onmap')}</button>` : ''}
+            <button onclick="window._shareWishlist()" class="flex-1 min-h-[48px] px-3 rounded-2xl bg-white border border-ct-blue/30 text-ct-blue flex items-center justify-center gap-2 text-sm font-bold active:scale-95 transition-transform touch-manipulation">
+                <span class="material-icons text-lg">send</span>${window.t('fav_send')}</button>
+        </div>
+        <p class="text-xs text-slate-500 leading-relaxed mb-5">${window.t('fav_note')}</p>
+        <div class="flex flex-col gap-2.5">`;
 
         items.forEach(item => {
             const t = TYPE_MAP[item.wl_type] || { icon: 'place', bg: 'bg-slate-50', text: 'text-slate-500' };
@@ -424,7 +478,7 @@ window.renderWishlist = function() {
                 <!-- Azioni -->
                 <div class="flex items-center gap-2 shrink-0">
                     ${hasModal ? `<button
-                        onclick="window._openWlModal('${item.wl_modal_type}', '${item.wl_modal_payload}')"
+                        onclick="window._openWlModal('${item.wl_id}')"
                         class="w-10 h-10 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center active:scale-90 transition-all touch-manipulation"
                         aria-label="${L.openBtn}">
                         <span class="material-icons text-ct-blue text-base">open_in_new</span>
@@ -487,9 +541,68 @@ window._removeWlItem = function(id, btn) {
     }, 230);
 };
 
-// Helper: apre modal dalla wishlist
-window._openWlModal = function(modalType, payload) {
-    if (typeof window.openModal === 'function') window.openModal(modalType, payload);
+// Helper: apre la scheda dalla wishlist con i dati di oggi; se manca la rete usa quelli salvati
+window._openWlModal = async function(id) {
+    const salvato = window.WL.get().find(i => i.wl_id === id);
+    if (!salvato) return;
+    const riga = await window._wlRiga(salvato.wl_type, id);
+    const item = riga ? window.WL.crea(salvato.wl_type, riga) : salvato;
+    window.openModal(item.wl_modal_type, item.wl_modal_payload);
+};
+
+// Righe di una tabella: dalla memoria se già caricate, altrimenti da Supabase
+window._righe = async function(tabella) {
+    if (!window.appCache[tabella]) {
+        const { data, error } = await window.supabaseClient.from(tabella).select('*');
+        if (error) throw error;
+        window.appCache[tabella] = data;
+    }
+    return window.appCache[tabella];
+};
+window._wlRiga = async function(tipo, id) {
+    try { return (await window._righe(window.WL.TIPI[tipo].tabella)).find(r => window.WL.idDi(tipo, r) === id) || null; }
+    catch { return null; }
+};
+
+// ── Lista da conservare o condividere ──
+// I preferiti vivono solo su questo dispositivo, e Safari può cancellarli dopo 7 giorni
+// senza visite. Il link contiene i codici: chi lo apre ritrova la lista, senza registrarsi.
+// Formato: five2go.it/#/preferiti/ristorante-P02_sentiero-P01
+window._shareWishlist = async function() {
+    const url = location.origin + location.pathname + '#/preferiti/' + window.WL.get().map(i => i.wl_id).filter(id => /^[\w-]+$/.test(id)).join('_');
+    if (navigator.share) {
+        try { await navigator.share({ title: 'Five2Go', text: window.t('fav_share_text'), url }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); window._toast(window.t('fav_copied'), 'check_circle'); }
+    catch { window.prompt(window.t('fav_send'), url); }
+};
+
+// Chiamata da app.js quando il sito si apre con un link #/preferiti/…
+// Aggiunge a quelli già salvati, non li sostituisce.
+window._importWishlist = async function(codici) {
+    const prima = window.WL.get().length;
+    let mancanti = 0;
+    for (const id of codici.split('_').slice(0, 100)) {
+        const tipo = id.split('-')[0];
+        const riga = Object.keys(window.WL.TIPI).includes(tipo) ? await window._wlRiga(tipo, id) : null;
+        if (riga) window.WL.add(window.WL.crea(tipo, riga)); else mancanti++;
+    }
+    const nuovi = window.WL.get().length - prima;
+    if (nuovi || !mancanti) window._toast(window.t('fav_added').replace('{n}', nuovi), 'favorite');
+    else window._toast(window.t('fav_fail'), 'warning');
+};
+
+window._toast = function(testo, icona) {
+    const el = document.createElement('div');
+    el.setAttribute('role', 'status');
+    el.className = 'f2g-toast';
+    el.style.cssText = 'position:fixed;bottom:110px;left:50%;transform:translateX(-50%);z-index:9999;background:#1e293b;color:#fff;padding:12px 18px;border-radius:14px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,0.25);display:flex;align-items:center;gap:8px;width:max-content;max-width:92vw;transition:opacity 0.3s;';
+    el.innerHTML = `<span class="material-icons text-amber-400 text-lg">${icona}</span><span></span>`;
+    el.lastElementChild.textContent = testo;
+    document.body.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; }, 3800);
+    setTimeout(() => el.remove(), 4200);
 };
 
 

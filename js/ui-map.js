@@ -117,6 +117,12 @@ const MOCK_DATA = [
             transform:scale(1.25);
             box-shadow:0 4px 16px rgba(0,0,0,0.3), 0 0 0 2px rgba(255,255,255,0.8);
         }
+        .map-dot-marker { position:relative; }
+        .map-dot-marker .map-dot-fav {
+            position:absolute; top:-7px; right:-7px; width:16px; height:16px; border-radius:50%;
+            background:white; color:#E11D48 !important; font-size:11px !important; line-height:16px !important;
+            text-align:center; box-shadow:0 1px 3px rgba(0,0,0,.35);
+        }
         .map-dot-marker .material-icons {
             font-size:14px; color:white; line-height:1;
             filter:drop-shadow(0 1px 1px rgba(0,0,0,0.2));
@@ -311,7 +317,8 @@ window._mapLeaflet      = null;
 window._mapMarkers      = [];
 window._mapAllData      = [];
 window._mapActiveCat    = 'Tutte';
-window._mapTrailsReady  = null;   // Promise del caricamento tracciati (una volta per sessione)
+window._mapTrailsReady  = null;   // Promise del caricamento tracciati (una volta per apertura)
+window._mapGen          = 0;      // cresce a ogni chiusura della mappa
 window._mapTrailLines   = [];     // Linee dei sentieri disegnate: { id, casing, line }
 window._mapSelTrail     = null;   // Id del sentiero selezionato
 window._mapTrailEnds    = [];     // Etichette partenza/arrivo del sentiero selezionato
@@ -342,6 +349,11 @@ window.renderMappaInterattiva = async function() {
     window._mapKeepView  = !!window._mapFlyToTarget;
 
     await window._mapLoadData();
+
+    // Aperta da una scheda: metti da parte la lista, la riprende _mapRestoreList()
+    const back = window._mapReturn;
+    if (back && !back.nodes) { back.nodes = [...content.childNodes]; content.replaceChildren(); }
+    const backLabel = (window.escapeHtml || (x => x))(back?.label || '');
 
     content.innerHTML = `
     <div id="mappa-root" style="position:fixed; inset:0; z-index:40; overflow:hidden; background:#F5F1E1;">
@@ -375,13 +387,15 @@ window.renderMappaInterattiva = async function() {
                 <!-- Riga top: back + titolo + counter -->
                 <div class="flex items-center gap-3 mb-3">
                     <button id="map-back-btn" onclick="window.mapGoBack()"
-                        class="flex items-center justify-center w-9 h-9 rounded-xl active:scale-90 transition-all flex-shrink-0"
+                        aria-label="${window.t('map_back')}"
+                        class="flex items-center justify-center gap-1.5 h-11 min-w-[44px] ${backLabel ? 'px-3 max-w-[50%]' : ''} rounded-xl active:scale-90 transition-all flex-shrink-0"
                         style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.15);
                                -webkit-tap-highlight-color:transparent; backdrop-filter:blur(8px);">
                         <span class="material-icons text-white" style="font-size:20px;">arrow_back</span>
+                        ${backLabel ? `<span class="text-white text-sm font-bold truncate">${backLabel}</span>` : ''}
                     </button>
                     <div class="flex-1 min-w-0">
-                        <h1 class="font-serif text-[17px] font-bold text-white tracking-tight leading-none drop-shadow-sm">${window.t('map_title')}</h1>
+                        <h1 class="font-serif text-[17px] font-bold text-white tracking-tight leading-none drop-shadow-sm truncate">${window.t('map_title')}</h1>
                         <p class="text-[11px] font-semibold mt-1 leading-none" style="color:rgba(255,255,255,0.55);">
                             <span id="map-result-count" class="font-black" style="color:#E9C46A;">0</span> ${window.t('map_count_label')}
                         </p>
@@ -414,6 +428,12 @@ window.renderMappaInterattiva = async function() {
                         style="background:#E76F51;"
                         onclick="window.mapSetCat('Tutte', this)">
                          Tutte
+                    </button>
+                    <button data-cat="preferiti"
+                        class="cat-toggle flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold text-white/80 border border-white/15"
+                        style="background:rgba(255,255,255,0.10); backdrop-filter:blur(8px);"
+                        onclick="window.mapSetCat('preferiti', this); window.mapFitFavs()">
+                        <span class="material-icons text-[13px] leading-none" style="color:#FDA4AF;">favorite</span> ${window.t('fav_filter')}
                     </button>
                     ${Object.entries(CATEGORIE).map(([key,cfg]) => `
                     <button data-cat="${key}"
@@ -497,7 +517,7 @@ window.renderMappaInterattiva = async function() {
                 <div class="flex items-stretch">
 
                     <div id="map-detail-side"
-                        class="w-16 flex-shrink-0 flex items-center justify-center text-3xl">
+                        class="w-16 flex-shrink-0 flex flex-col items-center justify-center gap-3 text-3xl">
                     </div>
 
                     <div class="flex-1 px-4 py-3.5 min-w-0">
@@ -563,7 +583,7 @@ window.renderMappaInterattiva = async function() {
 
         // Nascondi il bottom bar (lista/gps/info) — entrata contestuale, non serve
         const bottomBar = document.getElementById('map-bottom-bar');
-        if (bottomBar) bottomBar.style.display = 'none';
+        if (bottomBar && cat !== 'preferiti') bottomBar.style.display = 'none';
 
         requestAnimationFrame(() => {
             // Pre-filtra la categoria se specificata
@@ -577,6 +597,8 @@ window.renderMappaInterattiva = async function() {
                     window._mapUpdateListFromBounds();
                 }
             }
+
+            if (cat === 'preferiti') { window.mapFitFavs(); return; }
 
             // Sentiero: aspetta il tracciato, poi inquadra tutto il percorso
             if (id) {
@@ -723,6 +745,7 @@ window._mapLoadData = async function() {
 // ---------------------------------------------------------------------------
 window._mapLoadTrails = function() {
     if (window._mapTrailsReady) return window._mapTrailsReady;
+    const apertura = window._mapGen;
     window._mapTrailsReady = (async () => {
         const { data, error } = await window.supabaseClient.from('Sentieri').select('*');
         if (error) throw error;
@@ -751,16 +774,17 @@ window._mapLoadTrails = function() {
                 };
             } catch(err) {
                 console.warn('Mappa — tracciato non caricato:', s.nome, err.message);
-                window._mapTrailsReady = null;
+                if (apertura === window._mapGen) window._mapTrailsReady = null;
                 return null;
             }
         }));
+        if (apertura !== window._mapGen) return; // mappa chiusa nel frattempo: li ricarica la prossima apertura
         window._mapAllData = window._mapAllData.filter(i => i.categoria !== 'sentiero').concat(trails.filter(Boolean));
         window._mapRenderMarkers();
         window._mapUpdateListFromBounds();
     })().catch(err => {
         console.error('❌ Mappa — errore fetch Sentieri:', err.message);
-        window._mapTrailsReady = null;
+        if (apertura === window._mapGen) window._mapTrailsReady = null;
     });
     return window._mapTrailsReady;
 };
@@ -771,7 +795,7 @@ window._mapStyleTrails = function() {
     const map = window._mapLeaflet;
     if (!map) return;
     const sel   = window._mapSelTrail;
-    const focus = window._mapActiveCat === 'sentiero';
+    const focus = ['sentiero', 'preferiti'].includes(window._mapActiveCat);
     window._mapTrailLines.forEach(({ id, casing, line }) => {
         const on = id === sel;
         const weight  = on ? 6 : focus ? 4 : 3;
@@ -801,6 +825,13 @@ window._mapStyleTrails = function() {
 // ---------------------------------------------------------------------------
 // MARKER (tutti, filtrati solo per categoria)
 // ---------------------------------------------------------------------------
+const _mapIsFav = (item) => !!item._raw && window.WL.has(window.WL.idDi(item.categoria, item._raw));
+// L'elemento rientra nel filtro attivo?
+const _mapInCat = (item) => {
+    const cat = window._mapActiveCat;
+    return cat === 'Tutte' || (cat === 'preferiti' ? _mapIsFav(item) : item.categoria === cat);
+};
+
 window._mapRenderMarkers = function() {
     const map = window._mapLeaflet;
     if (!map) return;
@@ -809,10 +840,7 @@ window._mapRenderMarkers = function() {
     window._mapMarkers = [];
     window._mapTrailLines = [];
 
-    const cat = window._mapActiveCat;
-    const toShow = window._mapAllData.filter(item =>
-        cat === 'Tutte' || item.categoria === cat
-    );
+    const toShow = window._mapAllData.filter(_mapInCat);
 
     toShow.forEach(item => {
         const cfg  = CATEGORIE[item.categoria] || CATEGORIE.attrazione;
@@ -832,7 +860,7 @@ window._mapRenderMarkers = function() {
         const icon = L.divIcon({
             className: '',
             html: `<div class="map-dot-marker" style="background:${cfg.color};">
-                <span class="material-icons">${cfg.icon}</span>
+                <span class="material-icons">${cfg.icon}</span>${_mapIsFav(item) ? '<span class="material-icons map-dot-fav">favorite</span>' : ''}
             </div>`,
             iconSize:[30,30], iconAnchor:[15,15],
         });
@@ -855,13 +883,11 @@ window._mapUpdateListFromBounds = function() {
     if (!map) return;
 
     const bounds = map.getBounds();
-    const cat    = window._mapActiveCat;
 
     // Filtra per visibilità geografica + categoria attiva
     const visible = window._mapAllData.filter(item => {
         const inBounds = item.bounds ? bounds.intersects(item.bounds) : bounds.contains(L.latLng(item.lat, item.lon));
-        const inCat    = cat === 'Tutte' || item.categoria === cat;
-        return inBounds && inCat;
+        return inBounds && _mapInCat(item);
     });
 
     // Aggiorna contatore header
@@ -1182,7 +1208,7 @@ window.mapSetCat = function(cat, btnEl) {
     // Toggle attivo — sfondo colore categoria solido
     btnEl.classList.add('active','border-transparent');
     btnEl.classList.remove('text-white/80','border-white/15');
-    btnEl.style.background = cfg ? cfg.color : '#E76F51';
+    btnEl.style.background = cfg ? cfg.color : cat === 'preferiti' ? '#BE123C' : '#E76F51';
     btnEl.style.color = 'white';
     btnEl.scrollIntoView({ inline: 'center', block: 'nearest' });
 
@@ -1200,6 +1226,37 @@ window.mapFitTrails = function() {
         window._mapLeaflet.flyToBounds(all, { paddingTopLeft: [20, 30], paddingBottomRight: [20, 80], duration: 0.6 });
     });
 };
+
+// Inquadra i preferiti (tap sul filtro Preferiti, o arrivo dalla pagina Preferiti)
+window.mapFitFavs = function() {
+    window._mapLoadTrails().then(() => {
+        if (!window._mapLeaflet || window._mapActiveCat !== 'preferiti') return;
+        const fav = window._mapAllData.filter(_mapIsFav);
+        if (!fav.length) { _showMapToast('❤ ' + window.t('fav_map_empty')); return; }
+        const all = fav.reduce((b, i) => b.extend(i.bounds || [i.lat, i.lon]), L.latLngBounds([]));
+        window._mapLeaflet.flyToBounds(all, { paddingTopLeft: [40, 50], paddingBottomRight: [40, 90], maxZoom: 16, duration: 0.6 });
+    });
+};
+
+// Apre la mappa con i soli preferiti. Usata da: pagina Preferiti (features.js)
+window.openFavsOnMap = function() {
+    window._mapFlyToTarget = { cat: 'preferiti' };
+    window.switchView('mappa');
+};
+
+// Cuore nel riquadro di dettaglio
+window.mapToggleFav = function(btn) {
+    const item = window._mapDetailItem;
+    const added = window.WL.toggle(window.WL.crea(item.categoria, item._raw));
+    window._haptic?.(added ? 12 : 6);
+    _mapPaintFav(btn, added);
+    window._mapRenderMarkers();
+    window._mapUpdateListFromBounds();
+};
+function _mapPaintFav(btn, on) {
+    btn.setAttribute('aria-label', window.t(on ? 'aria_fav_remove' : 'aria_fav_add'));
+    btn.innerHTML = `<span class="material-icons" style="font-size:24px; color:${on ? '#E11D48' : '#64748B'};">${on ? 'favorite' : 'favorite_border'}</span>`;
+}
 
 // Tap su card lista → nascondi sheet, vola al marker, apri detail
 window.mapFocusItem = function(id) {
@@ -1245,7 +1302,9 @@ window.mapOpenDetail = function(item) {
 
     // Side icon block
     if (sideEl) {
-        sideEl.innerHTML = `<span class="material-icons" style="font-size:28px; color:${cfg.color};">${cfg.icon}</span>`;
+        sideEl.innerHTML = `<span class="material-icons" style="font-size:28px; color:${cfg.color};">${cfg.icon}</span>${item._raw ?
+            '<button id="map-detail-fav" onclick="window.mapToggleFav(this)" class="w-11 h-11 rounded-full bg-white shadow-sm flex items-center justify-center active:scale-90 transition-transform"></button>' : ''}`;
+        if (item._raw) _mapPaintFav(sideEl.lastElementChild, _mapIsFav(item));
         sideEl.style.background = cfg.markerBg;
     }
 
@@ -1271,7 +1330,7 @@ window.mapOpenDetail = function(item) {
     const noticeEl = document.getElementById('map-detail-notice');
     if (noticeEl) {
         noticeEl.classList.toggle('hidden', !item.linea);
-        noticeEl.innerHTML = item.linea ? `${window._trailAccessHtml(item._raw)}
+        noticeEl.innerHTML = item.linea ? `${window._trailAccessHtml(item._raw, true)}
             <a href="https://www.parconazionale5terre.it/rete-sentieristica.php" target="_blank" rel="noopener"
                class="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-900">
                 <span class="material-icons text-lg text-amber-600">warning_amber</span>
@@ -1497,28 +1556,32 @@ window.mapCloseDetail = function() {
     // La lista NON si riapre automaticamente — l'utente la apre esplicitamente col bottone Lista
 };
 
-// Cleanup quando si lascia la vista
+// Spegne GPS e mappa quando si lascia la vista
+window._mapTeardown = function() {
+    // Stop GPS watch → evita drain batteria
+    if (window._gpsWatchId !== null) {
+        navigator.geolocation.clearWatch(window._gpsWatchId);
+        window._gpsWatchId = null;
+        window._gpsLatLng  = null;
+    }
+    window._gpsUserMarker = null;
+    window._gpsAccCircle  = null;
+
+    // Ripristina padding-bottom di app-content
+    const content = document.getElementById('app-content');
+    if (content) content.style.paddingBottom = '';
+    // Distruggi mappa per evitare memory leak
+    if (window.GeoTracker) window.GeoTracker.stop('mappa');
+    if (window._mapLeaflet) { window._mapLeaflet.remove(); window._mapLeaflet = null; }
+    window._mapAllData = []; // forza reload al prossimo accesso
+    window._mapTrailsReady = null;
+    window._mapGen++;
+};
+
 const _origSwitchView = window.switchView;
 if (_origSwitchView) {
     window.switchView = async function(view, el) {
-        if (view !== 'mappa') {
-            // Stop GPS watch → evita drain batteria
-            if (window._gpsWatchId !== null) {
-                navigator.geolocation.clearWatch(window._gpsWatchId);
-                window._gpsWatchId = null;
-                window._gpsLatLng  = null;
-            }
-            window._gpsUserMarker = null;
-            window._gpsAccCircle  = null;
-
-            // Ripristina padding-bottom di app-content
-            const content = document.getElementById('app-content');
-            if (content) content.style.paddingBottom = '';
-            // Distruggi mappa per evitare memory leak
-            if (window.GeoTracker) window.GeoTracker.stop('mappa');
-            if (window._mapLeaflet) { window._mapLeaflet.remove(); window._mapLeaflet = null; }
-            window._mapAllData = []; // forza reload al prossimo accesso
-        }
+        if (view !== 'mappa') window._mapTeardown();
         return _origSwitchView(view, el);
     };
 } 

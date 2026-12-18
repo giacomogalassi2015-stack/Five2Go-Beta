@@ -278,7 +278,7 @@ window.ristoranteRenderer = (r) => {
     const numero = r.Numero || r.Telefono;
     const imgUrl = nomeIT ? window.getSmartUrl(nomeIT, '', 600) : null;
 
-    const wlItem = { wl_id: String(r.id || nomeIT), wl_type: 'ristorante', wl_name: nome, wl_sub: paesi, wl_modal_type: 'ristorante', wl_modal_payload: safeObj };
+    const wlItem = window.WL.crea('ristorante', r);
 
     return renderMasterCard({
         id: r.id,
@@ -314,7 +314,7 @@ window.attrazioniRenderer = function(item) {
     else if (labelRaw.includes('panoram') || labelRaw.includes('natur')) { catLabel = window.t('cat_panorama'); themeColor = 'green'; iconFallback = 'landscape'; }
     else if (labelRaw.includes('stori') || labelRaw.includes('castell')) { catLabel = window.t('cat_history'); themeColor = 'orange'; iconFallback = 'castle'; }
 
-    const wlItem = { wl_id: String(safeId), wl_type: 'attrazione', wl_name: titolo, wl_sub: paese, wl_modal_type: 'attrazione', wl_modal_payload: String(safeId) };
+    const wlItem = window.WL.crea('attrazione', item);
 
     return renderMasterCard({
         id: safeId,
@@ -343,7 +343,7 @@ window.spiaggiaRenderer = function(item) {
     const lat = item.lat_sp; const lon = item.long_sp;
     const imgUrl = nomeIT ? window.getSmartUrl(nomeIT, '', 600) : null;
 
-    const wlItem = { wl_id: String(item.POI_ID || item.id || nomeIT), wl_type: 'spiaggia', wl_name: nome, wl_sub: paesi, wl_modal_type: 'Spiagge', wl_modal_payload: safeObj };
+    const wlItem = window.WL.crea('spiaggia', item);
 
     return renderMasterCard({
         id: item.POI_ID || item.id,
@@ -371,7 +371,7 @@ window.prodottoRenderer = (p) => {
     const safeObj  = encodeURIComponent(JSON.stringify(p)).replace(/'/g, "%27");
     const itemId   = String(p.id != null ? p.id : (titoloIT || fotoKey || titolo || Math.random()));
 
-    const wlItem   = { wl_id: itemId, wl_type: 'prodotto', wl_name: titolo, wl_sub: 'Prodotto locale', wl_modal_type: 'product', wl_modal_payload: safeObj };
+    const wlItem = window.WL.crea('prodotto', p);
 
     return renderMasterCard({
         id: p.id,
@@ -406,7 +406,7 @@ window.vinoRenderer = function(item) {
         tipoLabel = window.t('wine_passito'); 
     }
 
-    const wlItem = { wl_id: String(safeId), wl_type: 'vino', wl_name: nome, wl_sub: cantina, wl_modal_type: 'Vini', wl_modal_payload: String(safeId) };
+    const wlItem = window.WL.crea('vino', item);
     
     return renderWineCard({
         id: safeId,
@@ -452,7 +452,7 @@ window.sentieroRenderer = (s) => {
         window.pendingMaps.push({ id: uniqueId, gpx: s.gpx_url });
     }
 
-    const wlItem = { wl_id: 'sentiero-' + (s.POI_ID || nome), wl_type: 'sentiero', wl_name: nome, wl_sub: f.durata + ' · ' + f.dist, wl_modal_type: 'sentieroInfo', wl_modal_payload: safeObj };
+    const wlItem = window.WL.crea('sentiero', s);
     const fact = (icon, text) => `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="material-icons text-[16px] text-ct-sage">${icon}</span>${esc(text)}</span>`;
 
     return `
@@ -483,33 +483,47 @@ window.sentieroRenderer = (s) => {
     </div>`;
 };
 
-const _trailAccessUrl = (s) => s.accesso === 'card_prenotazione' ? 'https://www.viadellamore.info/biglietti' : 'https://card.parconazionale5terre.it';
+const _CARD_URL = 'https://card.parconazionale5terre.it';
 
 // Versione breve per la card: cosa serve + link. Il testo completo è nella scheda.
 window._trailAccessLineHtml = (s) => {
     const booking = s.accesso === 'card_prenotazione';
     if (!booking && s.accesso !== 'card') return '';
-    return `<a href="${_trailAccessUrl(s)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
+    // Con la prenotazione la strada cambia se si ha già la Card: si sceglie nella scheda (tap sulla card)
+    const tag = booking ? 'div' : 'a';
+    return `<${tag} ${booking ? '' : `href="${_CARD_URL}" target="_blank" rel="noopener" onclick="event.stopPropagation()"`}
         class="mx-4 mb-3 min-h-[44px] flex items-center gap-2 rounded-xl bg-ct-sage-light px-3 py-2 text-xs font-bold text-[#4a5d42] active:scale-[0.98] transition-transform">
         <span class="material-icons text-lg shrink-0">confirmation_number</span>
         <span class="flex-1 min-w-0">${window.t(booking ? 'trail_short_booking' : 'trail_short_card')}</span>
-        <span class="shrink-0 underline underline-offset-2">${window.t(booking ? 'trail_btn_book' : 'trail_btn_buy')}</span>
-        <span class="material-icons text-sm shrink-0">open_in_new</span>
-    </a>`;
+        <span class="shrink-0 underline underline-offset-2">${window.t(booking ? 'book_how' : 'trail_btn_buy')}</span>
+        <span class="material-icons text-sm shrink-0">${booking ? 'arrow_forward' : 'open_in_new'}</span>
+    </${tag}>`;
 };
 
 // Regole di accesso a un sentiero (colonna Sentieri.accesso: 'card' | 'card_prenotazione').
-// Usata da: card sentiero, scheda sentiero (ui-modal-contents.js), mappa (ui-map.js)
-window._trailAccessHtml = (s) => {
+// Usata da: scheda sentiero (ui-modal-contents.js) e, in versione breve, mappa (ui-map.js)
+window._trailAccessHtml = (s, breve) => {
     const booking = s.accesso === 'card_prenotazione';
     if (!booking && s.accesso !== 'card') return '';
-    const url = _trailAccessUrl(s);
-    return `<div class="flex items-center gap-2.5 rounded-xl border border-ct-sage/30 bg-ct-sage-light px-3 py-2 text-xs leading-snug text-[#4a5d42]">
+    const BTN = 'shrink-0 max-w-[104px] min-h-[44px] flex items-center justify-center text-center rounded-xl bg-[#5a7050] px-3 py-2 font-bold text-white active:scale-95 transition-transform';
+    const link = (url, testo) => `<a href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="${BTN}">${testo}</a>`;
+    const riga = `<div class="flex items-center gap-2.5">
         <span class="material-icons text-lg shrink-0">confirmation_number</span>
         <span class="flex-1 min-w-0">${window.t(booking ? 'trail_access_booking' : 'trail_access_card')}</span>
-        <a href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
-           class="shrink-0 max-w-[96px] text-center rounded-xl bg-[#5a7050] px-3 py-2.5 font-bold text-white active:scale-95 transition-transform">${window.t(booking ? 'trail_btn_book' : 'trail_btn_card')}</a>
+        ${!booking ? link(_CARD_URL, window.t('trail_btn_card'))
+          : breve ? `<button onclick="window.openModal('sentieroInfo', '${encodeURIComponent(JSON.stringify(s)).replace(/'/g, '%27')}')" class="${BTN}">${window.t('book_how')}</button>` : ''}
     </div>`;
+    // Due strade, per non comprare la Card due volte:
+    //  - senza Card: ingresso e Card (Trekking o Treno) si comprano insieme
+    //  - con la Card: codice voucher online, oppure supplemento agli Info Point del Parco
+    const it = window.currentLang === 'it';
+    const strada = (icona, titolo, testo, url, bottone) => `<div class="flex items-center gap-2.5 rounded-xl bg-white p-3 mt-2">
+        <span class="flex-1 min-w-0"><strong class="flex items-center gap-1.5 text-sm text-slate-800 mb-0.5"><span class="material-icons text-base text-ct-sage">${icona}</span>${window.t(titolo)}</strong>${window.t(testo)}</span>
+        ${link(url, window.t(bottone))}
+    </div>`;
+    return `<div class="rounded-xl border border-ct-sage/30 bg-ct-sage-light px-3 py-2 text-xs leading-snug text-[#4a5d42]">${riga}${booking && !breve ?
+        strada('add_card', 'book_new_title', 'book_new_text', it ? 'https://www.viadellamore.info/biglietti' : 'https://www.viadellamore.info/en/tickets', 'trail_btn_buy')
+        + strada('credit_score', 'book_has_title', 'book_has_text', `${_CARD_URL}/${it ? 'it' : 'en'}/usavaucher`, 'book_has_btn') : ''}</div>`;
 };
 
 // Apre la mappa interattiva sul tracciato di un sentiero

@@ -405,9 +405,13 @@ window.openModal = async function(type, payload) {
     }, { passive: true });
 
     let item = null; 
-    if (window.currentTableData && (['Vini', 'Attrazioni', 'attrazione', 'wine'].includes(type))) {
-        item = window.currentTableData.find(i => i.id == payload || i.ID == payload || i.POI_ID == payload);
-        if (!item && typeof payload === 'number') item = window.currentTableData[payload];
+    // Sempre dalla tabella giusta: i codici (P01…) si ripetono, e da preferiti, mappa
+    // o ricerca currentTableData può essere un'altra tabella.
+    const tabella = { Vini: 'Vini', wine: 'Vini', Attrazioni: 'Attrazioni', attrazione: 'Attrazioni' }[type];
+    if (tabella) {
+        const righe = await window._righe(tabella).catch(() => []);
+        item = righe.find(i => i.id == payload || i.ID == payload || i.POI_ID == payload);
+        if (!modal.isConnected) return; // chiusa durante il caricamento
     }
 
     if (!window.getModalContent) { modal.remove(); return; }
