@@ -303,6 +303,22 @@ window.renderHeartBtnOverlay = function(wlItem, theme) {
 };
 
 /**
+ * Cuore nel piede fisso delle schede di dettaglio. Con "testo" diventa il pulsante
+ * Salva/Salvato a tutta larghezza (prodotti e vini, che non hanno altre azioni).
+ */
+window.renderHeartBtnSheet = function(wlItem, testo) {
+    const safeItem = encodeURIComponent(JSON.stringify(wlItem)).replace(/'/g, '%27');
+    const on = window.WL.has(wlItem.wl_id);
+    return `<button class="wl-heart-btn wl-heart-sheet h-12 rounded-2xl flex items-center justify-center gap-2 text-sm font-semibold active:scale-95 transition-transform touch-manipulation
+            ${testo ? 'flex-1 bg-ink text-sand' : 'w-12 shrink-0 bg-sand text-ink'}"
+        data-wl-id="${wlItem.wl_id}" onclick="event.stopPropagation(); window.toggleHeart(this, '${safeItem}')"
+        aria-label="${window.t(on ? 'aria_fav_remove' : 'aria_fav_add')}">
+        <span class="material-icons text-xl ${on ? 'text-rose-500' : ''}" aria-hidden="true">${on ? 'favorite' : 'favorite_border'}</span>
+        ${testo ? `<span class="wl-label">${window.t(on ? 'fav_saved' : 'fav_save')}</span>` : ''}
+    </button>`;
+};
+
+/**
  * Callback onclick del pulsante cuore — aggiorna lo stato visivo senza re-render.
  * Gestisce sia la versione candy-btn sia la versione overlay.
  * @param {HTMLElement} btn      — il pulsante cliccato
@@ -315,6 +331,9 @@ window.toggleHeart = function(btn, encoded) {
     // Haptic: buzz più lungo quando si aggiunge, breve quando si rimuove
     window._haptic(added ? 12 : 6);
     window._paintHeart(btn, added);
+    // Lo stesso posto può avere il cuore sia nella lista sia nella scheda aperta sopra
+    document.querySelectorAll('.wl-heart-btn').forEach(b => { if (b !== btn && b.dataset.wlId === item.wl_id) window._paintHeart(b, added); });
+    if (btn.classList.contains('wl-heart-sheet') && window.currentViewName === 'wishlist') window.renderWishlist();
 
     // Micro-animazione "pop"
     btn.style.transform = 'scale(1.3)';
@@ -327,7 +346,15 @@ window.toggleHeart = function(btn, encoded) {
 window._paintHeart = function(btn, added) {
     const isOverlay = btn.classList.contains('wl-heart-overlay');
     const icon      = btn.querySelector('.material-icons');
+    btn.setAttribute('aria-label', window.t(added ? 'aria_fav_remove' : 'aria_fav_add'));
 
+    if (btn.classList.contains('wl-heart-sheet')) {
+        icon.textContent = added ? 'favorite' : 'favorite_border';
+        icon.classList.toggle('text-rose-500', added);
+        const label = btn.querySelector('.wl-label');
+        if (label) label.textContent = window.t(added ? 'fav_saved' : 'fav_save');
+        return;
+    }
     if (isOverlay) {
         // ── Overlay style (cerchio nel top-right della card) ──
         const theme = btn.getAttribute('data-heart-theme') || 'dark';
@@ -2011,13 +2038,10 @@ window.sortByDistance = function(items, latKey, lonKey) {
 window.renderReportBtn = function(itemType, itemId, itemName) {
     const safeName = (itemName || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
     return `<button
-        class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wide
-               text-slate-400 bg-slate-50 border border-slate-100
-               active:scale-95 transition-all touch-manipulation cursor-pointer"
-        onclick="event.stopPropagation(); window._openReportModal('${itemType}', '${itemId || ''}', '${safeName}')"
-        aria-label="${window.t('report_btn')}">
-        <span class="material-icons text-xs">flag</span>
-        ${window.t('report_btn')}
+        class="inline-flex items-center gap-1.5 min-h-[36px] px-2 text-xs font-medium text-ink/60 underline-offset-4 hover:underline touch-manipulation"
+        onclick="event.stopPropagation(); window._openReportModal('${itemType}', '${itemId || ''}', '${safeName}')">
+        <span class="material-icons text-sm" aria-hidden="true">flag</span>
+        ${window.t('report_mistake')}
     </button>`;
 };
 

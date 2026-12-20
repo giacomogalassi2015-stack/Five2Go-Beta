@@ -5,23 +5,24 @@
 //  e restituiscono l'HTML di una card per quella categoria.
 //
 //  Ogni renderer è una funzione che riceve un item e restituisce una stringa HTML.
-//  Le card usano tutte il template renderMasterCard() come base comune.
+//  Ristoranti, attrazioni e spiagge usano tutti renderPlaceCard().
 //
 //  RENDERER DISPONIBILI (ognuno esposto su window):
 //    ristoranteRenderer  → Card ristorante con foto, paese, bottoni mappa/tel
 //    attrazioniRenderer  → Card attrazione con foto, paese, categoria
 //    spiaggiaRenderer    → Card spiaggia con foto, paese, bottone mappa
-//    prodottoRenderer    → Card prodotto (griglia 2 colonne, senza foto grande)
-//    vinoRenderer        → Card vino (layout orizzontale speciale)
+//    prodottoRenderer    → Card prodotto (griglia compatta: foto, tipologia, ideale per)
+//    vinoRenderer        → Card vino (tipologia, nome, produttore, vitigni)
 //    sentieroRenderer    → Card sentiero con mini-mappa GPX Leaflet
 //    farmacieRenderer    → Card farmacia (layout compatto con telefono)
 //    numeriUtiliRenderer → Card numero utile (layout compatto con telefono)
 //
 //  TEMPLATE BASE:
-//    renderMasterCard()  → Card con foto hero, titolo, bottoni azione
-//    renderWineCard()    → Card orizzontale per vini
+//    renderPlaceCard()   → Foto con borgo e cuore, info, titolo, descrizione, bottoni
+//    renderWineCard()    → Card per vini
 //    renderUtilityCard() → Card compatta per farmacie e numeri utili
-//    getCandyBtn()       → Bottone ghost con bordo colorato (Mappa, Tel, Info)
+//    _cardBtn()          → Bottone a pillola delle card (Mappa, Chiama, GPS)
+//    borgoPillHtml()     → Etichetta del borgo con il suo colore
 //
 //  DIPENDENZE:
 //    data-logic.js  → window.dbCol(), window.valIT(), window.t(),
@@ -36,24 +37,46 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 // ───────────────────────────────────────────────────────────────────────
+//  COMPONENTI COMUNI v14 — intestazione di pagina e card fotografica
+//  Usati da: app.js (Cibo, Outdoor, liste, Servizi) e alloggi.js
+// ───────────────────────────────────────────────────────────────────────
+window.pageHeaderHtml = ({ back, kicker, title }) => `
+    <header class="flex items-center gap-4 pt-2 pb-5 animate-fade">
+        ${back ? `<button onclick="${back}" aria-label="${window.t('map_back')}"
+            class="w-11 h-11 shrink-0 flex items-center justify-center bg-white rounded-full shadow-card active:scale-95 transition-transform touch-manipulation">
+            <span class="material-icons text-ink text-xl">arrow_back</span>
+        </button>` : ''}
+        <div class="min-w-0">
+            ${kicker ? `<p class="text-xs font-semibold uppercase tracking-[0.2em] text-terra">${kicker}</p>` : ''}
+            <h1 class="font-serif text-3xl md:text-4xl font-semibold tracking-tight text-ink">${title}</h1>
+        </div>
+    </header>`;
+
+// Foto con titolo sovrapposto (Trasporti, nella pagina Servizi). "classi": altezza e posto nella griglia
+window.photoCardHtml = ({ onclick, img, icon, title, classi }) => `
+    <button onclick="${onclick}" class="card card-link group relative block w-full bg-olive ${classi}">
+        <img src="${img}" alt="" onerror="this.remove()" class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
+        <span class="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/30 to-transparent"></span>
+        <span class="absolute inset-x-0 bottom-0 p-3.5 md:p-4 text-sand">
+            <span class="material-icons block text-xl leading-none mb-1" aria-hidden="true">${icon}</span>
+            <span class="block font-serif text-xl font-semibold leading-tight">${title}</span>
+        </span>
+    </button>`;
+
+// ───────────────────────────────────────────────────────────────────────
 //  SKELETON LOADERS (TERZIARIO)
 //  Animazioni di caricamento "pulsanti" che appaiono mentre i dati
 //  vengono scaricati dal database. Ogni tabella ha il suo layout skeleton.
 // ───────────────────────────────────────────────────────────────────────
 window.renderSkeletonList = function(tableName) {
     if (tableName === 'Vini') {
-        return Array(4).fill(0).map(() => `
-        <div class="flex bg-white rounded-2xl border border-slate-100 overflow-hidden min-h-[140px] mb-3 animate-pulse">
-            <div class="w-24 bg-slate-200 shrink-0"></div>
-            <div class="flex-1 p-4 flex flex-col gap-3 justify-center">
-                <div class="h-3 bg-slate-200 rounded-full w-1/4"></div>
-                <div class="h-5 bg-slate-200 rounded-full w-3/4"></div>
-                <div class="h-3 bg-slate-200 rounded-full w-1/2"></div>
-                <div class="mt-auto pt-3 border-t border-slate-100 flex justify-end">
-                    <div class="h-7 w-24 bg-slate-200 rounded-xl"></div>
-                </div>
-            </div>
-        </div>`).join('');
+        return '<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">' + Array(6).fill(0).map(() => `
+        <div class="card p-5 space-y-4 animate-pulse">
+            <div class="h-6 bg-slate-200 rounded-full w-20"></div>
+            <div class="h-7 bg-slate-200 rounded-full w-3/4"></div>
+            <div class="h-4 bg-slate-200 rounded-full w-1/2"></div>
+            <div class="h-6 bg-slate-200 rounded-full w-2/3"></div>
+        </div>`).join('') + '</div>';
     }
     if (tableName === 'Farmacie' || tableName === 'Numeri_utili') {
         return '<div class="flex flex-col gap-2">' + Array(6).fill(0).map(() => `
@@ -69,165 +92,88 @@ window.renderSkeletonList = function(tableName) {
     if (tableName === 'Prodotti') {
         return '<div class="grid grid-cols-2 gap-3">' + Array(6).fill(0).map(() => `
         <div class="bg-white rounded-2xl overflow-hidden animate-pulse">
-            <div class="h-40 bg-slate-200"></div>
+            <div class="h-28 sm:h-36 bg-slate-200"></div>
             <div class="p-3 space-y-2">
                 <div class="h-4 bg-slate-200 rounded-full w-3/4"></div>
                 <div class="h-3 bg-slate-200 rounded-full w-1/2"></div>
             </div>
         </div>`).join('') + '</div>';
     }
-    return Array(3).fill(0).map(() => `
-    <div class="bg-white rounded-2xl overflow-hidden mb-4 animate-pulse">
-        <div class="h-52 bg-slate-200 w-full relative">
-            <div class="absolute bottom-0 left-0 right-0 p-4 space-y-2">
-                <div class="h-3 bg-slate-300/60 rounded-full w-1/4"></div>
-                <div class="h-5 bg-slate-300/60 rounded-full w-3/5"></div>
-            </div>
+    return '<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">' + Array(3).fill(0).map(() => `
+    <div class="card animate-pulse">
+        <div class="h-36 sm:h-40 bg-slate-200"></div>
+        <div class="p-4 space-y-3">
+            <div class="h-3 bg-slate-200 rounded-full w-1/3"></div>
+            <div class="h-5 bg-slate-200 rounded-full w-3/4"></div>
+            <div class="h-3 bg-slate-200 rounded-full w-full"></div>
         </div>
-        <div class="px-4 py-3 flex gap-2 justify-end">
-            <div class="h-10 w-24 bg-slate-100 rounded-xl"></div>
-            <div class="h-10 w-20 bg-slate-100 rounded-xl"></div>
-        </div>
-    </div>`).join('');
+    </div>`).join('') + '</div>';
 };
 
 // ───────────────────────────────────────────────────────────────────────
-//  BOTTONE "CANDY" — bottone trasparente con bordo colorato e icona.
-//  Usato nella barra azioni di ogni card (Mappa, Tel, Info).
-//  Al tocco si riempie brevemente del colore (feedback tattile).
-//  Min 44px touch target per accessibilità mobile (WCAG).
+//  PEZZI COMUNI DELLE CARD di Cibo e Outdoor
 // ───────────────────────────────────────────────────────────────────────
-function getCandyBtn(icon, label, color, onclick) {
-    const colors = {
-        'map':     'text-ct-shore border-ct-shore/40 active:bg-ct-shore active:text-white',
-        'phone':   'text-ct-sage border-ct-sage/40 active:bg-ct-sage active:text-white',
-        'info':    'text-ct-cream-dark border-ct-cream-dark/60 active:bg-ct-cream-dark active:text-primary',
-        'orange':  'text-ct-terracotta border-ct-terracotta/40 active:bg-ct-terracotta active:text-white',
-        'blue':    'text-ct-shore border-ct-shore/40 active:bg-ct-shore active:text-white',
-        'green':   'text-ct-sage border-ct-sage/40 active:bg-ct-sage active:text-white',
-        'red':     'text-ct-wine border-ct-wine/40 active:bg-ct-wine active:text-white',
-        'purple':  'text-ct-service border-ct-service/40 active:bg-ct-service active:text-white',
-        'yellow':  'text-ct-yellow border-ct-yellow/50 active:bg-ct-yellow active:text-primary',
-    };
-    const theme = colors[color] || colors['blue'];
 
-    return `
-    <button class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-transparent ${theme} border shadow-none active:scale-95 transition-all duration-300 cursor-pointer touch-manipulation" onclick="${onclick}">
-        <span class="material-icons text-sm">${icon}</span>
-        ${label ? `<span class="text-[11px] font-bold uppercase tracking-wide">${label}</span>` : ''}
+// Bottone a pillola (Mappa, Chiama, GPS). 44px di altezza per il dito.
+const _cardBtn = (icon, label, onclick) => `
+    <button class="inline-flex items-center gap-1.5 h-11 px-3.5 rounded-full bg-sand text-ink text-[13px] font-semibold active:scale-95 transition-transform touch-manipulation" onclick="${onclick}">
+        <span class="material-icons text-base" aria-hidden="true">${icon}</span>${label}
     </button>`;
-}
-// ───────────────────────────────────────────────────────────────────────
-//  MASTER CARD — Template base per ristoranti, attrazioni, spiagge.
-//  Due varianti:
-//    - CON immagine: foto hero + titolo sovrapposto + barra azioni
-//    - SENZA immagine: sfondo gradiente con icona grande + titolo sotto
-//  La barra azioni in basso ha: chip paese (sinistra) + bottoni (destra)
-// ───────────────────────────────────────────────────────────────────────
-function renderMasterCard({ id, onClick, label, title, subText, image, imageFallback, iconFallback, themeColor, buttonsHtml, heartOverlayHtml }) {
-    const esc = window.escapeHtml || (s => s);
-    title = esc(title); subText = esc(subText); label = esc(label);
 
-    if (image) {
-        return `
-        <div class="bg-white rounded-2xl shadow-soft overflow-hidden flex flex-col relative group cursor-pointer hover:shadow-lg transition-all duration-300 active:scale-[0.98] active:shadow-sm touch-manipulation border border-slate-100/30 master-card"
-            data-card-id="${id}" onclick="${onClick}">
-            <div class="master-card-img w-full relative overflow-hidden shrink-0 bg-ct-service-light">
-                <img src="${image}" onerror="${imageFallback ? `this.onerror=null;this.src='${imageFallback}'` : 'this.remove()'}" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" alt="${title}">
-                <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"></div>
-                ${heartOverlayHtml || ''}
-                <div class="absolute bottom-0 left-0 right-0 p-4 z-10">
-                    <h3 class="font-serif text-lg font-bold text-white leading-tight drop-shadow-sm line-clamp-2">${title}</h3>
-                </div>
-            </div>
-            <div class="px-3 py-2 flex items-center justify-between bg-white shrink-0 border-t border-slate-100">
-                <div class="flex items-center gap-2 shrink-0">
-                    ${buttonsHtml || ''}
-                </div>
-                <div class="flex items-center gap-1 text-slate-400 group-hover:text-slate-700 transition-colors ml-auto pl-2">
-                    <span class="text-[11px] font-bold uppercase tracking-widest">${window.t('btn_details')}</span>
-                    <span class="material-icons text-[14px]">arrow_forward</span>
-                </div>
-            </div>
-        </div>`;
-    } else {
-        const bgMap = {
-            'orange': 'from-ct-terracotta-light to-orange-50/50 text-ct-terracotta',
-            'blue':   'from-ct-shore-light to-sky-50/50 text-ct-shore',
-            'green':  'from-ct-sage-light to-emerald-50/50 text-ct-sage',
-            'yellow': 'from-ct-yellow-light to-amber-50/50 text-ct-yellow',
-            'purple': 'from-ct-service-light to-slate-50/50 text-ct-service',
-            'red':    'from-ct-wine-light to-rose-50/50 text-ct-wine'
-        };
-        const themeClass = bgMap[themeColor] || bgMap['blue'];
-        return `
-        <div class="bg-white rounded-2xl shadow-soft overflow-hidden flex flex-col relative group cursor-pointer hover:shadow-lg transition-all duration-300 active:scale-[0.98] active:shadow-sm touch-manipulation border border-slate-100/30 master-card"
-            data-card-id="${id}" onclick="${onClick}">
-            <div class="h-36 w-full bg-gradient-to-br ${themeClass} relative overflow-hidden shrink-0">
-                <span class="material-icons absolute text-[8rem] opacity-10 -bottom-4 -right-4 transform rotate-[-10deg] select-none">${iconFallback}</span>
-                <span class="material-icons text-5xl absolute bottom-4 left-4 drop-shadow-sm opacity-90 z-10">${iconFallback}</span>
-                ${label ? `<div class="absolute top-3 left-3 z-10">
-                    <span class="inline-flex items-center gap-1 bg-white/60 backdrop-blur-sm text-slate-700 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg">${label}</span>
-                </div>` : ''}
-                ${heartOverlayHtml || ''}
-            </div>
-            <div class="px-4 pt-3 pb-2 min-w-0">
-                <h3 class="font-serif text-lg font-bold text-slate-800 leading-tight group-hover:text-primary transition-colors line-clamp-2">${title}</h3>
-                ${subText ? `<p class="text-xs text-slate-500 font-medium leading-relaxed mt-1 line-clamp-2">${subText}</p>` : ''}
-            </div>
-            <div class="px-3 py-2 flex items-center justify-between bg-white shrink-0 border-t border-slate-100">
-                <div class="flex items-center gap-2 shrink-0">
-                    ${buttonsHtml || ''}
-                </div>
-                <div class="flex items-center gap-1 text-slate-400 group-hover:text-slate-700 transition-colors ml-auto pl-2">
-                    <span class="text-[11px] font-bold uppercase tracking-widest">${window.t('btn_details')}</span>
-                    <span class="material-icons text-[14px]">arrow_forward</span>
-                </div>
-            </div>
-        </div>`;
-    }
-}
+// "Dettagli →" in fondo alla card: il tocco risale alla card, che apre la scheda
+const _cardMore = () => `<button class="ml-auto flex items-center gap-1 h-11 text-sm font-semibold text-ink/80">${window.t('btn_details')}<span class="material-icons text-base" aria-hidden="true">arrow_forward</span></button>`;
 
-// WINE CARD — Layout orizzontale speciale per i vini (miniatura + info a destra)
-function renderWineCard({ id, onClick, typeLabel, title, producer, grapes, themeColor, buttonsHtml, heartOverlayHtml }) {
-    const esc = window.escapeHtml || (s => s);
-    title = esc(title); typeLabel = esc(typeLabel); producer = esc(producer); grapes = esc(grapes);
-    const colors = {
-        'yellow': 'bg-ct-yellow text-yellow-900',     /* Bianco → ocra */
-        'red':    'bg-ct-wine text-rose-100',          /* Rosso → borgogna spento */
-        'orange': 'bg-ct-terracotta text-orange-50'    /* Passito → terracotta polveroso */
-    };
-    const themeClass = colors[themeColor] || colors['red'];
-    const iconColor = themeColor === 'yellow' ? 'text-yellow-800' : 'text-white';
+// Borgo con il pallino del suo colore (gli stessi della mappa). Usata anche dalle schede.
+window.borgoPillHtml = (borgo) => borgo ? `
+    <span class="inline-flex items-center gap-1.5 rounded-full bg-sand/95 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-ink">
+        <span class="w-2 h-2 rounded-full shrink-0" style="background:${BORGHI_COLORS[borgo] || '#26313B'}"></span>${window.escapeHtml(borgo)}
+    </span>` : '';
 
+// Foto che, se manca, lascia vedere l'icona sotto (o l'illustrazione di riserva)
+const _cardPhoto = (src, alt, icon, riserva) => `
+    <span class="material-icons text-5xl text-olive/40" aria-hidden="true">${icon}</span>
+    ${src || riserva ? `<img src="${src || riserva}" alt="${alt}" loading="lazy" onerror="${src && riserva ? `this.onerror=function(){this.remove()};this.src='${riserva}'` : 'this.remove()'}"
+        class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">` : ''}`;
+
+// CARD DI UN LUOGO — ristoranti, attrazioni, spiagge
+function renderPlaceCard({ id, onClick, borgo, meta, title, desc, image, imageFallback, icon, buttonsHtml, heartOverlayHtml }) {
+    const esc = window.escapeHtml;
     return `
-    <div class="flex bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden min-h-[140px] cursor-pointer touch-manipulation active:scale-[0.98] active:shadow-sm transition-all duration-300 mb-3 group relative" data-card-id="${id}" onclick="${onClick}">
-        <div class="w-24 ${themeClass} flex items-center justify-center relative overflow-hidden shrink-0">
-            <span class="material-icons text-4xl ${iconColor} drop-shadow-sm opacity-90 relative z-10">wine_bar</span>
+    <article class="card card-link group flex flex-col" data-card-id="${id}" onclick="${onClick}">
+        <div class="relative h-36 sm:h-40 shrink-0 overflow-hidden bg-olive/10 flex items-center justify-center">
+            ${_cardPhoto(image, esc(title), icon, imageFallback)}
+            <div class="absolute left-3 top-3 z-10">${window.borgoPillHtml(borgo)}</div>
+            ${heartOverlayHtml}
         </div>
+        <div class="flex flex-1 flex-col p-4">
+            ${meta ? `<p class="text-xs font-semibold text-ink/60 mb-1">${esc(meta)}</p>` : ''}
+            <h3 class="font-serif text-xl font-semibold leading-tight text-ink">${esc(title)}</h3>
+            ${desc ? `<p class="mt-1 text-sm leading-relaxed text-ink/70 line-clamp-2">${esc(desc)}</p>` : ''}
+            <div class="mt-auto pt-3 flex items-center gap-2">${buttonsHtml}${_cardMore()}</div>
+        </div>
+    </article>`;
+}
+
+// WINE CARD — tipologia, nome, produttore, vitigni; in basso denominazione (o gradazione) e Dettagli
+function renderWineCard({ id, onClick, typeLabel, title, producer, grapes, footer, themeColor, heartOverlayHtml }) {
+    const esc = window.escapeHtml || (s => s);
+    const pill = { gold: 'bg-ct-yellow/20 text-[#7A5A10]', terra: 'bg-terra/10 text-terra', red: 'bg-ct-wine/10 text-ct-wine' }[themeColor];
+    return `
+    <article class="card card-link relative flex flex-col p-4 md:p-5" data-card-id="${id}" onclick="${onClick}">
         ${heartOverlayHtml || ''}
-        <div class="flex-1 p-4 flex flex-col relative bg-white min-w-0">
-            <div class="mb-2 pr-8">
-                <span class="inline-block px-2 py-0.5 rounded border border-slate-100 bg-slate-50 text-[11px] font-bold uppercase tracking-widest text-slate-500 font-sans">
-                    ${typeLabel}
-                </span>
-            </div>
-            <h3 class="font-serif text-lg font-bold text-slate-800 leading-snug mb-1 pr-2 group-hover:text-ct-wine transition-colors line-clamp-2">${title}</h3>
-            <div class="flex items-center gap-1.5 mb-3 min-w-0">
-                <span class="material-icons text-[14px] text-slate-300 shrink-0">storefront</span>
-                <span class="text-xs font-bold text-slate-500 uppercase tracking-wide truncate">${producer}</span>
-            </div>
-           <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 shrink-0">
-                    ${buttonsHtml || ''}
-                </div>
-                <div class="flex items-center gap-1 text-slate-400 group-hover:text-slate-700 transition-colors ml-auto pl-2">
-                    <span class="text-[11px] font-bold uppercase tracking-widest">${window.t('btn_details')}</span>
-                    <span class="material-icons text-[14px]">arrow_forward</span>
-                </div>
-            </div>
+        <span class="self-start inline-flex items-center gap-2 rounded-full px-2.5 py-0.5 mr-12 text-[11px] font-bold uppercase tracking-[0.16em] ${pill}">
+            <span class="w-1.5 h-1.5 rounded-full bg-current"></span>${esc(typeLabel)}
+        </span>
+        <h3 class="mt-2 font-serif text-[22px] md:text-2xl font-semibold leading-tight tracking-tight text-ink">${esc(title)}</h3>
+        <p class="text-sm font-semibold text-ink/70">${esc(producer)}</p>
+        <ul class="mt-2.5 mb-3 flex flex-wrap gap-1">
+            ${grapes.map(g => `<li class="rounded-full border border-ink/10 px-2 py-0.5 text-xs font-medium text-ink/75">${esc(g)}</li>`).join('')}
+        </ul>
+        <div class="mt-auto flex items-center justify-between gap-3 border-t border-ink/10 pt-2.5">
+            <span class="font-serif text-base font-semibold text-ink">${esc(footer)}</span>
+            <button class="flex items-center gap-1.5 min-h-[44px] -my-3 text-sm font-semibold text-ink">${window.t('btn_details')}<span class="material-icons text-base" aria-hidden="true">arrow_forward</span></button>
         </div>
-    </div>`;
+    </article>`;
 }
 
 // UTILITY CARD — Layout compatto per farmacie e numeri utili (icona + nome + telefono)
@@ -272,7 +218,7 @@ window._restaurantCover = (nomeIT) => RESTAURANT_COVERS[String(nomeIT || '').tri
 window.ristoranteRenderer = (r) => {
     const nome = window.dbCol(r, 'Nome') || 'Ristorante';
     const nomeIT = window.valIT(r, 'Nome'); 
-    const paesi = window.dbCol(r, 'Paesi') || '5 Terre';
+    const paesi = window.dbCol(r, 'Paesi');
     const safeObj = encodeURIComponent(JSON.stringify(r)).replace(/'/g, "%27");
     const lat = r.lat_ri; const lon = r.long_ri;
     const numero = r.Numero || r.Telefono;
@@ -280,21 +226,20 @@ window.ristoranteRenderer = (r) => {
 
     const wlItem = window.WL.crea('ristorante', r);
 
-    return renderMasterCard({
-        id: r.id,
+    return renderPlaceCard({
+        id: r.POI_ID || r.id,
         onClick: `openModal('ristorante', '${safeObj}')`,
-        label: `📍 ${paesi}`,
+        borgo: paesi,
+        meta: String(r.Indirizzo || '').split(',')[0].trim(),
         title: nome,
-        subText: '',
+        desc: window.dbCol(r, 'Descrizioni'),
         image: imgUrl,
         imageFallback: window._restaurantCover(nomeIT),
-        iconFallback: 'restaurant',
-        themeColor: 'yellow',
-        heartOverlayHtml: window.renderHeartBtnOverlay ? window.renderHeartBtnOverlay(wlItem) : '',
+        icon: 'restaurant',
+        heartOverlayHtml: window.renderHeartBtnOverlay(wlItem),
         buttonsHtml: `
-            ${(lat && lon) ? getCandyBtn('map', window.t('btn_map'), 'map', `window.openMapBtn(event, ${lat}, ${lon}, 'ristorante')`) : ''}
-            ${numero ? getCandyBtn('call', 'Tel', 'phone', `event.stopPropagation(); window.location.href='tel:${numero}'`) : ''}
-        `
+            ${(lat && lon) ? _cardBtn('map', window.t('btn_map'), `window.openMapBtn(event, ${lat}, ${lon}, 'ristorante')`) : ''}
+            ${numero ? _cardBtn('call', window.t('btn_call'), `event.stopPropagation(); window.location.href='tel:${numero}'`) : ''}`
     });
 };
 
@@ -306,30 +251,35 @@ window.attrazioniRenderer = function(item) {
     const titoloIT = window.valIT(item, 'Attrazioni') || window.valIT(item, 'Titolo'); 
     const paese = window.dbCol(item, 'Paese');
     const imgUrl = titoloIT ? window.getSmartUrl(titoloIT, '', 600) : null;
-    const labelRaw = String(window.valIT(item, 'Label')).toLowerCase();
     const lat = item.lat_at; const lon = item.long_at;
-
-    let catLabel = window.t('cat_culture'); let themeColor = 'blue'; let iconFallback = 'landmark';
-    if (labelRaw.includes('religi') || labelRaw.includes('chies')) { catLabel = window.t('cat_sacred'); themeColor = 'yellow'; iconFallback = 'church'; }
-    else if (labelRaw.includes('panoram') || labelRaw.includes('natur')) { catLabel = window.t('cat_panorama'); themeColor = 'green'; iconFallback = 'landscape'; }
-    else if (labelRaw.includes('stori') || labelRaw.includes('castell')) { catLabel = window.t('cat_history'); themeColor = 'orange'; iconFallback = 'castle'; }
-
+    const cat = window._attrazioneCat(item);
     const wlItem = window.WL.crea('attrazione', item);
 
-    return renderMasterCard({
+    return renderPlaceCard({
         id: safeId,
         onClick: `openModal('attrazione', '${safeId}')`,
-        label: `${catLabel} • ${paese}`,
+        borgo: paese,
+        meta: window._attrazioneMeta(item),
         title: titolo,
-        subText: '',
+        desc: window.dbCol(item, 'Descrizione'),
         image: imgUrl,
-        iconFallback: iconFallback,
-        themeColor: themeColor,
-        heartOverlayHtml: window.renderHeartBtnOverlay ? window.renderHeartBtnOverlay(wlItem) : '',
-        buttonsHtml: `
-            ${(lat && lon) ? getCandyBtn('map', window.t('btn_map'), 'map', `window.openMapBtn(event, ${lat}, ${lon}, 'attrazione')`) : ''}
-        `
+        icon: cat.icon,
+        heartOverlayHtml: window.renderHeartBtnOverlay(wlItem),
+        buttonsHtml: (lat && lon) ? _cardBtn('map', window.t('btn_map'), `window.openMapBtn(event, ${lat}, ${lon}, 'attrazione')`) : ''
     });
+};
+
+// Categoria di un'attrazione e riga "Sacro · Tempo visita 20 minuti" (card e scheda)
+window._attrazioneCat = (item) => {
+    const label = String(window.valIT(item, 'Label')).toLowerCase();
+    if (label.includes('religi') || label.includes('chies'))    return { testo: window.t('cat_sacred'),   icon: 'church' };
+    if (label.includes('panoram') || label.includes('natur'))   return { testo: window.t('cat_panorama'), icon: 'landscape' };
+    if (label.includes('stori') || label.includes('castell'))   return { testo: window.t('cat_history'),  icon: 'castle' };
+    return { testo: window.t('cat_culture'), icon: 'account_balance' };
+};
+window._attrazioneMeta = (item) => {
+    const cat = window._attrazioneCat(item).testo;
+    return [cat.charAt(0) + cat.slice(1).toLowerCase(), window.dbCol(item, 'Tempo_visita')].filter(Boolean).join(' · ');
 };
 
 // SPIAGGIA — Card con foto e bottone Mappa che vola alla posizione GPS
@@ -339,29 +289,39 @@ window.spiaggiaRenderer = function(item) {
     const nome = window.dbCol(item, 'Nome');
     const nomeIT = window.valIT(item, 'Nome'); 
     const paesi = window.dbCol(item, 'Paesi');
-    const tipo = window.dbCol(item, 'Tipo') || 'Mare';
     const lat = item.lat_sp; const lon = item.long_sp;
     const imgUrl = nomeIT ? window.getSmartUrl(nomeIT, '', 600) : null;
 
     const wlItem = window.WL.crea('spiaggia', item);
 
-    return renderMasterCard({
+    return renderPlaceCard({
         id: item.POI_ID || item.id,
         onClick: `openModal('Spiagge', '${safeObj}')`,
-        label: `${tipo} • ${paesi}`,
+        borgo: paesi,
+        meta: window._spiaggiaTipo(item),
         title: nome,
-        subText: '',
+        desc: window.dbCol(item, 'Descrizione'),
         image: imgUrl,
-        iconFallback: 'waves',
-        themeColor: 'blue',
-        heartOverlayHtml: window.renderHeartBtnOverlay ? window.renderHeartBtnOverlay(wlItem) : '',
-        buttonsHtml: `
-            ${(lat && lon) ? getCandyBtn('map', window.t('btn_map'), 'map', `window.openMapBtn(event, ${lat}, ${lon}, 'spiaggia')`) : ''}
-        `
+        icon: 'beach_access',
+        heartOverlayHtml: window.renderHeartBtnOverlay(wlItem),
+        buttonsHtml: (lat && lon) ? _cardBtn('map', window.t('btn_map'), `window.openMapBtn(event, ${lat}, ${lon}, 'spiaggia')`) : ''
     });
 };
+// Nel database la colonna è "tipo", minuscola
+window._spiaggiaTipo = (item) => window.dbCol(item, 'tipo') || window.dbCol(item, 'Tipo');
 
-// PRODOTTO — Card nella griglia 2 colonne (foto + nome, nessun bottone azione)
+// Tipologia dei prodotti. Nella tabella Prodotti non c'è una colonna per questo: la chiave è il
+// nome italiano. Se un giorno si aggiunge la colonna "Tipologia", vale quella.
+const PRODOTTI_TIPO = {
+    'Olio di oliva': 'prod_tag_oil', 'Sciacchetrà': 'prod_tag_passito', 'Muscoli': 'prod_tag_sea',
+    'Acciughe': 'prod_tag_sea', 'Limoncino': 'prod_tag_liqueur', 'Miele': 'prod_tag_honey',
+};
+window._prodottoTipo = (p) => {
+    const chiave = PRODOTTI_TIPO[String(window.valIT(p, 'Prodotti')).trim()];
+    return window.dbCol(p, 'Tipologia') || (chiave ? window.t(chiave) : '');
+};
+
+// PRODOTTO — Card della griglia compatta: foto, tipologia, nome, "Ideale per"
 // Apre il modale 'product' al tap. Usata da: loadTableData('Prodotti')
 window.prodottoRenderer = (p) => {
     const titolo   = window.dbCol(p, 'Prodotti') || window.dbCol(p, 'Nome');
@@ -369,55 +329,42 @@ window.prodottoRenderer = (p) => {
     const fotoKey  = p.Prodotti_foto || titoloIT;
     const imgUrl   = window.getSmartUrl(fotoKey, '', 600);
     const safeObj  = encodeURIComponent(JSON.stringify(p)).replace(/'/g, "%27");
-    const itemId   = String(p.id != null ? p.id : (titoloIT || fotoKey || titolo || Math.random()));
+    const tipo     = window._prodottoTipo(p);
+    const ideale   = window.dbCol(p, 'Ideale per');
+    const esc      = window.escapeHtml;
 
-    const wlItem = window.WL.crea('prodotto', p);
-
-    return renderMasterCard({
-        id: p.id,
-        onClick: `openModal('product', '${safeObj}')`,
-        label: null, 
-        title: titolo,
-        subText: '', 
-        image: imgUrl,
-        iconFallback: 'restaurant',
-        themeColor: 'orange',
-        heartOverlayHtml: window.renderHeartBtnOverlay ? window.renderHeartBtnOverlay(wlItem) : '',
-        buttonsHtml: `` // Lasciato vuoto: renderMasterCard aggiungerà "Dettagli" a destra
-    });
+    return `
+    <article class="card card-link group flex flex-col" data-card-id="${p.POI_ID || ''}" onclick="openModal('product', '${safeObj}')">
+        <div class="relative h-28 sm:h-36 shrink-0 overflow-hidden bg-olive/10 flex items-center justify-center">
+            ${_cardPhoto(imgUrl, esc(titolo), 'lunch_dining')}
+            ${window.renderHeartBtnOverlay(window.WL.crea('prodotto', p))}
+        </div>
+        <div class="flex flex-1 flex-col items-start p-3.5 md:p-4">
+            ${tipo ? `<span class="rounded-full bg-terra/10 px-2.5 py-0.5 mb-1.5 text-[11px] font-semibold text-terra">${esc(tipo)}</span>` : ''}
+            <h3 class="font-serif text-lg font-semibold leading-tight text-ink">${esc(titolo)}</h3>
+            ${ideale ? `<p class="mt-1 text-xs md:text-sm leading-relaxed text-ink/70 line-clamp-3"><strong class="font-semibold text-ink">${window.t('ideal_for')}:</strong> ${esc(ideale)}</p>` : ''}
+        </div>
+    </article>`;
 };
 
-// VINO — Card orizzontale con tipologia (Rosso/Bianco/Passito), uve, produttore
+// VINO — Solo dati del database. L'etichetta è il campo Tipo (Bianco, Orange…) già tradotto.
+// "Denominazione" oggi non esiste nella tabella: se verrà aggiunta comparirà da sola al posto dei gradi.
 // Apre il modale 'Vini' al tap. Usata da: loadTableData('Vini')
 window.vinoRenderer = function(item) {
-    const safeId = item.id || item.ID; 
-    const nome = item.Nome || 'Vino';
-    const cantina = item.Produttore || 'Cantina Locale'; 
-    const uve = window.dbCol(item, 'Uve');
-    let tipoIT = String(window.valIT(item, 'Tipo')).toLowerCase();
-    
-    let themeColor = 'red';
-    let tipoLabel = window.t('wine_red'); 
-    if (tipoIT.includes('bianco')) { 
-        themeColor = 'yellow'; 
-        tipoLabel = window.t('wine_white'); 
-    } else if (tipoIT.includes('sciacchetr') || tipoIT.includes('dolce') || tipoIT.includes('passito')) { 
-        themeColor = 'orange'; 
-        tipoLabel = window.t('wine_passito'); 
-    }
+    const safeId = item.id || item.ID;
+    const tipoIT = String(window.valIT(item, 'Tipo')).toLowerCase();
+    const gradi  = window.dbCol(item, 'Gradi');
 
-    const wlItem = window.WL.crea('vino', item);
-    
     return renderWineCard({
         id: safeId,
         onClick: `openModal('Vini', '${safeId}')`,
-        typeLabel: tipoLabel, 
-        title: nome,
-        producer: cantina,
-        grapes: uve,
-        themeColor: themeColor,
-        heartOverlayHtml: window.renderHeartBtnOverlay ? window.renderHeartBtnOverlay(wlItem, 'light') : '',
-        buttonsHtml: `` // WineCard ora gestisce "Dettagli" internamente a destra
+        typeLabel: window.dbCol(item, 'Tipo'),
+        title: item.Nome || 'Vino',
+        producer: item.Produttore || '',
+        grapes: String(window.dbCol(item, 'Uve')).split(/[,、，]/).map(u => u.trim()).filter(Boolean),
+        footer: window.dbCol(item, 'Denominazione') || (gradi ? `${gradi} vol` : ''),
+        themeColor: tipoIT.includes('bianco') ? 'gold' : tipoIT.includes('rosso') ? 'red' : 'terra',
+        heartOverlayHtml: window.renderHeartBtnOverlay(window.WL.crea('vino', item), 'light'),
     });
 };
 
@@ -436,51 +383,62 @@ window._trailFacts = (s) => {
 // Sigla CAI (T, E, EE) -> parola comprensibile nella lingua scelta
 window._trailLevel = (code) => ['T', 'E', 'EE'].includes(code) ? window.t('trail_level_' + code) : (code || '--');
 
-// SENTIERO — Stessa card di ristoranti e attrazioni, con la mappa del percorso al posto della foto.
+// "Riomaggiore - Manarola (via Beccara)" → nome e variante, da mostrare su due righe
+window._trailNome = (s) => {
+    const nome = String(window.dbCol(s, 'nome') || s.Titolo || 'Sentiero');
+    const m = nome.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+    return m ? { nome: m[1], via: m[2] } : { nome, via: '' };
+};
+// Difficoltà nella scala CAI. Il numero del sentiero non è nel database.
+window._trailCai = (s) => s.difficolta_cai ? `CAI ${s.difficolta_cai}` : '';
+
+// SENTIERO — In alto la mini-mappa con il tracciato GPX vero. I 4 dati chiave sono nella scheda.
 // La mini-mappa viene caricata lazy tramite window.pendingMaps + initPendingMaps()
 // Tap sulla card: openModal('sentieroInfo'). Bottoni: mappa interattiva e traccia GPS (openTechMap)
 // Usata da: loadTableData('Sentieri')
 window.sentieroRenderer = (s) => {
-    const esc = window.escapeHtml || (x => x);
+    const esc = window.escapeHtml;
     const uniqueId = 'k-map-' + (s.POI_ID || Math.floor(Math.random() * 99999));
-    const nome = s.nome || s.Titolo || 'Sentiero';
+    const { nome, via } = window._trailNome(s);
     const safeObj = encodeURIComponent(JSON.stringify(s)).replace(/'/g, "%27");
-    const f = window._trailFacts(s);
 
     if (s.gpx_url) {
         if (!window.pendingMaps) window.pendingMaps = [];
         window.pendingMaps.push({ id: uniqueId, gpx: s.gpx_url });
     }
 
-    const wlItem = window.WL.crea('sentiero', s);
-    const fact = (icon, text) => `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="material-icons text-[16px] text-ct-sage">${icon}</span>${esc(text)}</span>`;
-
     return `
-    <div class="bg-white rounded-2xl shadow-soft overflow-hidden flex flex-col relative group cursor-pointer hover:shadow-lg transition-all duration-300 active:scale-[0.98] active:shadow-sm touch-manipulation border border-slate-100/30 master-card"
-        data-card-id="${s.POI_ID || ''}" onclick="openModal('sentieroInfo', '${safeObj}')">
-        <div class="master-card-img w-full relative overflow-hidden shrink-0 bg-ct-sage-light">
+    <article class="card card-link group flex flex-col" data-card-id="${s.POI_ID || ''}" onclick="openModal('sentieroInfo', '${safeObj}')">
+        <div class="relative h-48 sm:h-52 shrink-0 overflow-hidden bg-olive/10">
             <div id="${uniqueId}" class="absolute inset-0 z-0"><div class="absolute inset-0 z-[700]"></div></div>
-            <div class="absolute inset-x-0 bottom-0 h-28 z-10 bg-gradient-to-t from-black/80 via-black/40 to-transparent pointer-events-none"></div>
-            ${window.renderHeartBtnOverlay ? window.renderHeartBtnOverlay(wlItem) : ''}
-            <div class="absolute bottom-0 left-0 right-0 p-4 z-10 pointer-events-none">
-                <h3 class="font-serif text-lg font-bold text-white leading-tight drop-shadow-sm line-clamp-2">${esc(nome)}</h3>
+            <div class="absolute left-3 top-3 z-10 pointer-events-none">${window.borgoPillHtml((s.nome_partenza || '').trim())}</div>
+            ${window.renderHeartBtnOverlay(window.WL.crea('sentiero', s))}
+        </div>
+        <div class="flex flex-1 flex-col p-4">
+            <h3 class="font-serif text-xl font-semibold leading-tight text-ink">${esc(nome)}</h3>
+            <p class="mb-3 text-sm text-ink/60">${esc([via, window._trailCai(s)].filter(Boolean).join(' · '))}</p>
+            ${window._trailAccessLineHtml(s)}
+            <div class="mt-auto flex items-center gap-2">
+                ${s.gpx_url && s.POI_ID ? _cardBtn('map', window.t('btn_map'), `event.stopPropagation(); window.openTrailOnMap('${s.POI_ID}')`) : ''}
+                ${s.gpx_url ? _cardBtn('route', 'GPS', `event.stopPropagation(); window.openTechMap('${safeObj}')`) : ''}
+                ${_cardMore()}
             </div>
         </div>
-        <div class="px-4 py-3 flex flex-wrap gap-x-3 gap-y-1.5 text-xs font-bold text-slate-600">
-            ${fact('schedule', f.durata)}${fact('straighten', f.dist)}${fact('trending_up', f.salita)}${fact('hiking', f.livello)}
-        </div>
-        ${window._trailAccessLineHtml(s)}
-        <div class="px-3 py-2 flex items-center justify-between bg-white shrink-0 border-t border-slate-100">
-            <div class="flex items-center gap-2 shrink-0">
-                ${s.gpx_url && s.POI_ID ? getCandyBtn('map', window.t('btn_map'), 'map', `event.stopPropagation(); window.openTrailOnMap('${s.POI_ID}')`) : ''}
-                ${s.gpx_url ? getCandyBtn('route', 'GPS', 'green', `event.stopPropagation(); window.openTechMap('${safeObj}')`) : ''}
-            </div>
-            <div class="flex items-center gap-1 text-slate-400 group-hover:text-slate-700 transition-colors ml-auto pl-2">
-                <span class="text-[11px] font-bold uppercase tracking-widest">${window.t('btn_details')}</span>
-                <span class="material-icons text-[14px]">arrow_forward</span>
-            </div>
-        </div>
-    </div>`;
+    </article>`;
+};
+
+// Durata, Lunghezza, Salita, Livello: i 4 dati chiave della scheda
+window._trailFactsHtml = (s) => {
+    const f = window._trailFacts(s);
+    return `<dl class="grid grid-cols-4 divide-x divide-ink/10 text-center">${[
+        ['schedule', f.durata, 'trail_duration_label'], ['straighten', f.dist, 'trail_length_label'],
+        ['trending_up', f.salita, 'ascent'], ['hiking', f.livello, 'trail_level_label'],
+    ].map(([icon, valore, label]) => `
+        <div class="flex flex-col items-center px-1 min-w-0">
+            <span class="material-icons text-lg text-olive" aria-hidden="true">${icon}</span>
+            <dd class="order-2 max-w-full text-[13px] font-semibold leading-tight text-ink break-words">${window.escapeHtml(valore)}</dd>
+            <dt class="order-3 mt-0.5 max-w-full text-[11px] leading-tight text-ink/60 break-words">${window.t(label)}</dt>
+        </div>`).join('')}</dl>`;
 };
 
 const _CARD_URL = 'https://card.parconazionale5terre.it';
@@ -492,7 +450,7 @@ window._trailAccessLineHtml = (s) => {
     // Con la prenotazione la strada cambia se si ha già la Card: si sceglie nella scheda (tap sulla card)
     const tag = booking ? 'div' : 'a';
     return `<${tag} ${booking ? '' : `href="${_CARD_URL}" target="_blank" rel="noopener" onclick="event.stopPropagation()"`}
-        class="mx-4 mb-3 min-h-[44px] flex items-center gap-2 rounded-xl bg-ct-sage-light px-3 py-2 text-xs font-bold text-[#4a5d42] active:scale-[0.98] transition-transform">
+        class="mb-3 min-h-[44px] flex items-center gap-2 rounded-xl bg-ct-sage-light px-3 py-2 text-xs font-bold text-[#4a5d42] active:scale-[0.98] transition-transform">
         <span class="material-icons text-lg shrink-0">confirmation_number</span>
         <span class="flex-1 min-w-0">${window.t(booking ? 'trail_short_booking' : 'trail_short_card')}</span>
         <span class="shrink-0 underline underline-offset-2">${window.t(booking ? 'book_how' : 'trail_btn_buy')}</span>

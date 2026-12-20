@@ -93,29 +93,48 @@
     window.alloggiTitolo = () => T().titolo;
 
     // Link-bottone. data-alloggio e data-nome servono ad analytics.js
-    const COLORI = {
-        whatsapp:    'text-ct-sage border-ct-sage/40 active:bg-ct-sage active:text-white',
-        sito:        'text-ct-shore border-ct-shore/40 active:bg-ct-shore active:text-white',
-        indicazioni: 'text-ct-terracotta border-ct-terracotta/40 active:bg-ct-terracotta active:text-white',
-    };
+    const BTN = 'min-w-0 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl px-1.5 text-xs sm:text-sm font-semibold active:scale-95 transition-transform touch-manipulation';
     const link = (a, tipo, classi) => {
         const [icona, testo, url] = {
             whatsapp:    ['chat', 'WhatsApp', 'https://wa.me/' + a.whatsapp],
             sito:        ['language', T().sito, loc(a.sito)],
             indicazioni: ['directions', T().indicazioni, `https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lon}&travelmode=walking`],
         }[tipo];
-        return `<a href="${esc(url)}" target="_blank" rel="noopener" data-alloggio="${tipo}" data-nome="${esc(a.nome)}" onclick="event.stopPropagation()"
-            class="${classi} ${COLORI[tipo]} inline-flex items-center justify-center gap-1.5 rounded-2xl border text-[11px] font-bold uppercase tracking-wide active:scale-95 transition-all touch-manipulation">
-            <span class="material-icons text-sm">${icona}</span>${testo}</a>`;
+        return `<a href="${esc(url)}" target="_blank" rel="noopener" data-alloggio="${tipo}" data-nome="${esc(a.nome)}" class="${classi}">
+            <span class="material-icons text-base" aria-hidden="true">${icona}</span>${testo}</a>`;
     };
 
     const notaHtml = () => `
-        <aside class="mt-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 leading-relaxed">
+        <aside class="mt-6 rounded-2xl border border-ink/10 bg-white/60 px-4 py-3 text-xs text-ink/75 leading-relaxed">
             <p>${T().richiamo}</p>
             <button onclick="renderLegalPage('trasparenza')" class="min-h-[44px] inline-flex items-center gap-1 font-bold text-ct-terracotta underline touch-manipulation">${T().richiamo_link}<span class="material-icons text-sm">chevron_right</span></button>
         </aside>`;
 
-    // Lista: due schede come quelle dei ristoranti + richiamo alle Note legali
+    // Card della lista: foto, indirizzo e CIN, tre pulsanti uguali
+    const cardHtml = (a) => {
+        const apri = `openModal('alloggio', '${a.id}')`;
+        return `
+        <article class="card flex flex-col" data-card-id="${a.id}">
+            <div class="relative aspect-[16/10] cursor-pointer bg-slate-200" onclick="${apri}">
+                <img src="${a.foto}" onerror="this.onerror=null;this.src='${a.segnaposto}'" class="w-full h-full object-cover" alt="${esc(a.nome)}">
+                <div class="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent"></div>
+                <h3 class="absolute bottom-4 left-5 right-5 font-serif text-2xl font-semibold text-sand">${esc(a.nome)}</h3>
+            </div>
+            <div class="p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <p class="flex items-center gap-1.5 text-sm text-ink/75"><span class="material-icons text-base text-terra" aria-hidden="true">place</span>${esc(a.indirizzo)}</p>
+                    <span class="rounded-md bg-sand px-2 py-1 text-[11px] tracking-wide text-ink/75">CIN ${a.cin}</span>
+                </div>
+                <div class="mt-4 grid grid-cols-3 gap-2 border-t border-ink/10 pt-4">
+                    ${link(a, 'whatsapp', BTN + ' bg-olive/10 text-olive')}
+                    ${link(a, 'sito', BTN + ' border border-ink/15 text-ink')}
+                    <button onclick="${apri}" class="${BTN} bg-ink text-sand">${window.t('btn_details')}</button>
+                </div>
+            </div>
+        </article>`;
+    };
+
+    // Lista: due schede + richiamo alle Note legali
     window.renderAlloggi = function () {
         const content = document.getElementById('app-content');
         if (!content) return;
@@ -123,24 +142,11 @@
         window.currentActiveTable = null;
         content.scrollTop = 0;
         content.innerHTML = `
-        <div class="flex items-center gap-4 mb-6 animate-fade pt-2">
-            <button onclick="renderServicesGrid()" aria-label="Servizi"
-                    class="w-12 h-12 shrink-0 flex items-center justify-center bg-white rounded-full shadow-[0_4px_0_rgb(203,213,225)] border-2 border-slate-200 active:scale-95 active:shadow-none active:translate-y-1 transition-all">
-                <span class="material-icons text-slate-700">arrow_back</span>
-            </button>
-            <h2 class="text-3xl font-serif font-bold text-slate-800">${T().titolo}</h2>
-        </div>
-        <div class="grid grid-cols-1 gap-4 pb-32 animate-fade">
-            ${ALLOGGI.map(a => `<div>${renderMasterCard({
-                id: a.id,
-                onClick: `openModal('alloggio', '${a.id}')`,
-                title: a.nome,
-                image: a.foto,
-                imageFallback: a.segnaposto,
-                buttonsHtml: link(a, 'whatsapp', 'px-3 py-2.5') + link(a, 'sito', 'px-3 py-2.5'),
-            })}
-                <p class="mt-1.5 px-2 text-[11px] text-slate-500">${esc(a.indirizzo)} · CIN ${a.cin}</p>
-            </div>`).join('')}
+        <div class="layout-wide pb-32 animate-fade">
+            ${window.pageHeaderHtml({ back: 'renderServicesGrid()', kicker: window.t('nav_services') + ' · Riomaggiore', title: T().titolo })}
+            <div class="grid gap-5 md:grid-cols-2 lg:gap-6">
+                ${ALLOGGI.map(cardHtml).join('')}
+            </div>
             ${notaHtml()}
         </div>`;
     };
@@ -171,9 +177,9 @@
             </ul>
             ${a.avviso ? `<p class="mt-4 flex gap-2 text-sm text-slate-600"><span class="material-icons text-base text-ct-terracotta">stairs</span>${loc(a.avviso)}</p>` : ''}
             <div class="grid grid-cols-2 gap-2 mt-6">
-                ${link(a, 'whatsapp', 'min-h-[44px] px-3 py-2.5')}
-                ${link(a, 'sito', 'min-h-[44px] px-3 py-2.5')}
-                ${link(a, 'indicazioni', 'col-span-2 min-h-[44px] px-3 py-2.5')}
+                ${link(a, 'whatsapp', BTN + ' bg-olive/10 text-olive')}
+                ${link(a, 'sito', BTN + ' border border-ink/15 text-ink')}
+                ${link(a, 'indicazioni', BTN + ' col-span-2 bg-ink text-sand')}
             </div>
             <p class="mt-4 text-xs text-slate-500">CIN ${a.cin}</p>
         </div>`;

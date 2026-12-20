@@ -15,7 +15,8 @@
 //
 //  COME FUNZIONA:
 //    1. openModal() in ui-modal.js chiama getModalContent(type, payload)
-//    2. Questa funzione restituisce { html, class?, onRender? }
+//    2. Questa funzione restituisce { html, class?, onRender?, actions? }
+//       (actions = bottoni del piede fisso, nelle schede di Cibo e Outdoor)
 //    3. ui-modal.js inserisce l'HTML nel bottom-sheet
 //    4. Se c'è onRender(), viene chiamata dopo il rendering (per mappe, fetch, ecc.)
 //
@@ -28,19 +29,39 @@
 //  USATO DA: ui-modal.js → openModal()
 // ═══════════════════════════════════════════════════════════════════════════
 
-// Bottone d'azione dentro una scheda (stesso stile per tutte le sezioni)
-const _sheetBtn = (icon, label, onclick, color) => `
-                    <button onclick="${onclick}" class="flex-1 min-h-[44px] px-3 py-2.5 rounded-2xl border ${color} flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wide active:scale-95 transition-all touch-manipulation">
-                        <span class="material-icons text-sm">${icon}</span>${label}
-                    </button>`;
-const _SHEET_BLUE  = 'text-ct-shore border-ct-shore/40 active:bg-ct-shore active:text-white';
-const _SHEET_GREEN = 'text-ct-sage border-ct-sage/40 active:bg-ct-sage active:text-white';
-// "Vedi sulla mappa" + "Chiama" (se ci sono coordinate / telefono)
-const _sheetActions = (lat, lon, cat, tel) => {
-    const b = (lat && lon ? _sheetBtn('map', window.t('trail_btn_onmap'), `window._dismissModal(this.closest('.fixed')); window.openMapBtn(event, ${Number(lat)}, ${Number(lon)}, '${cat}')`, _SHEET_BLUE) : '')
-            + (tel ? _sheetBtn('call', window.t('btn_call'), `window.location.href='tel:${String(tel).replace(/[^+\d]/g, '')}'`, _SHEET_GREEN) : '');
-    return b ? `<div class="flex gap-2 mt-6">${b}</div>` : '';
-};
+// ── Pezzi comuni delle schede di Cibo e Outdoor ──
+
+// Bottone del piede fisso
+const _sheetBtn = (icon, label, onclick, tono = 'ink') => `
+    <button onclick="${onclick}" class="flex-1 min-w-0 min-h-[48px] rounded-2xl px-3 py-1.5 flex items-center justify-center gap-2 text-sm font-semibold leading-tight active:scale-95 transition-transform touch-manipulation ${tono === 'terra' ? 'bg-terra text-white' : 'bg-ink text-sand'}">
+        <span class="material-icons text-lg" aria-hidden="true">${icon}</span><span>${label}</span>
+    </button>`;
+// Cuore + "Vedi sulla mappa" + "Chiama" (se ci sono coordinate / telefono)
+const _sheetActions = (tipo, riga, lat, lon, tel) => window.renderHeartBtnSheet(window.WL.crea(tipo, riga), !(lat && lon) && !tel)
+    + (lat && lon ? _sheetBtn('map', window.t('trail_btn_onmap'), `window._dismissModal(this.closest('.fixed')); window.openMapBtn(event, ${Number(lat)}, ${Number(lon)}, '${tipo}')`) : '')
+    + (tel ? _sheetBtn('call', window.t('btn_call'), `window.location.href='tel:${String(tel).replace(/[^+\d]/g, '')}'`, 'terra') : '');
+
+// Testata con foto: sopra c'è un'etichetta, sotto il titolo. Se la foto manca resta l'icona.
+const _sheetPhoto = ({ img, riserva, icon, etichetta, titolo }) => `
+    <div class="relative aspect-[16/10] md:aspect-[2/1] overflow-hidden bg-olive flex items-center justify-center">
+        <span class="material-icons text-7xl text-sand/40" aria-hidden="true">${icon}</span>
+        <img src="${img}" alt="" class="absolute inset-0 w-full h-full object-cover" onerror="${riserva ? `this.onerror=function(){this.remove()};this.src='${riserva}'` : 'this.remove()'}">
+        <div class="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/25 to-transparent pointer-events-none"></div>
+        <div class="absolute inset-x-0 bottom-0 p-5 md:p-7 flex flex-col items-start gap-2.5">
+            ${etichetta || ''}
+            <h2 class="font-serif text-3xl md:text-4xl font-semibold leading-tight text-sand">${titolo}</h2>
+        </div>
+    </div>`;
+const _sheetBody = (html) => `<div class="flex flex-col gap-5 p-5 md:p-7">${html}</div>`;
+const _sheetMeta = (icon, testo) => testo ? `<p class="flex items-center gap-1.5 text-sm font-medium text-ink/70"><span class="material-icons text-base text-olive" aria-hidden="true">${icon}</span>${testo}</p>` : '';
+const _sheetText = (testo) => testo ? `<p class="text-base leading-relaxed text-ink/80">${testo}</p>` : '';
+const _sheetNote = (icon, titolo, testo, tono = 'olive') => testo ? `
+    <div class="rounded-2xl p-4 ${tono === 'terra' ? 'bg-terra/10' : 'bg-olive/10'}">
+        <p class="flex items-center gap-1.5 text-sm font-semibold ${tono === 'terra' ? 'text-terra' : 'text-olive'}"><span class="material-icons text-base" aria-hidden="true">${icon}</span>${titolo}</p>
+        <p class="mt-1 leading-relaxed text-ink">${testo}</p>
+    </div>` : '';
+// Alcune traduzioni iniziano con un'emoji: nelle schede c'è già l'icona
+const _senzaEmoji = (testo) => testo.replace(/^[^\p{L}\p{N}]+/u, '');
 
 // Funzione principale: riceve il tipo di modale e il payload (dati),
 // restituisce l'HTML da inserire nel bottom-sheet.
@@ -55,26 +76,14 @@ window.getModalContent = function(type, payload, item) {
     const esc = window.escapeHtml || (s => s);
     const nome = esc(window.dbCol(item, 'Nome'));
     const nomeIT = window.valIT(item, 'Nome');
-    const indirizzo = esc(window.dbCol(item, 'Paesi') || '');
-    const desc = esc(window.dbCol(item, 'Descrizioni') || window.t('desc_missing')); 
-    
-    const imgUrl = window.getSmartUrl(nomeIT, '', 600);
-    const cover = window._restaurantCover(nomeIT);
-
-    contentHtml = `
-        <div class="relative h-72 w-full bg-slate-200">
-            <img src="${imgUrl}" loading="lazy" class="w-full h-full object-cover" onerror="${cover ? `this.onerror=null;this.src='${cover}'` : ''};${cover ? 'return;' : ''}this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\\'material-icons text-5xl text-slate-400\\'>restaurant</span>'">
-            <div class="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent pointer-events-none"></div>
-            <div class="absolute bottom-0 left-0 p-6 w-full">
-                <h2 class="text-3xl font-serif font-bold text-white mb-2 leading-tight shadow-black drop-shadow-md">${nome}</h2>
-                ${indirizzo ? `<span class="inline-block bg-white/20 backdrop-blur-md border border-white/30 text-white text-xs font-bold px-3 py-1 rounded-full">📍 ${indirizzo}</span>` : ''}
-            </div>
-        </div>
-        <div class="p-6">
-            <p class="text-slate-600 leading-relaxed text-lg">${desc}</p>
-            ${_sheetActions(item.lat_ri, item.long_ri, 'ristorante', item.Numero || item.Telefono)}
-        </div>`;
-        }
+    return {
+        html: _sheetPhoto({
+            img: window.getSmartUrl(nomeIT, '', 900), riserva: window._restaurantCover(nomeIT), icon: 'restaurant',
+            etichetta: window.borgoPillHtml(window.dbCol(item, 'Paesi')), titolo: nome,
+        }) + _sheetBody(_sheetMeta('place', esc(item.Indirizzo || '')) + _sheetText(esc(window.dbCol(item, 'Descrizioni')) || window.t('desc_missing'))),
+        actions: _sheetActions('ristorante', item, item.lat_ri, item.long_ri, item.Numero || item.Telefono),
+    };
+    }
     // --- ALLOGGI (dati e HTML in alloggi.js) ---
     else if (type === 'alloggio') {
         contentHtml = window.alloggioSheetHtml(payload);
@@ -85,23 +94,14 @@ window.getModalContent = function(type, payload, item) {
         const esc = window.escapeHtml || (s => s);
         const nome = esc(window.dbCol(p, 'Prodotti') || window.dbCol(p, 'Nome'));
         const nomeIT = window.valIT(p, 'Prodotti') || window.valIT(p, 'Nome');
-        const desc = esc(window.dbCol(p, 'Descrizione'));
-        const ideale = esc(window.dbCol(p, 'Ideale per')); 
-        const fotoKey = p.Prodotti_foto || nomeIT;
-        const bigImg = window.getSmartUrl(fotoKey, '', 600);
-
-        contentHtml = `
-            <div class="relative h-72 w-full bg-slate-200">
-                <img src="${bigImg}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\\'material-icons text-5xl text-slate-400\\'>lunch_dining</span>'">
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent pointer-events-none"></div>
-                <div class="absolute bottom-0 left-0 p-6 w-full">
-                    <h2 class="text-3xl font-serif font-bold text-white mb-2 leading-tight shadow-black drop-shadow-md">${nome}</h2>
-                    ${ideale ? `<span class="inline-block bg-white/20 backdrop-blur-md border border-white/30 text-white text-xs font-bold px-3 py-1 rounded-full">✨ ${window.t('ideal_for')}: ${ideale}</span>` : ''}
-                </div>
-            </div>
-            <div class="p-6">
-                <p class="text-slate-600 leading-relaxed text-lg">${desc || ''}</p>
-            </div>`;
+        const tipo = esc(window._prodottoTipo(p));
+        return {
+            html: _sheetPhoto({
+                img: window.getSmartUrl(p.Prodotti_foto || nomeIT, '', 900), icon: 'lunch_dining', titolo: nome,
+                etichetta: tipo ? `<span class="rounded-full bg-sand/95 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-ink">${tipo}</span>` : '',
+            }) + _sheetBody(_sheetText(esc(window.dbCol(p, 'Descrizione'))) + _sheetNote('auto_awesome', window.t('ideal_for'), esc(window.dbCol(p, 'Ideale per')))),
+            actions: window.renderHeartBtnSheet(window.WL.crea('prodotto', p), true),
+        };
     }
 
     // --- VINI ---
@@ -109,63 +109,32 @@ window.getModalContent = function(type, payload, item) {
         if (!item) { return { html: '', class: '' }; }
         const esc = window.escapeHtml || (s => s);
         const nome = esc(window.dbCol(item, 'Nome'));
-        const tipoLabel = window.t('wine_red');
         const produttore = esc(window.dbCol(item, 'Produttore'));
-        const uve = esc(window.dbCol(item, 'Uve'));
+        const uve = String(window.dbCol(item, 'Uve')).split(/[,、，]/).map(u => esc(u.trim())).filter(Boolean);
         const gradi = esc(window.dbCol(item, 'Gradi'));
-        const abbinamenti = esc(window.dbCol(item, 'Abbinamenti'));
-        const desc = esc(window.dbCol(item, 'Descrizione'));
         const foto = window.dbCol(item, 'Foto');
-
-        // Logic color based on IT
+        const tipo = esc(window.dbCol(item, 'Tipo'));
+        // Stessi toni della card: Bianco giallo paglierino, Orange terracotta, Rosso vinaccia
         const tipoIT = String(window.valIT(item, 'Tipo')).toLowerCase();
-        let colorText = 'text-ct-wine'; 
-        let bgBadge = 'bg-ct-wine-light text-ct-wine';
-        let displayType = window.t('wine_red');
+        const tono = tipoIT.includes('bianco') ? 'bg-ct-yellow/30 text-[#7A5A10]' : tipoIT.includes('rosso') ? 'bg-ct-wine/10 text-ct-wine' : 'bg-terra/10 text-terra';
 
-        if (tipoIT.includes('bianco')) { 
-            colorText = 'text-ct-yellow'; 
-            bgBadge = 'bg-ct-yellow-light text-ct-yellow';
-            displayType = window.t('wine_white');
-        } else if (tipoIT.includes('passito') || tipoIT.includes('sciacchetr')) {
-            displayType = window.t('wine_passito');
-        }
-
-        contentHtml = `
-            <div class="pb-6">
-                ${foto ? `<div class="h-72 w-full relative"><img src="${foto}" class="w-full h-full object-cover"><div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div></div>` : 
-                `<div class="py-10 bg-ct-sand flex justify-center border-b border-dashed border-slate-200">
-                    <span class="material-icons text-7xl ${colorText} drop-shadow-sm">wine_bar</span>
-                </div>`}
-
-                <div class="px-6 -mt-8 relative z-10">
-                    <div class="bg-white rounded-2xl p-5 shadow-lg shadow-slate-200/50 border border-slate-100">
-                        <h2 class="font-serif text-2xl font-bold text-slate-800 mb-1 leading-tight">${nome}</h2>
-                        <div class="flex items-center justify-between mt-2">
-                             <div class="text-xs font-bold text-slate-400 uppercase tracking-wide flex items-center gap-1">
-                                <span class="material-icons text-sm">storefront</span> ${produttore}
-                            </div>
-                            <span class="px-3 py-1 rounded-lg text-xs font-bold uppercase ${bgBadge}">${displayType}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="px-6 mt-6">
-                    <div class="grid grid-cols-2 gap-3 mb-6">
-                        <div class="bg-ct-sand p-3 rounded-xl text-center border border-slate-100">
-                            <div class="text-[11px] uppercase font-bold text-slate-400 mb-1">${window.t('wine_deg')}</div>
-                            <div class="font-bold text-slate-700 text-lg">${gradi || '--'}</div>
-                        </div>
-                        <div class="bg-ct-sand p-3 rounded-xl text-center border border-slate-100 flex flex-col justify-center">
-                            <div class="text-[11px] uppercase font-bold text-slate-400 mb-1">${window.t('wine_grapes')}</div>
-                            <div class="font-bold text-slate-700 text-sm leading-tight">${uve || '--'}</div>
-                        </div>
-                    </div>
-                    <div class="prose prose-slate prose-p:text-slate-600 prose-p:leading-relaxed mb-6">
-                        <p>${desc}</p>
-                    </div>
-                </div>
-            </div>`;
+        return {
+            html: `
+            ${foto ? `<img src="${foto}" alt="" class="w-full aspect-[16/10] md:aspect-[2/1] object-cover" onerror="this.remove()">` : ''}
+            <div class="bg-sand px-5 pb-6 ${foto ? 'pt-6' : 'pt-16'} md:px-7">
+                ${tipo ? `<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ${tono}"><span class="material-icons text-sm" aria-hidden="true">wine_bar</span>${tipo}</span>` : ''}
+                <h2 class="mt-3 font-serif text-3xl md:text-4xl font-semibold leading-tight text-ink">${nome}</h2>
+                ${produttore ? `<p class="mt-1 flex items-center gap-1.5 text-sm font-medium text-ink/70"><span class="material-icons text-base" aria-hidden="true">storefront</span>${produttore}</p>` : ''}
+            </div>` + _sheetBody(`
+                <dl class="grid grid-cols-3 divide-x divide-ink/10 rounded-2xl border border-ink/10">
+                    <div class="p-3.5"><dt class="text-xs font-medium text-ink/60">${window.t('wine_deg')}</dt><dd class="mt-0.5 font-serif text-2xl font-semibold text-ink">${gradi || '--'}</dd></div>
+                    <div class="col-span-2 p-3.5"><dt class="text-xs font-medium text-ink/60">${window.t('wine_grapes')}</dt>
+                        <dd class="mt-1.5 flex flex-wrap gap-1.5">${uve.map(u => `<span class="rounded-full bg-sand px-2.5 py-0.5 text-[13px] font-medium text-ink">${u}</span>`).join('') || '--'}</dd></div>
+                </dl>
+                ${_sheetNote('restaurant', window.t('wine_pairings'), esc(window.dbCol(item, 'Abbinamenti')))}
+                ${_sheetText(esc(window.dbCol(item, 'Descrizione')))}`),
+            actions: window.renderHeartBtnSheet(window.WL.crea('vino', item), true),
+        };
     }
 
     // --- SENTIERI ---
@@ -227,110 +196,42 @@ window.getModalContent = function(type, payload, item) {
     try { item = JSON.parse(decodeURIComponent(payload)); } catch(e) {}
     const esc = window.escapeHtml || (s => s);
 
-    const nome = esc(window.dbCol(item, 'nome') || item.Titolo || 'Dettagli Sentiero');
+    const { nome, via } = window._trailNome(item);
     const desc = window.dbCol(item, 'Descrizione') || window.dbCol(item, 'descrizione') || '';
-    const f = window._trailFacts(item);
     const safeObj = encodeURIComponent(JSON.stringify(item)).replace(/'/g, "%27");
-    const stat = (icon, value, label) => `
-                    <div class="flex flex-col items-center text-center px-1 min-w-0">
-                        <span class="material-icons text-ct-sage text-xl mb-1">${icon}</span>
-                        <span class="text-[13px] font-extrabold text-slate-700 leading-tight">${esc(value)}</span>
-                        <span class="text-[10px] font-bold text-slate-400 uppercase mt-1">${label}</span>
-                    </div>`;
+    const regola = (icon, chiave) => `
+                <li class="flex gap-3">
+                    <span class="w-9 h-9 shrink-0 rounded-full bg-white text-olive flex items-center justify-center"><span class="material-icons text-lg" aria-hidden="true">${icon}</span></span>
+                    <div><p class="text-sm font-semibold text-ink">${_senzaEmoji(window.t(chiave + '_label'))}</p><p class="text-sm leading-relaxed text-ink/70">${window.t(chiave + '_text')}</p></div>
+                </li>`;
+    const fonte = (url, chiave) => `
+                <a href="${url}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-olive underline underline-offset-4">
+                    <span class="material-icons text-base" aria-hidden="true">open_in_new</span>${window.t(chiave)}</a>`;
 
-    contentHtml = `
-        <div class="relative w-full bg-white min-h-[400px]">
-
-            <div class="bg-gradient-to-br from-ct-sage to-[#5a7050] p-8 pb-12 relative overflow-hidden">
-                <div class="absolute -right-6 -top-6 opacity-20 transform rotate-12">
-                    <span class="material-icons text-[150px] text-white">hiking</span>
-                </div>
-                <div class="relative z-10">
-                    <span class="inline-block py-1 px-3 rounded-lg bg-white/20 backdrop-blur border border-white/30 text-white text-[11px] font-bold uppercase tracking-widest mb-3">
-                        ${window.t('trail_outdoor_badge')}
-                    </span>
-                    <h2 class="font-serif text-3xl font-bold text-white leading-tight shadow-black drop-shadow-md pr-4">
-                        ${nome}
-                    </h2>
-                </div>
-            </div>
-
-            <div class="px-6 relative z-20 -mt-8">
-                <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/60 px-2 py-4 border border-slate-100 grid grid-cols-4 divide-x divide-slate-100">
-                    ${stat('schedule', f.durata, window.t('trail_duration_label'))}
-                    ${stat('straighten', f.dist, window.t('trail_length_label'))}
-                    ${stat('trending_up', f.salita, window.t('ascent'))}
-                    ${stat('hiking', f.livello, window.t('trail_level_label'))}
-                </div>
-            </div>
-
-            <div class="p-6 pt-8">
-                ${item.gpx_url ? `<div class="flex gap-2 mb-4">
-                    ${item.POI_ID ? _sheetBtn('map', window.t('trail_btn_onmap'), `window._dismissModal(this.closest('.fixed')); window.openTrailOnMap('${item.POI_ID}')`, _SHEET_BLUE) : ''}
-                    ${_sheetBtn('route', window.t('gps_track'), `window.openTechMap('${safeObj}')`, _SHEET_GREEN)}
-                </div>` : ''}
-                ${item.accesso ? `<div class="mb-6">${window._trailAccessHtml(item)}</div>` : ''}
-
-                ${desc ? `<h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 border-b border-slate-100 pb-2">
-                    ${window.t('trail_desc_label')}
-                </h3>
-                <div class="prose prose-slate prose-p:text-slate-600 prose-p:text-lg prose-p:leading-relaxed text-justify mb-8">
-                    ${desc}
-                </div>` : ''}
-
-                <!-- Sezione Regole -->
-                <div class="pt-2">
-                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 pb-2 border-b border-slate-100">
-                        ${window.t('trail_rules_title')}
-                    </h3>
-                    <p class="text-slate-500 text-sm mb-4">${window.t('trail_rules_intro')}</p>
-                    <ul class="space-y-4">
-                        <li class="flex flex-col gap-1">
-                            <strong class="text-slate-700 text-sm">${window.t('trail_rule_shoes_label')}</strong>
-                            <span class="text-slate-500 text-sm leading-relaxed">${window.t('trail_rule_shoes_text')}</span>
-                        </li>
-                        <li class="flex flex-col gap-1">
-                            <strong class="text-slate-700 text-sm">${window.t('trail_rule_weather_label')}</strong>
-                            <span class="text-slate-500 text-sm leading-relaxed">${window.t('trail_rule_weather_text')}</span>
-                        </li>
-                        <li class="flex flex-col gap-1">
-                            <strong class="text-slate-700 text-sm">${window.t('trail_rule_water_label')}</strong>
-                            <span class="text-slate-500 text-sm leading-relaxed">${window.t('trail_rule_water_text')}</span>
-                        </li>
-                    </ul>
-                </div>
-
-                <!-- Sezione Fonti -->
-                <div class="mt-6 pt-6 border-t border-slate-100">
-                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 pb-2 border-b border-slate-100">
-                        ${window.t('trail_sources_title')}
-                    </h3>
-                    <p class="text-slate-500 text-sm mb-3">${window.t('trail_sources_intro')}</p>
-                    <div class="flex flex-col gap-2">
-                        <a href="http://www.parconazionale5terre.it/sentieri-outdoor.php"
-                           target="_blank" rel="noopener"
-                           class="inline-flex items-center gap-2 text-ct-sage font-bold text-sm underline underline-offset-2 active:opacity-70">
-                            <span class="material-icons text-base">open_in_new</span>
-                            ${window.t('trail_source1_label')}
-                        </a>
-                        <a href="https://www.cailaspezia.it/"
-                           target="_blank" rel="noopener"
-                           class="inline-flex items-center gap-2 text-ct-sage font-bold text-sm underline underline-offset-2 active:opacity-70">
-                            <span class="material-icons text-base">open_in_new</span>
-                            ${window.t('trail_source2_label')}
-                        </a>
-                    </div>
-                </div>
-
-                <div class="mt-8 pt-6 border-t border-dashed border-slate-200 text-center">
-                    <p class="text-[11px] text-slate-400 italic">
-                        ${window.t('trail_footer_hint')}
-                    </p>
-                </div>
-            </div>
-        </div>
-    `;
-    return { html: contentHtml, class: '' };
+    return {
+        html: `
+        <div class="bg-olive px-5 pb-16 pt-16 md:px-7 text-sand">
+            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-sand/90">${esc([window._trailCai(item), (item.nome_partenza || '').trim()].filter(Boolean).join(' · '))}</p>
+            <h2 class="mt-2 font-serif text-3xl md:text-4xl font-semibold leading-tight">${esc(nome)}${via ? ` <span class="italic text-sand/90">(${esc(via)})</span>` : ''}</h2>
+        </div>` + _sheetBody(`
+            <div class="relative -mt-16 rounded-2xl bg-white p-3.5 shadow-lift">${window._trailFactsHtml(item)}</div>
+            ${item.accesso ? window._trailAccessHtml(item) : ''}
+            ${desc ? `<section><h3 class="font-serif text-lg font-semibold text-ink mb-1">${window.t('trail_desc_label')}</h3><div class="leading-relaxed text-ink/80">${desc}</div></section>` : ''}
+            <section class="rounded-2xl bg-sand p-4">
+                <h3 class="font-serif text-lg font-semibold text-ink">${_senzaEmoji(window.t('trail_rules_title'))}</h3>
+                <p class="mt-1 text-sm text-ink/70">${window.t('trail_rules_intro')}</p>
+                <ul class="mt-3 flex flex-col gap-3">${regola('hiking', 'trail_rule_shoes')}${regola('thunderstorm', 'trail_rule_weather')}${regola('water_drop', 'trail_rule_water')}</ul>
+            </section>
+            <section>
+                <h3 class="font-serif text-lg font-semibold text-ink">${_senzaEmoji(window.t('trail_sources_title'))}</h3>
+                <p class="mt-1 text-sm text-ink/70">${window.t('trail_sources_intro')}</p>
+                <div class="mt-1 flex flex-col items-start">${fonte('http://www.parconazionale5terre.it/sentieri-outdoor.php', 'trail_source1_label')}${fonte('https://www.cailaspezia.it/', 'trail_source2_label')}</div>
+                <p class="mt-3 text-sm text-ink/60">${window.t('trail_footer_hint')}</p>
+            </section>`),
+        actions: window.renderHeartBtnSheet(window.WL.crea('sentiero', item), !item.gpx_url)
+            + (item.gpx_url && item.POI_ID ? _sheetBtn('map', window.t('trail_btn_onmap'), `window._dismissModal(this.closest('.fixed')); window.openTrailOnMap('${item.POI_ID}')`) : '')
+            + (item.gpx_url ? _sheetBtn('route', window.t('gps_track'), `window.openTechMap('${safeObj}')`, 'terra') : ''),
+    };
 }
 
     // --- SPIAGGE ---
@@ -342,26 +243,13 @@ window.getModalContent = function(type, payload, item) {
         const esc = window.escapeHtml || (s => s);
         const nome = esc(window.dbCol(beachItem, 'Nome') || 'Spiaggia');
         const nomeIT = window.valIT(beachItem, 'Nome') || nome;
-        const tipo = esc(window.dbCol(beachItem, 'Tipo'));
-        const paesi = esc(window.dbCol(beachItem, 'Paesi'));
-        const desc = esc(window.dbCol(beachItem, 'Descrizione'));
-        const imgUrl = window.getSmartUrl(nomeIT, '', 600);
-        
-        contentHtml = `
-            <div class="relative h-72 w-full bg-slate-200">
-                <img src="${imgUrl}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\\'material-icons text-5xl text-slate-400\\'>beach_access</span>'">
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent pointer-events-none"></div>
-                <div class="absolute bottom-0 left-0 p-6 w-full">
-                    <h2 class="text-3xl font-serif font-bold text-white mb-2 leading-tight shadow-black drop-shadow-md">${nome}</h2>
-                    ${tipo ? `<span class="inline-block bg-white/20 backdrop-blur-md border border-white/30 text-white text-xs font-bold px-3 py-1 rounded-full mr-2">🌊 ${tipo}</span>` : ''}
-                    ${paesi ? `<span class="inline-block bg-white/20 backdrop-blur-md border border-white/30 text-white text-xs font-bold px-3 py-1 rounded-full">📍 ${paesi}</span>` : ''}
-                </div>
-            </div>
-            <div class="p-6">
-                <p class="text-slate-600 leading-relaxed text-lg">${desc || window.t('desc_missing')}</p>
-                ${_sheetActions(beachItem.lat_sp, beachItem.long_sp, 'spiaggia')}
-            </div>
-        `;
+        return {
+            html: _sheetPhoto({
+                img: window.getSmartUrl(nomeIT, '', 900), icon: 'beach_access',
+                etichetta: window.borgoPillHtml(window.dbCol(beachItem, 'Paesi')), titolo: nome,
+            }) + _sheetBody(_sheetMeta('waves', esc(window._spiaggiaTipo(beachItem))) + _sheetText(esc(window.dbCol(beachItem, 'Descrizione')) || window.t('desc_missing'))),
+            actions: _sheetActions('spiaggia', beachItem, beachItem.lat_sp, beachItem.long_sp),
+        };
     }
 
     // --- ATTRAZIONI ---
@@ -370,32 +258,15 @@ window.getModalContent = function(type, payload, item) {
         const esc = window.escapeHtml || (s => s);
         const titolo = esc(window.dbCol(item, 'Attrazioni') || window.dbCol(item, 'Titolo'));
         const titoloIT = window.valIT(item, 'Attrazioni') || window.valIT(item, 'Titolo'); 
-        const curiosita = esc(window.dbCol(item, 'Curiosita'));
-        const desc = esc(window.dbCol(item, 'Descrizione'));
-        const img = window.getSmartUrl(titoloIT, '', 600); 
-
-        contentHtml = `
-            ${img ? 
-            `<div class="h-64 w-full relative bg-slate-200"><img src="${img}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.classList.add('flex','items-center','justify-center'); this.style.display='none'; this.parentElement.innerHTML+='<span class=\\'material-icons text-5xl text-slate-400\\'>attractions</span>'"><div class="absolute inset-0 bg-gradient-to-t from-slate-900/70 to-transparent pointer-events-none"></div></div>` : 
-            `<div class="py-8 bg-slate-100 flex justify-center border-b border-slate-200"><span class="material-icons text-6xl text-slate-400">attractions</span></div>`}
-
-            <div class="p-8 ${img ? '-mt-12 relative z-10' : ''}">
-                <div class="${img ? 'bg-white p-6 rounded-2xl shadow-lg' : ''}">
-                    <h2 class="font-serif text-2xl font-bold text-slate-800 mb-2 leading-tight">${titolo}</h2>
-                    <div class="w-12 h-1 bg-ct-shore rounded-full mb-4"></div>
-
-                    ${curiosita ? `
-                    <div class="bg-ct-yellow-light border-l-4 border-ct-yellow p-4 rounded-r-xl mb-6">
-                        <div class="text-xs font-bold text-ct-terracotta uppercase mb-1 flex items-center gap-1">
-                            <span class="material-icons text-sm">lightbulb</span> ${window.t('label_curiosity')}
-                        </div>
-                        <div class="text-primary italic text-sm leading-relaxed">${curiosita}</div>
-                    </div>` : ''}
-                    
-                    <p class="text-slate-600 text-lg leading-relaxed text-justify">${desc || window.t('desc_missing')}</p>
-                    ${_sheetActions(item.lat_at, item.long_at, 'attrazione')}
-                </div>
-            </div>`;
+        return {
+            html: _sheetPhoto({
+                img: window.getSmartUrl(titoloIT, '', 900), icon: window._attrazioneCat(item).icon,
+                etichetta: window.borgoPillHtml(window.dbCol(item, 'Paese')), titolo,
+            }) + _sheetBody(_sheetMeta('schedule', esc(window._attrazioneMeta(item)))
+                + _sheetText(esc(window.dbCol(item, 'Descrizione')) || window.t('desc_missing'))
+                + _sheetNote('lightbulb', window.t('label_curiosity'), esc(window.dbCol(item, 'Curiosita')), 'terra')),
+            actions: _sheetActions('attrazione', item, item.lat_at, item.long_at),
+        };
     }
     // --- TRASPORTI ---
     else if (type === 'transport') {

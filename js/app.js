@@ -127,13 +127,12 @@ function setupHeaderElements() {
 
 // Traduce le 4 label della navbar nella lingua corrente
 function updateNavBar() {
-    const labels = document.querySelectorAll('.nav-label');
-    if (labels.length >= 4) {
-        labels[0].innerText = window.t('nav_villages');
-        labels[1].innerText = window.t('nav_food');
-        labels[2].innerText = window.t('nav_outdoor');
-        labels[3].innerText = window.t('nav_services');
-    }
+    // L'etichetta si vede solo sulla tab attiva: le altre restano leggibili via aria-label
+    const voci = ['nav_villages', 'nav_food', 'nav_outdoor', 'nav_services'];
+    document.querySelectorAll('#bottom-nav .nav-item').forEach((btn, n) => {
+        btn.querySelector('.nav-label').textContent = window.t(voci[n]);
+        btn.setAttribute('aria-label', window.t(voci[n]));
+    });
 }
 
 // Aggiorna la bandierina emoji nella barra di navigazione (bump button)
@@ -218,7 +217,7 @@ function _applyViewBodyStyle(view) {
             body.style.backgroundPosition = 'center 40%';
         }
     } else {
-        body.style.backgroundColor    = '#F5F1E1';
+        body.style.backgroundColor    = '#F6F2E7';
         body.style.backgroundImage    = '';
         body.style.backgroundSize     = '';
         body.style.backgroundPosition = '';
@@ -296,9 +295,10 @@ function _showBottomNav() {
 
 // Evidenzia il bottone corretto nella navbar (aggiunge la classe "active")
 function _setActiveNav(view, el) {
-    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(i => { i.classList.remove('active'); i.removeAttribute('aria-current'); });
     const target = el ?? document.querySelector(`.nav-item[onclick*="${view}"]`);
     target?.classList.add('active');
+    target?.setAttribute('aria-current', 'page');
 }
 
 // Nasconde lo schermo bianco iniziale con un fade-out (solo al primo caricamento)
@@ -318,15 +318,15 @@ const _VIEW_RENDERERS = {
     home: () => { renderHome(); _fadeSplash(); },
 
     cibo: () => renderSubMenu([
-        { label: window.t('menu_prod'), table: 'Prodotti',   icon: 'lunch_dining', color: 'orange' },
-        { label: window.t('menu_wine'), table: 'Vini',       icon: 'wine_bar',     color: 'red'    },
-        { label: window.t('menu_rest'), table: 'Ristoranti', icon: 'restaurant',   color: 'yellow' },
+        { label: window.t('menu_prod'), table: 'Prodotti', icon: 'lunch_dining', color: 'orange', testo: window.t('hub_prod') },
+        { label: window.t('menu_wine'), table: 'Vini', icon: 'wine_bar',     color: 'red', testo: window.t('hub_wine') },
+        { label: window.t('menu_rest'), table: 'Ristoranti', icon: 'restaurant',   color: 'yellow', testo: window.t('hub_rest') },
     ], 'Prodotti'),
 
     outdoor: () => renderSubMenu([
-        { label: window.t('menu_monu'),  table: 'Attrazioni', icon: 'attractions',  color: 'blue'  },
-        { label: window.t('menu_beach'), table: 'Spiagge',    icon: 'beach_access', color: 'blue'  },
-        { label: window.t('menu_trail'), table: 'Sentieri',   icon: 'hiking',       color: 'green',
+        { label: window.t('menu_monu'),  table: 'Attrazioni', icon: 'attractions',  color: 'orange', testo: window.t('hub_monu') },
+        { label: window.t('menu_beach'), table: 'Spiagge', icon: 'beach_access', color: 'blue', testo: window.t('hub_beach') },
+        { label: window.t('menu_trail'), table: 'Sentieri', icon: 'hiking',       color: 'green', testo: window.t('hub_trail'),
           note: window._isTrailWinter() ? window.t('trail_badge_winter') : '' },
     ], 'Attrazioni'),
 
@@ -422,21 +422,21 @@ function renderHome() {
     const lang = window.currentLang || 'it';
 
     const copy = {
-        it: { locationLabel: 'Cinque Terre', tagline: 'Scopri, salva, esplora.',        wishlistLabel: 'Preferiti',  mapLabel: 'Mappa',  searchPlaceholder: 'Cerca ristoranti, spiagge, sentieri…'   },
-        en: { locationLabel: 'Cinque Terre', tagline: 'Discover, save, explore.<br>',       wishlistLabel: 'Favourites', mapLabel: 'Map',    searchPlaceholder: 'Search restaurants, beaches, trails…'    },
-        fr: { locationLabel: 'Cinque Terre', tagline: 'Découvrez, sauvegardez, explorez.',      wishlistLabel: 'Favoris',    mapLabel: 'Carte',  searchPlaceholder: 'Chercher restaurants, plages, sentiers…'  },
-        de: { locationLabel: 'Cinque Terre', tagline: 'Entdecken, speichern, erkunden.',           wishlistLabel: 'Favoriten',  mapLabel: 'Karte',  searchPlaceholder: 'Restaurants, Strände, Wanderwege suchen…' },
-        es: { locationLabel: 'Cinque Terre', tagline: 'Descubre, guarda, explora.',        wishlistLabel: 'Favoritos',  mapLabel: 'Mapa',   searchPlaceholder: 'Buscar restaurantes, playas, senderos…'   },
-        zh: { locationLabel: '五渔村',        tagline: '发现、保存、探索。',                        wishlistLabel: '收藏',       mapLabel: '地图',   searchPlaceholder: '搜索餐厅、海滩、步道…'                    },
+        it: { locationLabel: 'Cinque Terre', searchBtn: 'Cerca', tagline: 'Scopri, salva, esplora.',        wishlistLabel: 'Preferiti',  mapLabel: 'Mappa',  searchPlaceholder: 'Cerca ristoranti, spiagge, sentieri…'   },
+        en: { locationLabel: 'Cinque Terre', searchBtn: 'Search', tagline: 'Discover, save, explore.<br>',       wishlistLabel: 'Favourites', mapLabel: 'Map',    searchPlaceholder: 'Search restaurants, beaches, trails…'    },
+        fr: { locationLabel: 'Cinque Terre', searchBtn: 'Chercher', tagline: 'Découvrez, sauvegardez, explorez.',      wishlistLabel: 'Favoris',    mapLabel: 'Carte',  searchPlaceholder: 'Chercher restaurants, plages, sentiers…'  },
+        de: { locationLabel: 'Cinque Terre', searchBtn: 'Suchen', tagline: 'Entdecken, speichern, erkunden.',           wishlistLabel: 'Favoriten',  mapLabel: 'Karte',  searchPlaceholder: 'Restaurants, Strände, Wanderwege suchen…' },
+        es: { locationLabel: 'Cinque Terre', searchBtn: 'Buscar', tagline: 'Descubre, guarda, explora.',        wishlistLabel: 'Favoritos',  mapLabel: 'Mapa',   searchPlaceholder: 'Buscar restaurantes, playas, senderos…'   },
+        zh: { locationLabel: '五渔村', searchBtn: '搜索',        tagline: '发现、保存、探索。',                        wishlistLabel: '收藏',       mapLabel: '地图',   searchPlaceholder: '搜索餐厅、海滩、步道…'                    },
     };
 
     // Mappatura per il pulsante lingua
     const langDisplay = {
-        it: { flag: '🇮🇹', name: 'ITALIANO' },
-        en: { flag: '🇬🇧', name: 'ENGLISH' },
-        fr: { flag: '🇫🇷', name: 'FRANÇAIS' },
-        de: { flag: '🇩🇪', name: 'DEUTSCH' },
-        es: { flag: '🇪🇸', name: 'ESPAÑOL' },
+        it: { flag: '🇮🇹', name: 'Italiano' },
+        en: { flag: '🇬🇧', name: 'English' },
+        fr: { flag: '🇫🇷', name: 'Français' },
+        de: { flag: '🇩🇪', name: 'Deutsch' },
+        es: { flag: '🇪🇸', name: 'Español' },
         zh: { flag: '🇨🇳', name: '中文' }
     };
 
@@ -456,37 +456,33 @@ function renderHome() {
         </h1>
         <p class="home-tagline">${C.tagline}</p>
 
-        <div class="home-search-wrap" id="global-search-anchor">
+        <form class="home-search-wrap" id="global-search-anchor" role="search" onsubmit="event.preventDefault(); window._searchNow()">
           <span class="material-icons home-search-icon">search</span>
           <input id="global-search-input"
                  type="search" inputmode="search" enterkeyhint="search"
                  autocomplete="off" spellcheck="false"
-                 placeholder="${C.searchPlaceholder}"
+                 placeholder="${C.searchPlaceholder}" aria-label="${C.searchBtn}"
                  oninput="window._searchDebounced(this.value)"
                  onfocus="window._positionResultsSheet && window._positionResultsSheet()"
                  class="home-search-input">
-          <button id="search-clear-btn" class="home-search-clear hidden"
-                  onclick="window._closeSearch()">
+          <button type="button" id="search-clear-btn" class="home-search-clear hidden"
+                  onclick="window._closeSearch()" aria-label="X">
             <span class="material-icons" style="font-size:18px;">close</span>
           </button>
-        </div>
+          <button type="submit" class="home-search-go">${C.searchBtn}</button>
+        </form>
       </div>
 
-      <div class="home-actions" style="display: flex; gap: 12px; width: 100%; justify-content: center; padding-bottom: 60px;">
-        
-        <button class="home-pill home-pill--heart" style="flex: 1;" onclick="window.switchView('wishlist')">
-          <span class="material-icons home-pill-icon">favorite</span>
-          <span class="home-pill-label">${C.wishlistLabel}</span>
+      <div class="home-actions">
+        <button class="home-pill home-pill--heart" onclick="window.switchView('wishlist')">
+          <span class="material-icons" aria-hidden="true">favorite</span>${C.wishlistLabel}
           <span class="home-pill-badge" data-home-badge="wishlist"
                 style="${wlCount > 0 ? '' : 'display:none'}">${wlCount}</span>
         </button>
-        
-        <button id="bump-lang-trigger" class="home-pill" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="window._toggleBumpLangPanel()">
-          <span style="font-size: 16px; line-height: 1;">${currentLangData.flag}</span>
-          <span style="font-weight: bold; font-size: 13px; color: rgba(255,255,255,0.88);">${currentLangData.name}</span>
-          <span class="material-icons" style="font-size: 18px; opacity: 0.5; margin-left: -4px; color: white;">expand_more</span>
+        <button id="bump-lang-trigger" class="home-pill home-pill--lang" onclick="window._toggleBumpLangPanel()">
+          <span aria-hidden="true">${currentLangData.flag}</span>${currentLangData.name}
+          <span class="material-icons" aria-hidden="true">expand_more</span>
         </button>
-
       </div>
     </div>`;
 
@@ -638,41 +634,36 @@ function _initOverscrollPeek() {
 //    data-logic.js → window.t() per le traduzioni delle etichette
 //    Sezione 9     → loadTableData() per caricare i dati dal DB
 // ═══════════════════════════════════════════════════════════════════════════
+// Colore di ogni voce di Cibo e Outdoor: lo stesso nelle schede del menu
+// e nella tab attiva di "Esplora anche" in fondo alle pagine.
+const VOCE_COLORI = {
+    orange: 'bg-ct-terracotta/10 text-ct-terracotta border-ct-terracotta/20',
+    yellow: 'bg-ct-yellow/10 text-ct-yellow border-ct-yellow/20',
+    red:    'bg-ct-wine/10 text-ct-wine border-ct-wine/20',
+    blue:   'bg-ct-shore/10 text-ct-shore border-ct-shore/20',
+    green:  'bg-ct-sage/10 text-ct-sage border-ct-sage/20',
+};
+
 window.renderSubMenu = function(options, defaultTable) {
     window.currentMenuOptions = options;
 
-    // Colori per le card del selettore
-    const cardStyles = {
-        orange: { gradient: 'from-ct-terracotta-light to-orange-50/30', border: 'border-ct-terracotta/15', iconBg: 'bg-ct-terracotta/10', iconColor: 'text-ct-terracotta' },
-        yellow: { gradient: 'from-ct-yellow-light to-amber-50/30',     border: 'border-ct-yellow/15',     iconBg: 'bg-ct-yellow/10',     iconColor: 'text-ct-yellow' },
-        red:    { gradient: 'from-ct-wine-light to-rose-50/30',        border: 'border-ct-wine/15',       iconBg: 'bg-ct-wine/10',       iconColor: 'text-ct-wine' },
-        blue:   { gradient: 'from-ct-shore-light to-sky-50/30',        border: 'border-ct-shore/15',      iconBg: 'bg-ct-shore/10',      iconColor: 'text-ct-shore' },
-        green:  { gradient: 'from-ct-sage-light to-emerald-50/30',     border: 'border-ct-sage/15',       iconBg: 'bg-ct-sage/10',       iconColor: 'text-ct-sage' },
-    };
-
-    const cardsHtml = options.map(opt => {
-        const s = cardStyles[opt.color] || cardStyles.blue;
-        const icon = opt.icon || 'star';
-        return `
-        <button class="w-full bg-gradient-to-br ${s.gradient} rounded-2xl ${s.border} border shadow-sm p-5 flex items-center gap-4 active:scale-[0.97] transition-all touch-manipulation text-left"
-            onclick="window._openSubTable('${opt.table}')">
-            <div class="w-14 h-14 rounded-2xl ${s.iconBg} flex items-center justify-center shrink-0">
-                <span class="material-icons text-2xl ${s.iconColor}">${icon}</span>
-            </div>
-            <div class="flex-1 min-w-0">
-                <h3 class="font-bold text-slate-800 text-base">${opt.label}</h3>
-                ${opt.note ? `<p class="mt-1 text-xs font-semibold text-amber-700 flex items-center gap-1"><span class="material-icons text-sm">warning_amber</span>${opt.note}</p>` : ''}
-            </div>
-            <span class="material-icons text-slate-300 text-lg shrink-0">chevron_right</span>
-        </button>`;
-    }).join('');
-
-    const content = document.getElementById('app-content');
-    content.innerHTML = `
-    <div class="animate-fade pb-20 pt-2 px-1">
-        <div class="flex flex-col gap-3">
-            ${cardsHtml}
-        </div>
+    document.getElementById('app-content').innerHTML = `
+    ${window.pageHeaderHtml({ title: window.t(window.currentViewName === 'cibo' ? 'nav_food' : 'nav_outdoor') })}
+    <div class="layout-wide grid gap-3 md:grid-cols-3 md:gap-5 animate-fade">
+        ${options.map(o => `
+        <button class="card card-link group w-full p-4 md:p-5 flex items-center gap-4 border ${VOCE_COLORI[o.color]}" onclick="window._openSubTable('${o.table}')">
+            <span class="w-14 h-14 rounded-2xl bg-white flex items-center justify-center shrink-0">
+                <span class="material-icons text-2xl" aria-hidden="true">${o.icon}</span>
+            </span>
+            <span class="flex-1 min-w-0">
+                <span class="block font-serif text-xl font-semibold leading-tight text-ink">${o.label}</span>
+                <span class="block mt-0.5 text-sm leading-snug text-ink/70">${o.testo}</span>
+                ${o.note ? `<span class="mt-1.5 text-xs font-semibold text-terra flex items-center gap-1"><span class="material-icons text-sm" aria-hidden="true">warning_amber</span>${o.note}</span>` : ''}
+            </span>
+            <span class="w-9 h-9 rounded-full bg-white text-ink flex items-center justify-center shrink-0 transition-colors group-hover:bg-ink group-hover:text-sand">
+                <span class="material-icons text-lg" aria-hidden="true">arrow_forward</span>
+            </span>
+        </button>`).join('')}
     </div>`;
 
     _initOverscrollPeek();
@@ -695,21 +686,11 @@ window._openSubTable = function(tableName) {
     const currentOpt = options.find(o => o.table === tableName);
     const currentLabel = currentOpt ? currentOpt.label : tableName;
 
-    // Colori per le mini-tab in fondo
-    const tabColors = {
-        orange: { active: 'bg-ct-terracotta/10 text-ct-terracotta border-ct-terracotta/20', inactive: 'bg-white text-slate-400 border-slate-100' },
-        yellow: { active: 'bg-ct-yellow/10 text-ct-yellow border-ct-yellow/20',             inactive: 'bg-white text-slate-400 border-slate-100' },
-        red:    { active: 'bg-ct-wine/10 text-ct-wine border-ct-wine/20',                   inactive: 'bg-white text-slate-400 border-slate-100' },
-        blue:   { active: 'bg-ct-shore/10 text-ct-shore border-ct-shore/20',                inactive: 'bg-white text-slate-400 border-slate-100' },
-        green:  { active: 'bg-ct-sage/10 text-ct-sage border-ct-sage/20',                   inactive: 'bg-white text-slate-400 border-slate-100' },
-    };
-
     const footerTabsHtml = options.map(opt => {
-        const c = tabColors[opt.color] || tabColors.blue;
         const isActive = opt.table === tableName;
         const cls = isActive
-            ? c.active + ' shadow-sm pointer-events-none'
-            : c.inactive + ' cursor-pointer';
+            ? VOCE_COLORI[opt.color] + ' shadow-sm pointer-events-none'
+            : 'bg-white text-slate-400 border-slate-100 cursor-pointer';
         return `<button class="flex-1 flex flex-col items-center justify-center gap-1 py-3 rounded-xl border transition-all active:scale-95 touch-manipulation ${cls}"
             ${isActive ? 'disabled' : `onclick="window._openSubTable('${opt.table}')"`}>
             <span class="material-icons text-lg">${opt.icon || 'star'}</span>
@@ -720,22 +701,15 @@ window._openSubTable = function(tableName) {
 
     const content = document.getElementById('app-content');
     content.innerHTML = `
-    <div class="animate-fade">
-        <!-- Back button + titolo -->
-        <div class="flex items-center gap-3 pt-1 pb-3 px-1">
-            <button onclick="window.switchView('${currentView}')"
-                class="w-10 h-10 flex items-center justify-center bg-white rounded-xl shadow-sm border border-slate-100 active:scale-90 transition-all touch-manipulation shrink-0">
-                <span class="material-icons text-slate-600 text-lg">arrow_back</span>
-            </button>
-            <h2 class="font-serif text-xl font-bold text-slate-800">${currentLabel}</h2>
-        </div>
+    <div class="animate-fade layout-wide">
+        ${window.pageHeaderHtml({ back: `window.switchView('${currentView}')`, kicker: window.t(currentView === 'cibo' ? 'nav_food' : 'nav_outdoor'), title: currentLabel })}
 
         <!-- Contenuto lista -->
-        <div id="sub-content" class="min-h-[300px] touch-pan-y transition-opacity duration-300 ease-out px-2"></div>
+        <div id="sub-content" class="min-h-[300px] touch-pan-y transition-opacity duration-300 ease-out"></div>
 
         <!-- Footer: navigazione tra le schede sorelle -->
-        <div class="px-2 pt-4 pb-20">
-            <p class="text-[10px] font-bold text-slate-300 uppercase tracking-widest text-center mb-2">${window.t('explore_also')}</p>
+        <div class="max-w-2xl mx-auto px-2 pt-6 pb-20">
+            <p class="text-[11px] font-semibold text-ink/60 uppercase tracking-[0.2em] text-center mb-2">${window.t('explore_also')}</p>
             <div class="flex gap-2">
                 ${footerTabsHtml}
             </div>
@@ -913,15 +887,15 @@ window.loadTableData = async function(tableName, btnEl) {
 
     switch (tableName) {
         case 'Vini':
-            renderHorizontalFilterView(data, 'Tipo', subContent, window.vinoRenderer);
+            renderChipFilterView(data, 'Tipo', subContent, window.vinoRenderer);
             break;
         case 'Spiagge':
-            renderHorizontalFilterView(data, 'Paesi', subContent, window.spiaggiaRenderer, 'lat_sp', 'long_sp');
+            renderChipFilterView(data, 'Paesi', subContent, window.spiaggiaRenderer, { latKey: 'lat_sp', lonKey: 'long_sp' });
             break;
         case 'Prodotti':
             window._currentFilteredList = data;
             window._currentCardRenderer = window.prodottoRenderer;
-            subContent.innerHTML = `<div class="grid grid-cols-2 gap-3.5 animate-fade pt-2">
+            subContent.innerHTML = `<div class="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-5 animate-fade">
                 ${data.map(p => window.prodottoRenderer(p)).join('')}
             </div>`;
             break;
@@ -929,10 +903,10 @@ window.loadTableData = async function(tableName, btnEl) {
             renderDoubleHorizontalFilterView(data, culturaConfig, subContent, window.attrazioniRenderer, 'lat_at', 'long_at');
             break;
         case 'Ristoranti':
-            renderHorizontalFilterView(data, 'Paesi', subContent, window.ristoranteRenderer, 'lat_ri', 'long_ri');
+            renderChipFilterView(data, 'Paesi', subContent, window.ristoranteRenderer, { latKey: 'lat_ri', lonKey: 'long_ri' });
             break;
         case 'Sentieri':
-            renderHorizontalFilterView(data, 'difficolta_cai', subContent, window.sentieroRenderer);
+            renderChipFilterView(data, 'difficolta_cai', subContent, window.sentieroRenderer, { etichetta: window._trailLevel });
             subContent.querySelector('#dynamic-list')?.insertAdjacentHTML('beforebegin', window._trailNoticeHtml());
             break;
         case 'Farmacie':
@@ -975,7 +949,7 @@ window.IncrementalRenderer = function(container, items, cardRenderer, batchSize 
 
     if (!items?.length) {
         container.innerHTML = `
-            <div class="py-12 text-center text-slate-400 font-medium italic">
+            <div class="col-span-full py-12 text-center text-ink/60">
                 ${window.t('no_results')}
             </div>`;
         return;
@@ -1026,8 +1000,8 @@ window.IncrementalRenderer = function(container, items, cardRenderer, batchSize 
 const _uniqueValCache = new Map();
 
 function getUniqueValues(allData, key, customOrder = []) {
-    // Chiave cache basata su primo id + colonna (invalida se i dati cambiano)
-    const cacheKey = `${allData[0]?.id ?? ''}:${key}`;
+    // Chiave cache: tabella + colonna + lingua (i valori sono tradotti)
+    const cacheKey = `${window.currentActiveTable}:${key}:${window.currentLang}`;
     if (_uniqueValCache.has(cacheKey)) return _uniqueValCache.get(cacheKey);
 
     const raw    = allData.map(item => window.dbCol(item, key)).filter(Boolean).map(x => String(x).trim());
@@ -1057,29 +1031,15 @@ window._invalidateUniqueValCache = function() { _uniqueValCache.clear(); };
 // ───────────────────────────────────────────────────────────────────────
 //  FILTRO SINGOLO (SECONDARIO)
 //  Mostra una barra con chip cliccabili per filtrare per una colonna
-//  (es. filtra Ristoranti per Paese). Include anche il pulsante "Near Me"
-//  per ordinare per distanza se la tabella ha coordinate GPS.
+//  Usato da Numeri utili. Le liste di Cibo e Outdoor usano i chip (sotto).
 // ───────────────────────────────────────────────────────────────────────
-function renderHorizontalFilterView(allData, filterKey, container, cardRenderer, latKey, lonKey) {
+function renderHorizontalFilterView(allData, filterKey, container, cardRenderer) {
     const tags      = getUniqueValues(allData, filterKey, ['Tutti','Riomaggiore','Manarola','Corniglia','Vernazza','Monterosso']);
     const filterId  = `filter-${Math.random().toString(36).substr(2, 9)}`;
     const triggerId = `trigger-${filterId}`;
     const panelId   = `panel-${filterId}`;
-    const nearMeId  = `nearbyme-${filterId}`;
     const labelAll  = window.t('label_all');
-    const hasNearMe = !!(latKey && lonKey);
-    const tagLabel  = tag => tag === '__ALL__' ? labelAll : filterKey === 'difficolta_cai' ? window._trailLevel(tag) : tag;
-
-    const secondaryBtnHtml = hasNearMe
-            ? `<button id="${nearMeId}"
-                   class="near-me-btn ${window._nearMeEnabled ? 'active-near-me' : ''}"
-                   title="${window.currentLang === 'it' ? 'Ordina per distanza' : 'Sort by distance'}"
-                   aria-label="${window.currentLang === 'it' ? 'Vicino a me' : 'Near me'}"
-                   aria-pressed="${window._nearMeEnabled}"
-                   onclick="window.toggleNearMe('${nearMeId}', function(){ window.applySingleSmartFilter('__ALL__','${filterId}',false); })">
-                   <span class="material-icons text-sm">near_me</span>
-               </button>`
-            : '';
+    const tagLabel  = tag => tag === '__ALL__' ? labelAll : tag;
 
     container.innerHTML = `
         <div class="smart-filter-bar-container -mx-4 px-4 pb-3 relative">
@@ -1094,7 +1054,6 @@ function renderHorizontalFilterView(allData, filterKey, container, cardRenderer,
                     <span class="material-icons text-slate-400 text-sm transition-transform duration-300"
                           id="icon-${filterId}">expand_more</span>
                 </button>
-                ${secondaryBtnHtml}
             </div>
             <div id="${panelId}" class="hidden overflow-hidden transition-all duration-300 bg-ct-sand rounded-b-xl border-x border-b border-stone-200/50 shadow-md">
                 <div class="p-3 overflow-x-auto no-scrollbar flex gap-2" id="chips-${filterId}"></div>
@@ -1146,11 +1105,7 @@ function renderHorizontalFilterView(allData, filterKey, container, cardRenderer,
 
         if (tag === '__ALL__') filtered = [...emergencyItems, ...taxiItems, ...filtered];
 
-        const sorted = (hasNearMe && window.sortByDistance)
-            ? window.sortByDistance(filtered, latKey, lonKey)
-            : filtered;
-
-        window.IncrementalRenderer(listContainer, sorted, cardRenderer);
+        window.IncrementalRenderer(listContainer, filtered, cardRenderer);
     };
 
     renderChips();
@@ -1158,121 +1113,63 @@ function renderHorizontalFilterView(allData, filterKey, container, cardRenderer,
 }
 
 // ───────────────────────────────────────────────────────────────────────
-//  FILTRO DOPPIO (SECONDARIO)
-//  Come il filtro singolo, ma con DUE righe di chip (es. Paese + Categoria).
-//  Usato solo per le Attrazioni che hanno sia il borgo che la tipologia.
+//  FILTRI A CHIP — chip sempre visibili e card in griglia (Cibo e Outdoor).
+//  I chip sono i valori reali della colonna: nessuna voce scritta a mano.
+//  Con le coordinate compare "Vicino a me", che ordina per distanza.
 // ───────────────────────────────────────────────────────────────────────
-function renderDoubleHorizontalFilterView(allData, filtersConfig, container, cardRenderer, latKey, lonKey) {
-    const values1   = getUniqueValues(allData, filtersConfig.primary.key, filtersConfig.primary.customOrder);
-    const values2   = getUniqueValues(allData, filtersConfig.secondary.key);
-    const filterId  = `filter-dbl-${Math.random().toString(36).substr(2, 9)}`;
-    const triggerId = `trigger-${filterId}`;
-    const panelId   = `panel-${filterId}`;
-    const nearMeId  = `nearbyme-${filterId}`;
-    const labelAll     = window.t('label_all');
-    const labelAllFem  = window.t('label_all_fem');
-    const btnClose     = window.t('btn_close_show');
-    const hasNearMe    = !!(latKey && lonKey);
-    const secondaryBtnHtml = hasNearMe
-            ? `<button id="${nearMeId}"
-                   class="near-me-btn ${window._nearMeEnabled ? 'active-near-me' : ''}"
-                   title="${window.currentLang === 'it' ? 'Ordina per distanza' : 'Sort by distance'}"
-                   aria-label="${window.currentLang === 'it' ? 'Vicino a me' : 'Near me'}"
-                   aria-pressed="${window._nearMeEnabled}"
-                   onclick="window.toggleNearMe('${nearMeId}', function(){ window.applyDoubleSmartFilter(0,null,'${filterId}'); })">
-                   <span class="material-icons text-sm">near_me</span>
-               </button>`
-            : '';
+const _ORDINE_CHIP = ['Riomaggiore', 'Manarola', 'Corniglia', 'Vernazza', 'Monterosso', 'T', 'E', 'EE'];
+const _LISTA_GRIGLIA = '<div id="dynamic-list" class="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 content-start min-h-[50vh] animate-fade"></div>';
+const _rigaChip = (id, label) => `<div id="${id}" class="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4" role="group" aria-label="${label}"></div>`;
 
-    container.innerHTML = `
-        <div class="smart-filter-bar-container -mx-4 px-4 pb-3 relative">
-            <div class="flex items-center gap-2">
-                <button id="${triggerId}"
-                        class="flex-1 bg-white/95 backdrop-blur shadow-sm border border-stone-200 rounded-xl py-3 px-4 flex items-center justify-between transition-all active:scale-95"
-                        onclick="toggleSmartFilter('${panelId}','${triggerId}')">
-                    <div class="flex items-center gap-2 overflow-hidden">
-                        <span class="material-icons text-ct-blue text-sm">tune</span>
-                        <span id="filter-label-${filterId}" class="text-sm font-bold text-slate-700 truncate">${labelAll} • ${labelAllFem}</span>
-                    </div>
-                    <span class="material-icons text-slate-400 text-sm transition-transform duration-300"
-                          id="icon-${filterId}">expand_more</span>
-                </button>
-                ${secondaryBtnHtml}
-            </div>
-            <div id="${panelId}" class="hidden overflow-hidden transition-all duration-300 bg-ct-sand rounded-b-xl border-x border-b border-stone-200/50 shadow-md">
-                <div class="p-3 space-y-3">
-                    <div>
-                        <div class="text-[11px] font-bold text-slate-400 uppercase mb-2 ml-1">${window.t('filter_village')}</div>
-                        <div class="overflow-x-auto no-scrollbar flex gap-2" id="row1-${filterId}"></div>
-                    </div>
-                    <div>
-                        <div class="text-[11px] font-bold text-slate-400 uppercase mb-2 ml-1">${window.t('filter_cat')}</div>
-                        <div class="overflow-x-auto no-scrollbar flex gap-2" id="row2-${filterId}"></div>
-                    </div>
-                    <button class="w-full py-2 bg-ct-blue text-white rounded-lg text-xs font-bold uppercase mt-2 shadow-md active:scale-95 transition-transform"
-                            onclick="toggleSmartFilter('${panelId}','${triggerId}')">${btnClose}</button>
-                </div>
-            </div>
-        </div>
-        <div id="dynamic-list" class="flex flex-col gap-3 animate-fade min-h-[50vh]"></div>`;
+const _chip = (testo, onclick, attivo, borgo) => `
+    <button onclick="${onclick}" aria-pressed="${attivo}"
+        class="h-11 shrink-0 inline-flex items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors touch-manipulation border ${attivo ? 'bg-ink text-sand border-ink' : 'bg-white text-ink/80 border-ink/10'}">${BORGHI_COLORS[borgo] ? `<span class="w-2 h-2 rounded-full" style="background:${BORGHI_COLORS[borgo]}"></span>` : ''}${testo}</button>`;
 
-    const c1        = container.querySelector(`#row1-${filterId}`);
-    const c2        = container.querySelector(`#row2-${filterId}`);
-    const listContainer = container.querySelector('#dynamic-list');
-    const labelSpan = container.querySelector(`#filter-label-${filterId}`);
-    let activeVal1  = '__ALL__';
-    let activeVal2  = '__ALL__';
+const _nearMeChip = (callback) => `
+    <button id="near-me-chip" class="near-me-btn ${window._nearMeEnabled ? 'active-near-me' : ''}" aria-pressed="${!!window._nearMeEnabled}"
+        onclick="window.toggleNearMe('near-me-chip', ${callback})">
+        <span class="material-icons" aria-hidden="true">near_me</span>${window.t('near_me')}
+    </button>`;
 
-    window.applyDoubleSmartFilter = (level, val, fId) => {
-        if (level === 1) activeVal1 = val;
-        if (level === 2) activeVal2 = val;
-        renderControls();
-        const txt1 = activeVal1 === '__ALL__' ? labelAll    : activeVal1;
-        const txt2 = activeVal2 === '__ALL__' ? labelAllFem : activeVal2;
-        labelSpan.innerText = `${txt1} • ${txt2}`;
-        executeFilter();
+function renderChipFilterView(allData, filterKey, container, cardRenderer, { latKey, lonKey, etichetta } = {}) {
+    container.innerHTML = `<div class="pb-5">${_rigaChip('filter-chips', window.t(filterKey === 'Paesi' ? 'filter_village' : 'filter_cat'))}</div>${_LISTA_GRIGLIA}`;
+    const chips = container.querySelector('#filter-chips');
+    const list  = container.querySelector('#dynamic-list');
+    let attivo  = '__ALL__';
+
+    // Stesso nome del filtro a tendina: analytics.js lo riconosce dall'onclick
+    window.applySingleSmartFilter = (tag = attivo) => {
+        attivo = tag;
+        chips.innerHTML = (latKey ? _nearMeChip('function(){ window.applySingleSmartFilter(); }') : '')
+            + getUniqueValues(allData, filterKey, _ORDINE_CHIP).map(v =>
+                _chip(v === '__ALL__' ? window.t('label_all') : etichetta ? etichetta(v) : v, `window.applySingleSmartFilter('${v}')`, v === tag, v)).join('');
+        const righe = tag === '__ALL__' ? allData : allData.filter(i => String(window.dbCol(i, filterKey)).trim() === tag);
+        window.IncrementalRenderer(list, latKey ? window.sortByDistance(righe, latKey, lonKey) : righe, cardRenderer);
     };
+    window.applySingleSmartFilter();
+}
 
-    function renderControls() {
-        c1.innerHTML = values1.map(v => {
-            const isActive = v === activeVal1;
-            const style    = isActive
-                ? 'bg-ct-terracotta text-white shadow-md border-transparent'
-                : 'bg-white text-slate-600 border-stone-200';
-            const display  = v === '__ALL__' ? labelAll : v;
-            return `<button class="flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all active:scale-95 touch-manipulation ${style}"
-                        onclick="window.applyDoubleSmartFilter(1,'${v}','${filterId}')">${display}</button>`;
-        }).join('');
+// Due righe di chip: borgo e categoria (Attrazioni)
+function renderDoubleHorizontalFilterView(allData, { primary, secondary }, container, cardRenderer, latKey, lonKey) {
+    container.innerHTML = `<div class="flex flex-col gap-2 pb-5">${_rigaChip('filter-chips', primary.title)}${_rigaChip('filter-chips-2', secondary.title)}</div>${_LISTA_GRIGLIA}`;
+    const riga1 = container.querySelector('#filter-chips');
+    const riga2 = container.querySelector('#filter-chips-2');
+    const list  = container.querySelector('#dynamic-list');
+    let borgo = '__ALL__', categoria = '__ALL__';
 
-        c2.innerHTML = values2.map(v => {
-            const isActive = v === activeVal2;
-            const style    = isActive
-                ? 'bg-ct-blue text-white shadow-md border-transparent'
-                : 'bg-white text-slate-600 border-stone-200';
-            const display  = v === '__ALL__' ? labelAllFem : v;
-            return `<button class="flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all active:scale-95 touch-manipulation ${style}"
-                        onclick="window.applyDoubleSmartFilter(2,'${v}','${filterId}')">${display}</button>`;
-        }).join('');
-    }
-
-    function executeFilter() {
-        let filtered = allData.filter(item => {
-            const val1   = window.dbCol(item, filtersConfig.primary.key)   || '';
-            const val2   = window.dbCol(item, filtersConfig.secondary.key) || '';
-            const match1 = activeVal1 === '__ALL__' || val1.includes(activeVal1);
-            const match2 = activeVal2 === '__ALL__' || val2.toLowerCase().includes(activeVal2.toLowerCase());
-            return match1 && match2;
-        });
-
-        if (hasNearMe && window.sortByDistance) {
-            filtered = window.sortByDistance(filtered, latKey, lonKey);
-        }
-
-        window.IncrementalRenderer(listContainer, filtered, cardRenderer);
-    }
-
-    renderControls();
-    executeFilter();
+    window.applyDoubleSmartFilter = (livello, valore) => {
+        if (livello === 1) borgo = valore;
+        if (livello === 2) categoria = valore;
+        const chip = (n, attivo, tutti) => v => _chip(v === '__ALL__' ? tutti : v, `window.applyDoubleSmartFilter(${n},'${v}')`, v === attivo, v);
+        riga1.innerHTML = _nearMeChip('function(){ window.applyDoubleSmartFilter(0); }')
+            + getUniqueValues(allData, primary.key, primary.customOrder).map(chip(1, borgo, window.t('label_all'))).join('');
+        riga2.innerHTML = getUniqueValues(allData, secondary.key).map(chip(2, categoria, window.t('label_all_fem'))).join('');
+        const righe = allData.filter(i =>
+            (borgo === '__ALL__' || String(window.dbCol(i, primary.key)).trim() === borgo) &&
+            (categoria === '__ALL__' || String(window.dbCol(i, secondary.key)).trim() === categoria));
+        window.IncrementalRenderer(list, window.sortByDistance(righe, latKey, lonKey), cardRenderer);
+    };
+    window.applyDoubleSmartFilter(0);
 }
 
 // Apre/chiude il pannello filtri (animazione expand/collapse)
@@ -1294,7 +1191,7 @@ window.toggleSmartFilter = function(panelId, triggerId) {
 //
 //  La pagina "Servizi" non ha sottomenu: mostra direttamente una griglia
 //  con card per Bus, Treno, Battello, Numeri Utili, Farmacie, CT Card, CT Treno.
-//  Le card hanno un effetto 3D "raised" (definito in index.html CSS).
+//  Tre gruppi: Trasporti, Biglietti e pass, Informazioni utili.
 //
 //  renderSimpleList() è usata per Numeri Utili e Farmacie: mostra un back
 //  button e carica i dati con loadTableData().
@@ -1313,114 +1210,41 @@ window.renderServicesGrid = async function() {
     const trainImg = window.getSmartUrl('Treno',   '', 600);
     const ferryImg = window.getSmartUrl('Battello','', 600);
 
+    const gruppo = (titolo, griglia, card) => `
+        <section class="mb-7 md:mb-10">
+            <h2 class="mb-2.5 md:mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink/60">${titolo}</h2>
+            <div class="grid gap-3 md:gap-5 ${griglia}">${card}</div>
+        </section>`;
+    // "stretta": due affiancate su telefono, con l'icona sopra il nome
+    const riga = (onclick, icona, colori, titolo, stretta) => `
+        <button onclick="${onclick}" class="card card-link flex gap-3 px-4 py-3.5 md:p-5 ${stretta ? 'flex-col items-start sm:flex-row sm:items-center' : 'items-center'}">
+            <span class="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl ${colori}"><span class="material-icons text-xl" aria-hidden="true">${icona}</span></span>
+            <span class="${stretta ? 'sm:flex-1' : 'flex-1'} min-w-0 font-serif text-base md:text-lg font-semibold leading-tight text-ink">${titolo}</span>
+            <span class="material-icons text-ink/40 text-lg ${stretta ? '!hidden sm:!inline-block' : ''}" aria-hidden="true">chevron_right</span>
+        </button>`;
+    const foto = (mezzo, img, icon, etichetta, classi) => window.photoCardHtml({
+        onclick: `openModal('transport','${mezzo}')`, img, icon, title: window.t(etichetta), classi: classi + ' md:h-auto md:aspect-[16/9]' });
+
     targetEl.innerHTML = `
-    <div class="flex flex-col gap-4 pb-32 animate-pop" style="perspective:800px;">
+    <div class="layout-wide max-w-5xl mx-auto md:pt-4 animate-fade">
+        ${gruppo(window.t('menu_trans'), 'grid-cols-2 md:grid-cols-3',
+            foto('bus',   busImg,   'directions_bus',  'label_bus',   'h-36 col-span-2 md:col-span-1')
+          + foto('train', trainImg, 'train',           'label_train', 'h-32')
+          + foto('ferry', ferryImg, 'directions_boat', 'label_ferry', 'h-32'))}
 
-        <div class="relative rounded-2xl overflow-hidden cursor-pointer touch-manipulation svc-raised"
-             style="height:150px; animation-delay:0s;" onclick="openModal('transport','bus')">
-            <img src="${busImg}" class="absolute inset-0 w-full h-full object-cover scale-[1.02]" onerror="this.style.display='none'">
-            <div class="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent"></div>
-            <div class="absolute inset-0 p-5 flex flex-col justify-between z-10">
-                <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center border border-white/30">
-                    <span class="material-icons text-xl text-white">directions_bus</span>
-                </div>
-                <h3 class="font-serif text-2xl font-bold text-white leading-none drop-shadow-md">${window.t('label_bus')}</h3>
-            </div>
-        </div>
+        ${gruppo(window.t('svc_pass'), 'grid-cols-2',
+            riga(`window.switchView('ct_card')`,    'confirmation_number', 'bg-ink text-sand',    'Cinque Terre Card', true)
+          + riga(`window.switchView('treno_card')`, 'train',               'bg-terra text-white', 'Cinque Terre Treno', true))}
 
-        <div class="grid grid-cols-2 gap-3">
-            <div class="relative rounded-2xl overflow-hidden cursor-pointer touch-manipulation svc-raised"
-                 style="height:150px; animation-delay:0.6s;" onclick="openModal('transport','train')">
-                <img src="${trainImg}" class="absolute inset-0 w-full h-full object-cover" onerror="this.style.display='none'">
-                <div class="absolute inset-0 bg-black/20"></div>
-                <div class="absolute inset-0 p-4 flex flex-col justify-between z-10">
-                    <div class="w-9 h-9 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center border border-white/30">
-                        <span class="material-icons text-lg text-white">train</span>
-                    </div>
-                    <h3 class="font-serif text-lg font-bold text-white leading-tight drop-shadow-md">${window.t('label_train')}</h3>
-                </div>
-            </div>
-            <div class="relative rounded-2xl overflow-hidden cursor-pointer touch-manipulation svc-raised"
-                 style="height:150px; animation-delay:1.2s;" onclick="openModal('transport','ferry')">
-                <img src="${ferryImg}" class="absolute inset-0 w-full h-full object-cover" onerror="this.style.display='none'">
-                <div class="absolute inset-0 bg-black/20"></div>
-                <div class="absolute inset-0 p-4 flex flex-col justify-between z-10">
-                    <div class="w-9 h-9 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center border border-white/30">
-                        <span class="material-icons text-lg text-white">directions_boat</span>
-                    </div>
-                    <h3 class="font-serif text-lg font-bold text-white leading-tight drop-shadow-md">${window.t('label_ferry')}</h3>
-                </div>
-            </div>
-        </div>
+        ${gruppo(window.t('svc_info'), 'md:grid-cols-3',
+            riga(`renderSimpleList('Numeri_utili')`, 'phone',          'bg-ink/10 text-ink',     window.t('menu_num'))
+          + riga(`renderSimpleList('Farmacie')`,     'local_pharmacy', 'bg-olive/10 text-olive', window.t('menu_pharm'))
+          + riga('renderAlloggi()',                  'bed',            'bg-terra/10 text-terra', window.alloggiTitolo()))}
 
-        <div class="bg-white rounded-2xl flex items-center gap-4 p-4 cursor-pointer touch-manipulation svc-raised-flat"
-             style="animation-delay:1.8s;"
-             onclick="renderSimpleList('Numeri_utili')">
-            <div class="w-12 h-12 rounded-2xl bg-ct-service flex items-center justify-center shrink-0 shadow-sm">
-                <span class="material-icons text-xl text-white">phonelink_ring</span>
-            </div>
-            <div class="flex-1 min-w-0">
-                <h3 class="font-serif font-bold text-primary text-base leading-tight">${window.t('menu_num')}</h3>
-            </div>
-            <span class="material-icons text-slate-300 text-xl svc-chevron">chevron_right</span>
-        </div>
-
-        <div class="bg-white rounded-2xl flex items-center gap-4 p-4 cursor-pointer touch-manipulation svc-raised-flat"
-             style="animation-delay:2.4s;"
-             onclick="renderSimpleList('Farmacie')">
-            <div class="w-12 h-12 rounded-2xl bg-ct-health flex items-center justify-center shrink-0 shadow-sm">
-                <span class="material-icons text-xl text-white">medical_services</span>
-            </div>
-            <div class="flex-1 min-w-0">
-                <h3 class="font-serif font-bold text-primary text-base leading-tight">${window.t('menu_pharm')}</h3>
-            </div>
-            <span class="material-icons text-slate-300 text-xl svc-chevron">chevron_right</span>
-        </div>
-
-        <div class="bg-white rounded-2xl flex items-center gap-4 p-4 cursor-pointer touch-manipulation svc-raised-flat"
-             style="animation-delay:2.7s;"
-             onclick="renderAlloggi()">
-            <div class="w-12 h-12 rounded-2xl bg-ct-terracotta flex items-center justify-center shrink-0 shadow-sm">
-                <span class="material-icons text-xl text-white">bed</span>
-            </div>
-            <div class="flex-1 min-w-0">
-                <h3 class="font-serif font-bold text-primary text-base leading-tight">${window.alloggiTitolo()}</h3>
-            </div>
-            <span class="material-icons text-slate-300 text-xl svc-chevron">chevron_right</span>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3 mb-4">
-            <div class="relative rounded-2xl overflow-hidden cursor-pointer touch-manipulation svc-raised flex flex-col justify-between p-4"
-                 style="height:140px; animation-delay:3s;" onclick="window.switchView('ct_card')">
-                <div class="absolute inset-0" style="background:linear-gradient(145deg,#3D4246 0%,#5E7A8C 55%,#7097A8 100%)"></div>
-                <div class="absolute bottom-0 left-0 right-0 h-1" style="background:linear-gradient(90deg,#E9C46A,#D6CFC1)"></div>
-                <div class="relative z-10">
-                    <div class="w-10 h-10 mb-2.5 rounded-xl bg-white/12 backdrop-blur flex items-center justify-center border border-white/20">
-                        <span class="material-icons text-xl text-white">card_membership</span>
-                    </div>
-                    <h3 class="font-serif text-base font-bold text-white leading-tight drop-shadow-sm">Cinque Terre Card</h3>
-                </div>
-            </div>
-
-            <div class="relative rounded-2xl overflow-hidden cursor-pointer touch-manipulation svc-raised flex flex-col justify-between p-4"
-                 style="height:140px; animation-delay:3.6s;" onclick="window.switchView('treno_card')">
-                <div class="absolute inset-0" style="background:linear-gradient(145deg,#5C4440 0%,#8B5E5E 50%,#C98A5F 100%)"></div>
-                <div class="absolute bottom-0 left-0 right-0 h-1" style="background:linear-gradient(90deg,#E9C46A,#D6CFC1)"></div>
-                <div class="relative z-10">
-                    <div class="w-10 h-10 mb-2.5 rounded-xl bg-white/12 backdrop-blur flex items-center justify-center border border-white/20">
-                        <span class="material-icons text-xl text-white">train</span>
-                    </div>
-                    <h3 class="font-serif text-base font-bold text-white leading-tight drop-shadow-sm">Cinque Terre Treno</h3>
-                </div>
-            </div>
-        </div>
-
-        <div class="text-center pt-1">
-            <button onclick="renderLegalPage()"
-                    class="text-slate-400 text-[11px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 mx-auto py-2 px-4 rounded-xl bg-white shadow-sm border border-slate-200 active:scale-95 touch-manipulation">
-                <span class="material-icons text-sm">policy</span> ${window.t('menu_legal')}
-            </button>
-        </div>
+        <button onclick="renderLegalPage()"
+                class="mx-auto my-3 min-h-[44px] flex items-center gap-2 px-4 text-sm font-semibold text-ink/70 touch-manipulation">
+            <span class="material-icons text-base" aria-hidden="true">policy</span>${window.t('menu_legal')}
+        </button>
     </div>`;
 
     _initOverscrollPeek();
@@ -1428,16 +1252,10 @@ window.renderServicesGrid = async function() {
 
 window.renderSimpleList = function(tableName) {
     const targetEl   = document.getElementById('app-content');
-    const cleanTitle = tableName.replace('_', ' ');
+    const title      = window.t(tableName === 'Farmacie' ? 'menu_pharm' : 'menu_num');
 
     targetEl.innerHTML = `
-    <div class="flex items-center gap-4 mb-6 animate-fade pt-2">
-        <button onclick="renderServicesGrid()"
-                class="w-12 h-12 flex items-center justify-center bg-white rounded-full shadow-[0_4px_0_rgb(203,213,225)] border-2 border-slate-200 active:scale-95 active:shadow-none active:translate-y-1 transition-all">
-            <span class="material-icons text-slate-700">arrow_back</span>
-        </button>
-        <h2 class="text-3xl font-serif font-bold text-slate-800 capitalize">${cleanTitle}</h2>
-    </div>
+    ${window.pageHeaderHtml({ back: 'renderServicesGrid()', kicker: window.t('nav_services'), title })}
     <div id="sub-content" class="min-h-[300px]">
         <div class="py-10 text-center text-slate-400">${window.t('loading') || 'Caricamento...'}</div>
     </div>`;
@@ -1667,6 +1485,15 @@ window._searchDebounced = function(val) {
     _searchTimer = setTimeout(() => window._runSearch(val.trim()), 280);
 };
 
+// Tasto "Cerca" e Invio: risultati subito, senza attendere il debounce
+window._searchNow = function() {
+    clearTimeout(_searchTimer);
+    const input = document.getElementById('global-search-input');
+    const q = input?.value.trim() || '';
+    if (q.length < 2) { input?.focus(); return; }
+    window._runSearch(q);
+};
+
 window._runSearch = function(query) {
     const q      = query.toLowerCase();
     const groups = [];
@@ -1782,7 +1609,7 @@ window._flashCard = function(id, fallbackName, attempt) {
 
     // Flash ring — solo outline (nessun boxShadow per evitare artefatti Safari)
     target.style.transition    = 'outline 0.2s';
-    target.style.outline       = '3px solid #C98A5F';
+    target.style.outline       = '3px solid #C2694A';
     target.style.outlineOffset = '3px';
     setTimeout(() => {
         target.style.outline = '3px solid transparent';
@@ -2079,7 +1906,7 @@ window.initPendingMaps = function() {
 
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
         map.attributionControl.setPrefix(false);
-        map.attributionControl.setPosition('topleft'); // in basso c'è il titolo della card
+        map.attributionControl.setPosition('bottomleft'); // in alto ci sono borgo e cuore
 
         new L.GPX(item.gpx, {
             async: true,
@@ -2087,8 +1914,8 @@ window.initPendingMaps = function() {
             polyline_options:{ color: '#D32F2F', opacity: 1, weight: 4 },
         }).on('loaded', function(e) {
             const gpxLayer = e.target;
-            // spazio in basso per il titolo, in alto per cuore e crediti
-            map.fitBounds(gpxLayer.getBounds(), { paddingTopLeft: [24, 24], paddingBottomRight: [24, 64], animate: false });
+            // spazio in alto per borgo e cuore, in basso per i crediti
+            map.fitBounds(gpxLayer.getBounds(), { paddingTopLeft: [24, 48], paddingBottomRight: [24, 24], animate: false });
 
             const points = gpxLayer.getLayers()
                 .filter(l => l instanceof L.Polyline)
@@ -2161,10 +1988,10 @@ window.GeoModal = {
                         <span class="material-icons" style="color:white;font-size:32px;">${config.iconName}</span>
                     </div>
                 </div>
-                <h2 style="text-align:center;font-family:'Roboto Slab',serif;font-size:1.3rem;font-weight:700;color:#264653;margin:0 0 10px;">${config.title}</h2>
+                <h2 style="text-align:center;font-family:Fraunces,Georgia,serif;font-size:1.3rem;font-weight:700;color:#264653;margin:0 0 10px;">${config.title}</h2>
                 <p style="text-align:center;font-size:0.88rem;color:#64748b;line-height:1.6;margin:0 0 ${config.subBody ? '8px' : '24px'};">${config.body}</p>
                 ${config.subBody ? `<p style="text-align:center;font-size:0.78rem;color:#94a3b8;line-height:1.5;margin:0 0 24px;">${config.subBody}</p>` : ''}
-                ${config.hint   ? `<div id="geo-browser-hint" style="display:none;background:#F5F1E1;border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:0.78rem;color:#768E6B;font-weight:600;text-align:center;line-height:1.5;">📍 ${config.hint}</div>` : ''}
+                ${config.hint   ? `<div id="geo-browser-hint" style="display:none;background:#F6F2E7;border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:0.78rem;color:#768E6B;font-weight:600;text-align:center;line-height:1.5;">📍 ${config.hint}</div>` : ''}
                 <div style="display:flex;flex-direction:column;gap:10px;">${actionsHtml}</div>
             </div>`;
 
@@ -2275,7 +2102,7 @@ window.toggleGPS = function() {
         if (window.userAccuracyCircle) { map.removeLayer(window.userAccuracyCircle); window.userAccuracyCircle = null; }
         if (btn) {
             btn.innerHTML  = '<span class="material-icons text-sm">my_location</span> GPS';
-            btn.className  = 'flex-1 py-3 bg-sky-50 text-sky-600 border border-sky-200 rounded-xl font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform';
+            btn.className  = window._techBtn('terra');
         }
         return;
     }
@@ -2285,7 +2112,7 @@ window.toggleGPS = function() {
         () => {
             if (btn) {
                 btn.innerHTML = '<span class="material-icons text-sm">my_location</span> GPS';
-                btn.className = 'flex-1 py-3 bg-sky-50 text-sky-600 border border-sky-200 rounded-xl font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform';
+                btn.className = window._techBtn('terra');
             }
         }
     );
@@ -2294,8 +2121,8 @@ window.toggleGPS = function() {
 function _startGeoWatch(btn, map) {
     const hasCachedPos = window.GeoTracker?.getLastPos();
     if (!hasCachedPos && btn) {
-        btn.innerHTML = '<span class="material-icons spin text-sm">refresh</span> Cerco...';
-        btn.className = 'flex-1 py-3 bg-amber-400 text-white rounded-xl font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform';
+        btn.innerHTML = `<span class="material-icons spin text-sm">refresh</span> ${window.t('map_gps_search')}`;
+        btn.className = window._techBtn('attesa');
     }
 
     if (navigator.permissions) {
@@ -2322,8 +2149,8 @@ function _startGeoWatch(btn, map) {
             map.setView([lat, lng], 15);
 
             if (btn) {
-                btn.innerHTML = '<span class="material-icons text-sm">stop_circle</span> Stop';
-                btn.className = 'flex-1 py-3 bg-red-500 text-white rounded-xl font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform';
+                btn.innerHTML = `<span class="material-icons text-sm">stop_circle</span> ${window.t('gps_stop')}`;
+                btn.className = window._techBtn('ink');
             }
         } else {
             window.userMarker?.setLatLng([lat, lng]);
@@ -2600,12 +2427,12 @@ window._toggleBumpLangPanel = function() {
 
         var btn = document.createElement('button');
         btn.style.cssText = 'width:100%;display:flex;align-items:center;gap:14px;padding:13px 20px;text-align:left;border:none;cursor:pointer;'
-            + 'background:' + (isActive ? '#F5F1E1' : 'transparent') + ';'
+            + 'background:' + (isActive ? '#F6F2E7' : 'transparent') + ';'
             + '-webkit-tap-highlight-color:transparent;'
             + (isFirst ? 'border-radius:20px 20px 4px 4px;' : isLast ? 'border-radius:4px 4px 20px 20px;' : '');
 
-        btn.addEventListener('mouseenter', function() { this.style.background = isActive ? '#F5F1E1' : '#f8fafc'; });
-        btn.addEventListener('mouseleave', function() { this.style.background = isActive ? '#F5F1E1' : 'transparent'; });
+        btn.addEventListener('mouseenter', function() { this.style.background = isActive ? '#F6F2E7' : '#f8fafc'; });
+        btn.addEventListener('mouseleave', function() { this.style.background = isActive ? '#F6F2E7' : 'transparent'; });
         btn.addEventListener('click', (function(code) { return function() { changeLanguage(code); window._closeBumpLangPanel(); }; })(l.code));
 
         var flagSpan  = document.createElement('span');
@@ -2622,7 +2449,7 @@ window._toggleBumpLangPanel = function() {
         if (isActive) {
             var check = document.createElement('span');
             check.className    = 'material-icons';
-            check.style.cssText= 'color:#768E6B;font-size:18px;flex-shrink:0;';
+            check.style.cssText= 'color:#56786C;font-size:18px;flex-shrink:0;';
             check.textContent  = 'check_circle';
             btn.appendChild(check);
         }
@@ -3040,14 +2867,15 @@ window._isTrailWinter = function() { const m = new Date().getMonth(); return m >
 
 // Riquadro in testa alla lista Sentieri: il sito non segue le chiusure, link allo stato ufficiale del Parco
 window._trailNoticeHtml = function() {
-    const winter = window._isTrailWinter() ? `<strong class="block mb-1">${window.t('trail_notice_winter')}</strong>` : '';
-    return `<div class="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex gap-3">
-        <span class="material-icons text-amber-600 shrink-0">warning_amber</span>
-        <div>${winter}${window.t('trail_notice')}
-            <a href="https://www.parconazionale5terre.it/rete-sentieristica.php" target="_blank" rel="noopener"
-               class="mt-2 inline-flex items-center gap-1 font-bold text-amber-800 underline">${window.t('trail_notice_link')}<span class="material-icons text-sm">open_in_new</span></a>
+    const winter = window._isTrailWinter() ? `<p class="font-semibold leading-snug text-ink mb-1">${window.t('trail_notice_winter')}</p>` : '';
+    return `<aside class="mb-5 rounded-2xl border border-terra/25 bg-white p-4 shadow-card md:flex md:items-center md:gap-4">
+        <div class="flex items-start gap-3 md:flex-1">
+            <span class="w-10 h-10 shrink-0 rounded-full bg-terra/10 text-terra flex items-center justify-center"><span class="material-icons text-xl" aria-hidden="true">warning_amber</span></span>
+            <div class="min-w-0">${winter}<p class="text-sm leading-relaxed text-ink/70">${window.t('trail_notice')}</p></div>
         </div>
-    </div>`;
+        <a href="https://www.parconazionale5terre.it/rete-sentieristica.php" target="_blank" rel="noopener"
+           class="mt-3 ml-[52px] md:m-0 shrink-0 inline-flex items-center gap-1.5 min-h-[44px] rounded-full bg-terra px-4 py-2 text-sm font-semibold text-white">${window.t('trail_notice_link')}<span class="material-icons text-base" aria-hidden="true">open_in_new</span></a>
+    </aside>`;
 };
 
 // Battelli: la data è fuori da tutti i periodi di servizio caricati (ferry_validity_periods)?

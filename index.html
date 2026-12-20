@@ -37,7 +37,7 @@
          href RELATIVO: con path assoluto (/manifest.json) il file risulta 404
          quando l'app è servita da un sottopercorso (es. GitHub Pages). -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#3D4246">
+    <meta name="theme-color" content="#26313B">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Five2Go">
@@ -48,7 +48,7 @@
 
     <!-- Material Icons only – Phosphor and Font Awesome removed -->
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,900;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto+Slab:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -57,18 +57,25 @@
                 extend: {
                     fontFamily: {
                         sans: ['"Plus Jakarta Sans"', 'sans-serif'],
-                        serif: ['"Roboto Slab"', 'serif'],
+                        serif: ['Fraunces', 'Georgia', 'serif'],
                     },
                     colors: {
                         /* ── Palette Serenità Cinque Terre ──
                            Ogni colore è pensato per evocare il territorio
                            e ridurre la pressione cognitiva del turista. */
 
-                        primary: '#3D4246',              /* Ardesia scuro — testi principali */
+                        /* Palette v14: sabbia, inchiostro, oliva, terra */
+                        sand:  '#F6F2E7',
+                        ink:   '#26313B',
+                        olive: '#56786C',
+                        terra: '#C2694A',
+                        sea:   '#3E7C8C',
+
+                        primary: '#26313B',              /* = ink — testi principali */
                         'primary-deep': '#264653',       /* Blu profondo legacy — header/nav accent */
 
                         /* Cibo: terra, sole, convivialità */
-                        'ct-terracotta': '#C98A5F',      /* Terracotta polveroso — prodotti */
+                        'ct-terracotta': '#C2694A',      /* Terracotta polveroso — prodotti */
                         'ct-terracotta-light': '#F5E6D8', /* Terracotta sfumato — bg card */
                         'ct-yellow': '#E9C46A',          /* Ocra pallido — ristoranti */
                         'ct-yellow-light': '#FBF5E4',    /* Ocra sfumato — bg card */
@@ -76,7 +83,7 @@
                         'ct-wine-light': '#F2E8E8',      /* Borgogna sfumato — bg card */
 
                         /* Outdoor: macchia mediterranea, mare calmo */
-                        'ct-sage': '#768E6B',            /* Verde salvia — sentieri, attrazioni */
+                        'ct-sage': '#56786C',            /* Verde salvia — sentieri, attrazioni */
                         'ct-sage-light': '#E8EDE5',      /* Salvia sfumato — bg card */
                         'ct-shore': '#7097A8',           /* Azzurro cenere — spiagge */
                         'ct-shore-light': '#E4EEF2',     /* Azzurro sfumato — bg card */
@@ -88,21 +95,24 @@
                         'ct-service-light': '#E1E9EE',   /* Blu oltremare sfumato */
 
                         /* Neutri */
-                        'ct-sand': '#F5F1E1',            /* Sabbia — sfondo globale */
+                        'ct-sand': '#F6F2E7',            /* Sabbia — sfondo globale */
                         'ct-cream-dark': '#D6CFC1',      /* Crema scuro — bordi soft, info btn */
                         surface: '#FFFFFF',
 
                         /* Legacy aliases (per non rompere nulla) */
                         'ct-blue': '#7097A8',            /* Rimappato → shore */
                         'ct-blue-light': '#E4EEF2',
-                        'ct-green': '#768E6B',           /* Rimappato → sage */
+                        'ct-green': '#56786C',           /* Rimappato → sage */
                         'ct-green-light': '#E8EDE5',
                     },
                     boxShadow: {
                         'soft': '0 4px 20px -5px rgba(0,0,0,0.08)',
+                        'card': '0 1px 2px rgba(38,49,59,.05), 0 8px 24px -12px rgba(38,49,59,.18)',
+                        'lift': '0 2px 4px rgba(38,49,59,.06), 0 18px 36px -16px rgba(38,49,59,.28)',
                         'floating': '0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -2px rgba(0,0,0,0.04)',
                     },
                     borderRadius: {
+                        '2xl': '18px',
                         '3xl': '1.5rem',
                         '4xl': '2.5rem',
                     },
@@ -121,8 +131,8 @@
             margin: 0; padding: 0;
             overflow: hidden;
             position: fixed;
-            background-color: #F5F1E1;
-            color: #3D4246;
+            background-color: #F6F2E7;
+            color: #26313B;
             /* touch-action:manipulation consente scroll e pinch-zoom nativo
                ma previene il double-tap zoom. Il pinch nativo viene intercettato
                e bloccato via JS (preventDefault su touchmove a 2 dita)
@@ -134,8 +144,18 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        /* Sabbia con una leggera grana di carta. Sulla home la copre la foto (app.js). */
+        .paper {
+            background-image:
+                radial-gradient(circle at 20% 10%, rgba(86,120,108,.06) 0 1px, transparent 1px),
+                radial-gradient(circle at 70% 60%, rgba(194,105,74,.05) 0 1px, transparent 1px);
+            background-size: 22px 22px, 31px 31px;
+        }
+
         /* 2. AREA DI SCROLL INTERNA */
         #app-content {
+            --col: 42rem;
+            max-width: var(--col);
             height: 100%; width: 100%;
             overflow-y: auto; overflow-x: hidden;
             -webkit-overflow-scrolling: touch;
@@ -143,6 +163,9 @@
             position: relative; z-index: 10;
             scroll-behavior: smooth;
         }
+
+        /* Le pagine a griglia (.layout-wide) usano più larghezza su PC */
+        #app-content:has(.layout-wide) { --col: 72rem; }
 
         /* ── HOME: Overlay gradiente FULL-VIEWPORT ──
            Perché su ::after del body e non su .home-v2?
@@ -152,26 +175,14 @@
            → body::after è position:fixed inset:0 → copre TUTTO, pixel per pixel.
            → z-index:1 lo mette sopra il bg ma sotto #app-content (z-index:10).
            
-           Il gradiente è cinematografico: velo leggero in alto per far respirare
-           la foto, si intensifica verso il basso per garantire leggibilità
-           di titolo, tagline, search bar e pill buttons. */
+           Scuro in basso (titolo, ricerca, pulsanti), trasparente in alto: la foto respira. */
         body.is-home::after {
             content: '';
             position: fixed;
             inset: 0;
             z-index: 1;
             pointer-events: none;
-            background: linear-gradient(
-                to bottom,
-                rgba(0,0,0,0.15) 0%,
-                rgba(0,0,0,0.18) 10%,
-                rgba(0,0,0,0.25) 25%,
-                rgba(0,0,0,0.38) 42%,
-                rgba(0,0,0,0.55) 58%,
-                rgba(0,0,0,0.70) 74%,
-                rgba(0,0,0,0.80) 88%,
-                rgba(0,0,0,0.88) 100%
-            );
+            background: linear-gradient(to top, rgba(38,49,59,.92), rgba(38,49,59,.45) 50%, rgba(38,49,59,0));
         }
         /* Sulla home: rimuovi padding-top per layout immersivo edge-to-edge.
            Il pt-4 serve alle view con contenuti (cibo, outdoor, servizi)
@@ -190,8 +201,8 @@
         @media (hover: hover) and (pointer: fine) {
             #app-content {
                 max-width: none;
-                padding-left:  max(1rem, calc((100vw - 42rem) / 2 + 1rem));
-                padding-right: max(1rem, calc((100vw - 42rem) / 2 + 1rem));
+                padding-left:  max(1rem, calc((100vw - var(--col)) / 2 + 1rem));
+                padding-right: max(1rem, calc((100vw - var(--col)) / 2 + 1rem));
             }
             #app-content, #search-results-sheet, .no-scrollbar, .chip-scroll-row {
                 scrollbar-width: thin !important;
@@ -253,7 +264,7 @@
             width: 20px;
             height: 20px;
             border-radius: 50%;
-            background: #3D4246;
+            background: #26313B;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -308,7 +319,7 @@
         /* Splash → Home fade transition */
         #splash-overlay {
             position: fixed; inset: 0; z-index: 200;
-            background: #F5F1E1;
+            background: #F6F2E7;
             pointer-events: none;
             transition: opacity 0.55s cubic-bezier(0.4,0,0.2,1);
         }
@@ -345,8 +356,8 @@
 
         /* Fix 2: Fallback opaco per browser senza backdrop-filter (Firefox < 103, alcuni Android) */
         @supports not (backdrop-filter: blur(1px)) {
-            #bottom-nav { background: rgba(255,255,255,0.98) !important; }
-            .nav-sticky-header { background: #F5F1E1 !important; }
+            #bottom-nav { background: #26313B !important; }
+            .nav-sticky-header { background: #F6F2E7 !important; }
             #search-results-sheet { background: #ffffff !important; }
             .smart-filter-bar-container button { background: rgba(255,255,255,0.98) !important; }
         }
@@ -355,13 +366,13 @@
            I FAB flottanti sostituiscono lo sticky: zero bug visivi,
            più spazio verticale, UX thumb-friendly */
         .nav-sticky-header {
-            background: #F5F1E1;
+            background: #F6F2E7;
         }
 
         /* ── Filter bar: anche questa ora è statica ── */
        /* ── Filter bar: statica e riallineata in alto ── */
         .smart-filter-bar-container {
-            background: #F5F1E1;
+            background: #F6F2E7;
             padding-top: 0px;
             padding-bottom: 8px;
             margin-top: -12px; /* Compensa il padding predefinito (pt-4) del main */
@@ -414,10 +425,10 @@
         }
         .fab-btn--top {
             background: white;
-            color: #3D4246;
+            color: #26313B;
         }
         .fab-btn--filter {
-            background: #3D4246;
+            background: #26313B;
             color: white;
         }
 
@@ -458,129 +469,65 @@
 
         /* Label "CINQUE TERRE" sopra il titolo */
         .home-location-label {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-family: "Plus Jakarta Sans", sans-serif;
-            font-size: 11px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.18em;
-            color: #E9C46A;
-            margin-bottom: 12px;
-            text-shadow: 0 1px 8px rgba(0,0,0,0.5);
+            display: inline-flex; align-items: center; gap: 8px;
+            font-size: 12px; font-weight: 600;
+            text-transform: uppercase; letter-spacing: 0.22em;
+            color: rgba(246,242,231,.9);
+            margin-bottom: 16px;
         }
         .home-location-dot {
-            width: 5px; height: 5px;
-            border-radius: 50%;
-            background: #E9C46A;
-            box-shadow: 0 0 8px rgba(233,196,106,0.6);
-            flex-shrink: 0;
+            width: 6px; height: 6px; border-radius: 50%;
+            background: #C2694A; flex-shrink: 0;
         }
 
         /* Titolo principale: "Five" + "2Go" sulla stessa riga */
         .home-title {
-            font-family: "Playfair Display", "Roboto Slab", serif;
-            font-size: clamp(3.6rem, 15vw, 5rem);
-            font-weight: 900;
-            line-height: 0.92;
-            letter-spacing: -0.03em;
-            margin: 0 0 14px 0;
+            font-family: Fraunces, Georgia, serif;
+            font-size: clamp(3.6rem, 15vw, 4.75rem);
+            font-weight: 700; line-height: 1; letter-spacing: -0.025em;
+            color: #F6F2E7;
+            margin: 0 0 16px;
         }
-        /* "Five" — corsivo dorato */
-        .home-title-five {
-            font-style: italic;
-            color: #E9C46A;
-            text-shadow: 0 2px 20px rgba(233,196,106,0.35), 0 4px 30px rgba(0,0,0,0.45);
-        }
-        /* "2Go" — bianco solido */
-        .home-title-2go {
-            font-style: normal;
-            color: #ffffff;
-            text-shadow: 0 4px 30px rgba(0,0,0,0.45);
-        }
+        .home-title-five { font-style: italic; color: #E8A285; }
 
-        /* Sottotitolo / tagline */
         .home-tagline {
-            font-family: "Plus Jakarta Sans", sans-serif;
-            font-size: 14px;
-            font-weight: 500;
-            color: rgba(255,255,255,0.80);
-            line-height: 1.6;
-            max-width: 300px;
-            letter-spacing: 0.01em;
+            font-size: 18px; line-height: 1.6;
+            color: rgba(246,242,231,.9);
         }
 
-        /* ── Search bar glass ── */
+        /* ── Barra di ricerca bianca ── */
         .home-search-wrap {
-            position: relative;
-            display: flex;
-            align-items: center;
-            width: 100%;
-            margin-top: 20px;
-            background: rgba(255,255,255,0.12);
-            border: 1px solid rgba(255,255,255,0.18);
-            border-radius: 16px;
-            backdrop-filter: blur(20px) saturate(150%);
-            -webkit-backdrop-filter: blur(20px) saturate(150%);
-            padding: 0 14px;
-            height: 48px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.10);
-            transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+            display: flex; align-items: center; gap: 10px;
+            width: 100%; max-width: 36rem; height: 56px;
+            margin-top: 20px; padding: 0 8px 0 16px;
+            background: #fff; border-radius: 18px;
+            box-shadow: 0 2px 4px rgba(38,49,59,.06), 0 18px 36px -16px rgba(38,49,59,.28);
         }
-        .home-search-wrap:focus-within {
-            background: rgba(255,255,255,0.20);
-            border-color: rgba(255,255,255,0.35);
-            box-shadow: 0 4px 24px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.15);
-        }
-        .home-search-icon {
-            font-size: 20px;
-            color: rgba(255,255,255,0.60);
-            flex-shrink: 0;
-            margin-right: 10px;
-            pointer-events: none;
-        }
+        .home-search-wrap:focus-within { outline: 2px solid #E8A285; outline-offset: 2px; }
+        .home-search-icon { font-size: 20px; color: rgba(38,49,59,.6); flex-shrink: 0; pointer-events: none; }
         .home-search-input {
-            flex: 1;
-            background: transparent;
-            border: none;
-            outline: none;
-            font-family: "Plus Jakarta Sans", sans-serif;
-            /* 16px è il minimo per evitare l'auto-zoom di iOS Safari al focus.
-               Con 13px iOS ingrandiva la viewport, rompendo il layout. */
-            font-size: 16px;
-            font-weight: 500;
-            color: rgba(255,255,255,0.92);
-            letter-spacing: 0.01em;
-            min-width: 0;
+            flex: 1; min-width: 0; height: 100%;
+            background: transparent; border: none; outline: none;
+            /* 16px è il minimo per evitare l'auto-zoom di iOS Safari al focus */
+            font-size: 16px; color: #26313B; text-overflow: ellipsis;
         }
-        .home-search-input::placeholder {
-            color: rgba(255,255,255,0.50);
-            font-weight: 500;
-        }
+        .home-search-input::placeholder { color: rgba(38,49,59,.6); }
         .home-search-clear {
-            flex-shrink: 0;
-            width: 28px; height: 28px;
-            border-radius: 50%;
-            background: rgba(255,255,255,0.15);
-            border: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: rgba(255,255,255,0.70);
-            cursor: pointer;
-            transition: background 0.15s;
-            -webkit-tap-highlight-color: transparent;
+            flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%;
+            background: #F6F2E7; color: #26313B;
+            align-items: center; justify-content: center; cursor: pointer;
         }
-        .home-search-clear:active {
-            background: rgba(255,255,255,0.30);
+        .home-search-clear:not(.hidden) { display: flex; }
+        .home-search-go {
+            flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 12px;
+            background: #C2694A; color: #fff;
+            font-size: 14px; font-weight: 600; cursor: pointer;
         }
+        .home-search-go:active { filter: brightness(.92); }
 
         /* ══════════════════════════════════════════════════════════
            OVERSCROLL PEEK — Nav bar "sveglia" alla fine della home
-           Quando l'utente swipa verso l'alto dalla landing page,
-           la nav bar rivela tutte le label per invitare all'esplorazione.
-           Usato SOLO sulla home view, attivato via JS touch handler.
+           Quando si tira oltre il fondo, la barra si solleva appena.
            ══════════════════════════════════════════════════════════ */
 
         /* Transizione base della nav — sempre attiva per smooth reset */
@@ -596,234 +543,76 @@
                         0 8px 40px rgba(0,0,0,0.18);
         }
 
-        /* ── TUTTE le icone: pop 3D verso l'utente ── */
-        #bottom-nav.nav-peek .nav-item .material-icons {
-            transform: translateY(-10px) scale(1.25);
-            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.15));
-            transition: transform 0.45s cubic-bezier(0.34,1.56,0.64,1),
-                        filter 0.4s ease,
-                        color 0.3s ease;
-        }
-        /* Icone non-attive: diventano visibili */
-        #bottom-nav.nav-peek .nav-item:not(.active) .material-icons {
-            color: #64748b;
-        }
-        /* Stagger sulle icone: onda dal centro verso i lati */
-        #bottom-nav.nav-peek .nav-item:nth-child(1) .material-icons { transition-delay: 0.06s; }
-        #bottom-nav.nav-peek .nav-item:nth-child(2) .material-icons { transition-delay: 0.03s; }
-        #bottom-nav.nav-peek .nav-item:nth-child(3) .material-icons { transition-delay: 0.03s; }
-        #bottom-nav.nav-peek .nav-item:nth-child(4) .material-icons { transition-delay: 0.06s; }
-
-        /* Label non-attive: appaiono con stagger via transition-delay */
-        #bottom-nav.nav-peek .nav-item:not(.active) .nav-label {
-            opacity: 1;
-            color: #64748b;
-            transition: opacity 0.35s ease;
-        }
-        /* Stagger label: onda leggera */
-        #bottom-nav.nav-peek .nav-item:nth-child(2):not(.active) .nav-label { transition-delay: 0.05s; }
-        #bottom-nav.nav-peek .nav-item:nth-child(3):not(.active) .nav-label { transition-delay: 0.08s; }
-        #bottom-nav.nav-peek .nav-item:nth-child(4):not(.active) .nav-label { transition-delay: 0.11s; }
-
-        /* ── Reset: quando nav-peek viene rimosso ── */
-        #bottom-nav:not(.nav-peek) .nav-item:not(.active) .nav-label {
-            transition: opacity 0.2s ease;
-        }
-        #bottom-nav:not(.nav-peek) .nav-item .material-icons {
-            filter: none;
-            transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1) 0.05s,
-                        filter 0.3s ease,
-                        color 0.3s ease;
-        }
-
         /* Elasticità del contenuto — applicata via JS inline transform */
         #app-content.overscroll-active {
             will-change: transform;
         }
 
-        /* ══════════════════════════════════════════════════════════
-           SERVICES GRID — 3D Raised Cards
-           Le card sembrano fisicamente sollevate dalla superficie.
-           Al tocco si "premono" dentro lo schermo.
-           ══════════════════════════════════════════════════════════ */
-
-        /* Card con immagine (bus, treno, ferry, CT Card, CT Treno) */
-        .svc-raised {
-            /* Sollevate dalla superficie a riposo */
-            transform: translateY(-4px);
-            /* Ombra a 4 strati: contatto + corpo + profondità + ambiente */
-            box-shadow:
-                0 2px 3px rgba(0,0,0,0.12),
-                0 8px 16px -2px rgba(0,0,0,0.18),
-                0 20px 44px -8px rgba(0,0,0,0.14),
-                0 32px 60px -12px rgba(0,0,0,0.08);
-            /* Bordo luminoso: luce dall'alto */
-            border-top: 1.5px solid rgba(255,255,255,0.25);
-            border-left: 1px solid rgba(255,255,255,0.10);
-            transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1),
-                        box-shadow 0.4s ease;
-            /* 3 respiri (12s) + pausa (28s) = ciclo 40s
-               I 3 respiri occupano il primo 30% della timeline.
-               Il restante 70% è pausa ferma a -4px. */
-            animation: svcBreathe 40s ease-in-out infinite;
-        }
-        @keyframes svcBreathe {
-            /* Respiro 1 */
-            0%   { transform: translateY(-4px);
-                   box-shadow: 0 2px 3px rgba(0,0,0,0.12), 0 8px 16px -2px rgba(0,0,0,0.18), 0 20px 44px -8px rgba(0,0,0,0.14), 0 32px 60px -12px rgba(0,0,0,0.08); }
-            5%   { transform: translateY(-7px);
-                   box-shadow: 0 3px 5px rgba(0,0,0,0.10), 0 12px 24px -2px rgba(0,0,0,0.20), 0 28px 56px -8px rgba(0,0,0,0.16), 0 40px 72px -12px rgba(0,0,0,0.10); }
-            10%  { transform: translateY(-4px);
-                   box-shadow: 0 2px 3px rgba(0,0,0,0.12), 0 8px 16px -2px rgba(0,0,0,0.18), 0 20px 44px -8px rgba(0,0,0,0.14), 0 32px 60px -12px rgba(0,0,0,0.08); }
-            /* Respiro 2 */
-            15%  { transform: translateY(-7px);
-                   box-shadow: 0 3px 5px rgba(0,0,0,0.10), 0 12px 24px -2px rgba(0,0,0,0.20), 0 28px 56px -8px rgba(0,0,0,0.16), 0 40px 72px -12px rgba(0,0,0,0.10); }
-            20%  { transform: translateY(-4px);
-                   box-shadow: 0 2px 3px rgba(0,0,0,0.12), 0 8px 16px -2px rgba(0,0,0,0.18), 0 20px 44px -8px rgba(0,0,0,0.14), 0 32px 60px -12px rgba(0,0,0,0.08); }
-            /* Respiro 3 */
-            25%  { transform: translateY(-7px);
-                   box-shadow: 0 3px 5px rgba(0,0,0,0.10), 0 12px 24px -2px rgba(0,0,0,0.20), 0 28px 56px -8px rgba(0,0,0,0.16), 0 40px 72px -12px rgba(0,0,0,0.10); }
-            30%  { transform: translateY(-4px);
-                   box-shadow: 0 2px 3px rgba(0,0,0,0.12), 0 8px 16px -2px rgba(0,0,0,0.18), 0 20px 44px -8px rgba(0,0,0,0.14), 0 32px 60px -12px rgba(0,0,0,0.08); }
-            /* Pausa: ferme al 70% restante */
-            100% { transform: translateY(-4px);
-                   box-shadow: 0 2px 3px rgba(0,0,0,0.12), 0 8px 16px -2px rgba(0,0,0,0.18), 0 20px 44px -8px rgba(0,0,0,0.14), 0 32px 60px -12px rgba(0,0,0,0.08); }
-        }
-        .svc-raised:active {
-            /* Premuta dentro lo schermo */
-            transform: translateY(4px) scale(0.96);
-            box-shadow:
-                0 1px 2px rgba(0,0,0,0.12),
-                0 2px 6px rgba(0,0,0,0.08);
-            animation: none;
-        }
-
-        /* Card bianche (numeri utili, farmacie) */
-        .svc-raised-flat {
-            transform: translateY(-3px);
-            box-shadow:
-                0 2px 4px rgba(0,0,0,0.07),
-                0 8px 20px -2px rgba(0,0,0,0.12),
-                0 18px 40px -8px rgba(0,0,0,0.08),
-                0 28px 52px -12px rgba(0,0,0,0.05);
-            border: 1px solid rgba(0,0,0,0.03);
-            border-top: 1.5px solid rgba(255,255,255,0.9);
-            border-left: 1px solid rgba(255,255,255,0.5);
-            transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1),
-                        box-shadow 0.4s ease;
-            animation: svcBreathFlat 45s ease-in-out infinite;
-        }
-        @keyframes svcBreathFlat {
-            /* Respiro 1 */
-            0%   { transform: translateY(-3px);
-                   box-shadow: 0 2px 4px rgba(0,0,0,0.07), 0 8px 20px -2px rgba(0,0,0,0.12), 0 18px 40px -8px rgba(0,0,0,0.08), 0 28px 52px -12px rgba(0,0,0,0.05); }
-            4.5% { transform: translateY(-6px);
-                   box-shadow: 0 3px 5px rgba(0,0,0,0.06), 0 12px 28px -2px rgba(0,0,0,0.14), 0 24px 50px -8px rgba(0,0,0,0.10), 0 36px 64px -12px rgba(0,0,0,0.06); }
-            9%   { transform: translateY(-3px);
-                   box-shadow: 0 2px 4px rgba(0,0,0,0.07), 0 8px 20px -2px rgba(0,0,0,0.12), 0 18px 40px -8px rgba(0,0,0,0.08), 0 28px 52px -12px rgba(0,0,0,0.05); }
-            /* Respiro 2 */
-            13.5%{ transform: translateY(-6px);
-                   box-shadow: 0 3px 5px rgba(0,0,0,0.06), 0 12px 28px -2px rgba(0,0,0,0.14), 0 24px 50px -8px rgba(0,0,0,0.10), 0 36px 64px -12px rgba(0,0,0,0.06); }
-            18%  { transform: translateY(-3px);
-                   box-shadow: 0 2px 4px rgba(0,0,0,0.07), 0 8px 20px -2px rgba(0,0,0,0.12), 0 18px 40px -8px rgba(0,0,0,0.08), 0 28px 52px -12px rgba(0,0,0,0.05); }
-            /* Respiro 3 */
-            22.5%{ transform: translateY(-6px);
-                   box-shadow: 0 3px 5px rgba(0,0,0,0.06), 0 12px 28px -2px rgba(0,0,0,0.14), 0 24px 50px -8px rgba(0,0,0,0.10), 0 36px 64px -12px rgba(0,0,0,0.06); }
-            27%  { transform: translateY(-3px);
-                   box-shadow: 0 2px 4px rgba(0,0,0,0.07), 0 8px 20px -2px rgba(0,0,0,0.12), 0 18px 40px -8px rgba(0,0,0,0.08), 0 28px 52px -12px rgba(0,0,0,0.05); }
-            /* Pausa */
-            100% { transform: translateY(-3px);
-                   box-shadow: 0 2px 4px rgba(0,0,0,0.07), 0 8px 20px -2px rgba(0,0,0,0.12), 0 18px 40px -8px rgba(0,0,0,0.08), 0 28px 52px -12px rgba(0,0,0,0.05); }
-        }
-        .svc-raised-flat:active {
-            transform: translateY(3px) scale(0.97);
-            box-shadow:
-                0 1px 2px rgba(0,0,0,0.06),
-                0 2px 4px rgba(0,0,0,0.04);
-            animation: none;
-        }
-
-        /* Chevron che pulsa per invitare al tap */
-        .svc-raised-flat .svc-chevron {
-            animation: svcChevronPulse 2s ease-in-out infinite;
-        }
-        @keyframes svcChevronPulse {
-            0%, 100% { transform: translateX(0); opacity: 0.35; }
-            50%      { transform: translateX(4px); opacity: 0.8; }
-        }
-
-        /* ── Actions: 3 pill glass in basso ── */
+        /* ── Azioni home: Preferiti (chiaro) e lingua (scuro traslucido) ── */
         .home-actions {
-            padding: 0 16px 28px;
-            display: flex;
-            gap: 10px;
-            /* Gradiente rimosso — gestito dal padre .home-v2 */
+            display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+            width: 100%; max-width: calc(36rem + 56px);
+            padding: 0 28px 60px;
         }
-
         .home-pill {
-            flex: 1;
             position: relative;
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 14px 10px;
-            border-radius: 50px;
-            background: rgba(255,255,255,0.12);
-            border: 1px solid rgba(255,255,255,0.22);
-            backdrop-filter: blur(24px) saturate(160%);
-            -webkit-backdrop-filter: blur(24px) saturate(160%);
-            cursor: pointer;
-            transition: background 0.20s ease, transform 0.15s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.20s ease;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.15);
-            -webkit-tap-highlight-color: transparent;
-            user-select: none;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            height: 48px; border-radius: 18px;
+            font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
+            transition: transform .15s ease;
         }
-        .home-pill:active {
-            transform: scale(0.93);
-            background: rgba(255,255,255,0.22);
-            box-shadow: 0 2px 8px rgba(0,0,0,0.20);
+        .home-pill:active { transform: scale(.96); }
+        .home-pill--heart { background: #F6F2E7; color: #26313B; }
+        .home-pill--lang {
+            background: rgba(38,49,59,.55); color: #F6F2E7;
+            border: 1px solid rgba(246,242,231,.4);
+            -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
         }
-        .home-pill--heart .home-pill-icon { color: #fb7185 !important; }
-        .home-pill--itin  .home-pill-icon { color: #fbbf24 !important; }
-        .home-pill--map   .home-pill-icon { color: #5eead4 !important; }
-        .home-pill-icon {
-            font-size: 18px !important;
-            color: rgba(255,255,255,0.90);
-            flex-shrink: 0;
-            filter: drop-shadow(0 1px 3px rgba(0,0,0,0.30));
-        }
-        .home-pill-label {
-            font-family: "Plus Jakarta Sans", sans-serif;
-            font-size: 11px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: rgba(255,255,255,0.88);
-            white-space: nowrap;
-        }
+        .home-pill .material-icons { font-size: 18px; }
+        .home-pill--heart .material-icons { color: #C2694A; }
         .home-pill-badge {
-            position: absolute;
-            top: -5px; right: -2px;
-            background: #C98A5F;
-            color: #fff;
-            font-family: "Plus Jakarta Sans", sans-serif;
-            font-size: 9px;
-            font-weight: 900;
-            min-width: 18px;
-            height: 18px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 0 4px;
-            line-height: 1;
-            box-shadow: 0 2px 8px rgba(201,138,95,0.45);
-            border: 1.5px solid rgba(255,255,255,0.30);
+            position: absolute; top: -6px; right: -4px;
+            min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            background: #C2694A; color: #fff; font-size: 11px; font-weight: 700;
         }
 
+        /* Home su schermi larghi: blocco centrato in orizzontale e in verticale */
+        @media (min-width: 768px) {
+            .home-v2 { min-height: calc(100vh - 120px); min-height: calc(100dvh - 120px); justify-content: center; }
+            .home-hero-central { flex: none; align-items: center; text-align: center; padding-bottom: 12px; }
+            .home-search-wrap { text-align: left; }
+            .home-actions { margin: 0 auto; padding-bottom: 0; }
+            /* Il testo sta a metà altezza: il velo deve arrivare fin lì */
+            body.is-home::after { background: linear-gradient(to top, rgba(38,49,59,.9), rgba(38,49,59,.6) 50%, rgba(38,49,59,.25)); }
+        }
 
+        /* ── Barra in basso: pillola, solo la tab attiva mostra l'etichetta ── */
+        #bottom-nav .nav-item {
+            display: flex; align-items: center; gap: 8px;
+            height: 44px; padding: 0 16px; border-radius: 9999px;
+            color: rgba(246,242,231,.7); cursor: pointer;
+            transition: background .25s, color .25s;
+        }
+        #bottom-nav .nav-item .material-icons { font-size: 22px; }
+        #bottom-nav .nav-label { display: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
+        #bottom-nav .nav-item.active { background: #F6F2E7; color: #26313B; }
+        #bottom-nav .nav-item.active .nav-label { display: inline; }
+        #bottom-nav .nav-item.active .material-icons { color: #C2694A; }
+        #bottom-nav .nav-item:focus-visible { outline: 2px solid #E8A285; outline-offset: 2px; }
+
+        /* ── Card v14: base comune di Cibo, Outdoor, Vini, Alloggi, Servizi ── */
+        .card {
+            background: #fff; border-radius: 18px; overflow: hidden;
+            box-shadow: 0 1px 2px rgba(38,49,59,.05), 0 8px 24px -12px rgba(38,49,59,.18);
+            transition: transform .25s ease, box-shadow .25s ease;
+        }
+        .card-link { cursor: pointer; text-align: left; touch-action: manipulation; }
+        .card-link:active { transform: scale(.98); }
+        .card-link:focus-visible { outline: 2px solid #C2694A; outline-offset: 2px; }
+        @media (hover: hover) {
+            .card-link:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(38,49,59,.06), 0 18px 36px -16px rgba(38,49,59,.28); }
+        }
 
        /* ══════════════════════════════════════════════════════════
            CHICCO — Mascotte "seduta sulla barra"
@@ -891,7 +680,7 @@
             left: 14px;
             z-index: 101;    /* Sopra il FAB (z:100) */
             background: white;
-            color: #3D4246;
+            color: #26313B;
             font-size: 13px;
             font-weight: 600;
             line-height: 1.35;
@@ -974,10 +763,10 @@
         .chicco-card-advice {
             font-size: 13px;
             font-weight: 600;
-            color: #3D4246;
+            color: #26313B;
             line-height: 1.5;
             padding: 12px 14px;
-            background: #F5F1E1;
+            background: #F6F2E7;
             border-radius: 12px;
             border-left: 3px solid #E9C46A;
         }
@@ -1002,21 +791,19 @@
         /* ── Near Me button nella filter bar ── */
         .near-me-btn {
             flex-shrink: 0;
-            width: 42px; height: 42px;
-            border-radius: 12px;
-            background: white;
-            border: 1px solid #e2e8f0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            height: 44px; padding: 0 16px; border-radius: 22px;
+            display: flex; align-items: center; gap: 6px;
+            background: white; color: #3E7C8C;
+            border: 1px solid rgba(38,49,59,.1);
+            font-size: 14px; font-weight: 600; white-space: nowrap;
             cursor: pointer;
             transition: background 0.2s, border-color 0.2s, color 0.2s;
-            color: #94a3b8;
             -webkit-tap-highlight-color: transparent;
         }
+        .near-me-btn .material-icons { font-size: 18px; }
         .near-me-btn.active-near-me {
-            background: #7097A8;
-            border-color: #7097A8;
+            background: #3E7C8C;
+            border-color: #3E7C8C;
             color: white;
         }
 
@@ -1030,7 +817,7 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: #3D4246;
+            background: #26313B;
             color: rgba(255,255,255,0.92);
             padding: 7px 16px;
             border-radius: 50px;
@@ -1047,58 +834,6 @@
         @keyframes offlineBadgeIn {
             from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
             to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-        }
-
-        /* ══════════════════════════════════════════════════════════
-           MOBILE-FIRST CARD SIZING
-           Altezze immagine responsive in base al contesto:
-           - Full-width (ristoranti, spiagge, attrazioni): 200px
-           - Grid 2-col (prodotti): 140px — proporzionato alla larghezza
-           - line-clamp per titoli lunghi (es. cinese/tedesco)
-           ══════════════════════════════════════════════════════════ */
-
-        /* Default: altezza immagine per card a larghezza piena */
-        .master-card-img {
-            height: 200px;
-        }
-
-        /* Dentro griglia 2-col: immagine più bassa, proporzionata */
-        .grid-cols-2 .master-card-img {
-            height: 140px;
-        }
-
-        /* Dentro griglia 2-col: rimuovi margin-bottom (il gap del grid basta) */
-        .grid-cols-2 .master-card {
-            margin-bottom: 0;
-        }
-
-        /* Card a larghezza piena (fuori dal grid): mantieni spacing */
-        .master-card {
-            margin-bottom: 16px;
-        }
-
-        /* Su schermi >= 640px: immagini un pelo più generose */
-        @media (min-width: 640px) {
-            .master-card-img { height: 224px; }
-            .grid-cols-2 .master-card-img { height: 170px; }
-        }
-
-        /* ── CHIP nel banner azioni delle card ── */
-        .mc-chip-bar {
-            display: inline-flex;
-            align-items: center;
-            gap: 3px;
-            background: #f1f5f9;
-            color: #475569;
-            font-size: 11px;
-            font-weight: 700;
-            padding: 4px 10px;
-            border-radius: 20px;
-            line-height: 1.2;
-            white-space: nowrap;
-            max-width: 150px;
-            overflow: hidden;
-            text-overflow: ellipsis;
         }
 
         /* Fallback per browser senza line-clamp nativo (raro, ma safety net) */
@@ -1119,7 +854,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
 
-<body class="text-primary antialiased pb-28">
+<body class="paper text-primary antialiased pb-28">
 <div id="splash-overlay"></div>
 <header class="fixed top-0 left-0 right-0 z-50 pointer-events-none"></header>
 
@@ -1158,22 +893,22 @@
     </div>
 </main>
 
-<nav id="bottom-nav" class="fixed bottom-4 left-4 right-4 h-16 bg-white/95 backdrop-blur-xl rounded-2xl shadow-floating flex justify-around items-center z-50 px-2 border border-white/50">
-    <button class="nav-item group flex flex-col items-center justify-center w-14 h-full transition-all relative" onclick="switchView('home', this)">
-        <span class="material-icons text-[24px] text-slate-400 transition-all duration-300 group-[.active]:text-ct-sage group-[.active]:-translate-y-2">home</span>
-        <span class="nav-label font-bold text-slate-400 opacity-0 group-[.active]:opacity-100 transition-opacity group-[.active]:text-ct-sage nav-label absolute bottom-2 uppercase tracking-wide">Home</span>
+<nav id="bottom-nav" class="fixed bottom-4 left-4 right-4 mx-auto max-w-sm flex justify-between items-center z-50 p-1.5 rounded-full bg-ink/90 backdrop-blur-xl border border-white/10 shadow-lift">
+    <button class="nav-item" onclick="switchView('home', this)" aria-label="Home">
+        <span class="material-icons" aria-hidden="true">home</span>
+        <span class="nav-label">Home</span>
     </button>
-    <button class="nav-item group flex flex-col items-center justify-center w-14 h-full transition-all relative" onclick="switchView('cibo', this)">
-        <span class="material-icons text-[22px] text-slate-400 transition-all duration-300 group-[.active]:text-ct-terracotta group-[.active]:-translate-y-2">restaurant</span>
-        <span class="nav-label font-bold text-slate-400 opacity-0 group-[.active]:opacity-100 transition-opacity group-[.active]:text-ct-terracotta nav-label absolute bottom-2 uppercase tracking-wide">Cibo</span>
+    <button class="nav-item" onclick="switchView('cibo', this)" aria-label="Cibo">
+        <span class="material-icons" aria-hidden="true">restaurant</span>
+        <span class="nav-label">Cibo</span>
     </button>
-    <button class="nav-item group flex flex-col items-center justify-center w-14 h-full transition-all relative" onclick="switchView('outdoor', this)">
-        <span class="material-icons text-[22px] text-slate-400 transition-all duration-300 group-[.active]:text-ct-sage group-[.active]:-translate-y-2">hiking</span>
-        <span class="nav-label font-bold text-slate-400 opacity-0 group-[.active]:opacity-100 transition-opacity group-[.active]:text-ct-sage nav-label absolute bottom-2 uppercase tracking-wide">Outdoor</span>
+    <button class="nav-item" onclick="switchView('outdoor', this)" aria-label="Outdoor">
+        <span class="material-icons" aria-hidden="true">hiking</span>
+        <span class="nav-label">Outdoor</span>
     </button>
-    <button class="nav-item group flex flex-col items-center justify-center w-14 h-full transition-all relative" onclick="switchView('servizi', this)">
-        <span class="material-icons text-[22px] text-slate-400 transition-all duration-300 group-[.active]:text-ct-service group-[.active]:-translate-y-2">grid_view</span>
-        <span class="nav-label font-bold text-slate-400 opacity-0 group-[.active]:opacity-100 transition-opacity group-[.active]:text-ct-service nav-label absolute bottom-2 uppercase tracking-wide">Servizi</span>
+    <button class="nav-item" onclick="switchView('servizi', this)" aria-label="Servizi">
+        <span class="material-icons" aria-hidden="true">grid_view</span>
+        <span class="nav-label">Servizi</span>
     </button>
 </nav>
 

@@ -44,12 +44,17 @@ try {
         + '@keyframes msSlideInRight{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:translateX(0)}}'
         + '.ms-slide-left{animation:msSlideInLeft .28s cubic-bezier(.2,.8,.2,1) both}'
         + '.ms-slide-right{animation:msSlideInRight .28s cubic-bezier(.2,.8,.2,1) both}'
-        + '.ms-arrow{position:absolute;top:50%;z-index:30;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.18);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);color:#fff;border:1px solid rgba(255,255,255,0.2);cursor:pointer;transition:opacity .3s,transform .15s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}'
-        + '.ms-arrow:active{transform:translateY(-50%) scale(0.9)}'
-        + '.ms-arrow--left{left:8px;transform:translateY(-50%)}'
-        + '.ms-arrow--right{right:8px;transform:translateY(-50%)}'
-        + '.ms-arrow--hidden{opacity:0;pointer-events:none}'
-        + '.ms-counter{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:25;background:rgba(0,0,0,0.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:3px 12px;border-radius:20px;border:1px solid rgba(255,255,255,0.15);pointer-events:none;transition:opacity .3s}'
+        // Schede di Cibo e Outdoor: altezza fissa, così sfogliandole non saltano
+        + '.modal-scheda{height:92vh;height:92dvh}@media(min-width:768px){.modal-scheda{height:min(86vh,760px)}}'
+        // Frecce ai lati solo se c'è spazio; altrimenti stanno nella pillola del contatore
+        + '.ms-arrow{position:absolute;top:50%;z-index:30;width:44px;height:44px;margin-top:-22px;border-radius:50%;display:none;align-items:center;justify-content:center;background:#fff;color:#26313B;box-shadow:0 18px 36px -16px rgba(38,49,59,.5)}'
+        + '.ms-arrow[data-step="-1"]{left:calc(50% - 400px)}.ms-arrow[data-step="1"]{right:calc(50% - 400px)}'
+        + '@media(min-width:860px){.ms-arrow{display:flex}.ms-pill button{display:none}.ms-pill span{padding:0 10px}}'
+        + '.ms-pill{display:flex;align-items:center;height:44px;border-radius:22px;background:rgba(38,49,59,.85);color:#F6F2E7;font-size:13px;font-weight:600}'
+        + '.ms-pill button{width:44px;height:44px;display:flex;align-items:center;justify-content:center}'
+        + '.ms-arrow:disabled,.ms-pill button:disabled{opacity:.35}'
+        // Mappa della traccia GPS: in alto sul telefono, a sinistra su PC
+        + '.tech-map{position:relative;flex-shrink:0;height:45vh;height:45dvh;min-height:280px}@media(min-width:768px){.tech-map{flex:1;height:auto}}'
         ;
         document.head.appendChild(_s);
     }
@@ -88,117 +93,38 @@ window._attachModalSwiper = function(overlay, items, startIdx, modalType) {
     let currentIdx = startIdx;
     const total = items.length;
 
-    // ── Mappa tipo modale → come generare il payload per openModal ──
-    // Ogni tipo usa un pattern diverso (safeObj vs safeId)
-    const _payloadForItem = (item, type) => {
-        switch (type) {
-            case 'ristorante': case 'restaurant':
-            case 'Spiagge':
-            case 'product':
-            case 'sentieroInfo':
-                return encodeURIComponent(JSON.stringify(item)).replace(/'/g, '%27');
-            case 'Vini': case 'wine':
-                return String(item.id || item.ID);
-            case 'attrazione': case 'Attrazioni':
-                return String(item.POI_ID || item.id);
-            default:
-                return encodeURIComponent(JSON.stringify(item)).replace(/'/g, '%27');
-        }
-    };
+    const freccia = (step) => `<button data-step="${step}" aria-label="${window.t(step < 0 ? 'nav_prev' : 'nav_next')}"><span class="material-icons" style="font-size:22px;" aria-hidden="true">${step < 0 ? 'chevron_left' : 'chevron_right'}</span></button>`;
 
-    // ── Inietta frecce + counter nell'overlay ──
-    const sheet = overlay.querySelector('.modal-sheet');
-    if (!sheet) return;
+    // Frecce ai lati (PC): restano ferme mentre la scheda cambia
+    overlay.insertAdjacentHTML('beforeend', [-1, 1].map(n => freccia(n).replace('<button', '<button class="ms-arrow"')).join(''));
 
-    const arrowLeft  = document.createElement('button');
-    arrowLeft.className = `ms-arrow ms-arrow--left ${currentIdx === 0 ? 'ms-arrow--hidden' : ''}`;
-    arrowLeft.innerHTML = '<span class="material-icons" style="font-size:20px;">chevron_left</span>';
-    arrowLeft.setAttribute('aria-label', 'Previous');
-
-    const arrowRight = document.createElement('button');
-    arrowRight.className = `ms-arrow ms-arrow--right ${currentIdx >= total - 1 ? 'ms-arrow--hidden' : ''}`;
-    arrowRight.innerHTML = '<span class="material-icons" style="font-size:20px;">chevron_right</span>';
-    arrowRight.setAttribute('aria-label', 'Next');
-
-    const counter = document.createElement('div');
-    counter.className = 'ms-counter';
-    counter.textContent = `${currentIdx + 1} / ${total}`;
-
-    overlay.appendChild(arrowLeft);
-    overlay.appendChild(arrowRight);
-    overlay.appendChild(counter);
-
-    // ── Aggiorna UI frecce + counter ──
+    // Pillola "1 / N" dentro la scheda: si ridisegna a ogni scheda nuova
     function _updateNav() {
-        arrowLeft.classList.toggle('ms-arrow--hidden',  currentIdx <= 0);
-        arrowRight.classList.toggle('ms-arrow--hidden', currentIdx >= total - 1);
-        counter.textContent = `${currentIdx + 1} / ${total}`;
+        overlay.querySelector('.ms-nav').innerHTML = `<div class="ms-pill">${freccia(-1)}<span aria-live="polite">${currentIdx + 1} / ${total}</span>${freccia(1)}</div>`;
+        overlay.querySelectorAll('[data-step]').forEach(b => {
+            const step = Number(b.dataset.step);
+            b.disabled = !items[currentIdx + step];
+            b.onclick = (e) => { e.stopPropagation(); _navigateTo(currentIdx + step, step < 0 ? 'left' : 'right'); };
+        });
     }
 
     // ── Naviga ad un item con animazione slide ──
     function _navigateTo(newIdx, direction) {
         if (newIdx < 0 || newIdx >= total || newIdx === currentIdx) return;
+
+        const newItem = items[newIdx];
+        // Vini e Attrazioni si aprono con il codice, gli altri con tutta la riga
+        const perCodice = ['Vini', 'wine', 'attrazione', 'Attrazioni'].includes(modalType);
+        const payload = perCodice ? String(newItem.POI_ID ?? newItem.ID ?? newItem.id) : encodeURIComponent(JSON.stringify(newItem)).replace(/'/g, '%27');
+        const scheda = _modalSheet(modalType, payload, perCodice ? newItem : null, direction === 'left' ? 'ms-slide-left' : 'ms-slide-right');
+        if (!scheda) return;
         currentIdx = newIdx;
 
-        // Rigenera il contenuto del modale per il nuovo item
-        const newItem = items[newIdx];
-        const newPayload = _payloadForItem(newItem, modalType);
-
-        // Per Vini/Attrazioni l'item va cercato in currentTableData
-        let itemForModal = null;
-        if (['Vini','wine','Attrazioni','attrazione'].includes(modalType)) {
-            itemForModal = newItem; // Lo passiamo direttamente
-        }
-
-        const content = window.getModalContent(modalType, newPayload, itemForModal);
-        if (!content || !content.html) return;
-
-        // Report button
-        let reportBtnHtml = '';
-        const reportableTypes = ['ristorante','restaurant','product','Vini','wine','attrazione','Attrazioni','Spiagge','sentieroInfo'];
-        if (reportableTypes.includes(modalType) && window.renderReportBtn) {
-            let itemName = '', itemId = '';
-            try {
-                if (itemForModal) {
-                    itemName = window.dbCol(itemForModal, 'Nome') || window.dbCol(itemForModal, 'Attrazioni') || '';
-                    itemId = String(itemForModal.id || itemForModal.ID || itemForModal.POI_ID || '');
-                } else {
-                    const parsed = JSON.parse(decodeURIComponent(newPayload));
-                    itemName = window.dbCol(parsed, 'Nome') || window.dbCol(parsed, 'Prodotti') || parsed.nome || '';
-                    itemId = String(parsed.id || parsed.poi_id || '');
-                }
-            } catch(e) {}
-            reportBtnHtml = `<div class="px-5 pb-4 flex justify-start">${window.renderReportBtn(modalType, itemId, itemName)}</div>`;
-        }
-
-        const _closeLabel = (window.t ? window.t('close_label') : 'Close');
-        const slideClass = direction === 'left' ? 'ms-slide-left' : 'ms-slide-right';
-
-        let modalClass = content.class || 'modal-sheet bg-white w-full max-w-md rounded-t-[1.75rem] md:rounded-[2rem] shadow-2xl overflow-hidden relative overflow-y-auto h-[92vh] h-[92dvh]';
-        if (!modalClass.includes('modal-sheet')) modalClass = 'modal-sheet ' + modalClass;
-
-        // Rimuovi il vecchio sheet
-        const oldSheet = overlay.querySelector('.modal-sheet');
-        if (oldSheet) oldSheet.remove();
-
-        // Crea il nuovo sheet con animazione slide
-        const newSheet = document.createElement('div');
-        newSheet.className = `${modalClass} ${slideClass} transform transition-all scale-100`;
-        newSheet.innerHTML = `
-            <button class="absolute top-3 right-4 z-20 w-9 h-9 bg-slate-100/90 backdrop-blur rounded-full flex items-center justify-center text-slate-500 shadow-sm active:scale-90 transition-transform cursor-pointer touch-manipulation" onclick="window._dismissModal(this.closest('.fixed'))" aria-label="${_closeLabel}">
-                <span class="material-icons" style="font-size:18px;">close</span>
-            </button>
-            ${content.html}
-            ${reportBtnHtml}`;
-
-        // Inserisci prima delle frecce
-        overlay.insertBefore(newSheet, arrowLeft);
-
-        if (content.onRender && typeof content.onRender === 'function') {
-            setTimeout(() => content.onRender(), 50);
-        }
-
+        const conTastiera = overlay.querySelector('.modal-sheet')?.contains(document.activeElement);
+        overlay.querySelector('.modal-sheet')?.remove();
+        overlay.insertAdjacentHTML('afterbegin', scheda.html);
         _updateNav();
+        if (conTastiera) overlay.querySelector('.modal-close').focus({ preventScroll: true });
         window._haptic?.(5);
 
         // ── Scroll sync: porta la card corrispondente in vista nella lista ──
@@ -211,7 +137,7 @@ window._attachModalSwiper = function(overlay, items, startIdx, modalType) {
         const listContainer = document.getElementById('dynamic-list');
         if (!listContainer) return;
 
-        const cards = listContainer.querySelectorAll('.master-card, [data-card-id]');
+        const cards = listContainer.querySelectorAll('[data-card-id]');
         if (!cards.length) return;
 
         // Cerca per data-card-id o per indice posizionale
@@ -239,16 +165,6 @@ window._attachModalSwiper = function(overlay, items, startIdx, modalType) {
             }, 800);
         }
     }
-
-    // ── Click frecce ──
-    arrowLeft.onclick = (e) => {
-        e.stopPropagation();
-        _navigateTo(currentIdx - 1, 'left');
-    };
-    arrowRight.onclick = (e) => {
-        e.stopPropagation();
-        _navigateTo(currentIdx + 1, 'right');
-    };
 
     // ── Touch swipe orizzontale sul modale ──
     let _sStartX = 0, _sStartY = 0, _swiping = false, _sDeltaX = 0;
@@ -311,6 +227,7 @@ window._attachModalSwiper = function(overlay, items, startIdx, modalType) {
 
     // ── Keyboard nav (accessibilità desktop) ──
     function _onKeyNav(e) {
+        if (document.getElementById('tech-modal-overlay')) return; // sopra c'è la traccia GPS
         if (e.key === 'ArrowLeft')  { e.preventDefault(); _navigateTo(currentIdx - 1, 'left'); }
         if (e.key === 'ArrowRight') { e.preventDefault(); _navigateTo(currentIdx + 1, 'right'); }
     }
@@ -327,22 +244,62 @@ window._attachModalSwiper = function(overlay, items, startIdx, modalType) {
     _updateNav();
 };
 
+// Le schede di Cibo e Outdoor: contatore, testo che scorre e piede fisso con le azioni.
+// Le altre finestre (trasporti, alloggi…) mantengono il loro aspetto.
+const _SCHEDE = ['ristorante', 'restaurant', 'product', 'Vini', 'wine', 'attrazione', 'Attrazioni', 'Spiagge', 'sentieroInfo'];
+
+const _rigaDi = (payload) => { try { return JSON.parse(decodeURIComponent(payload)); } catch { return null; } };
+const _nomeDi = (r, leggi) => ['Nome', 'Prodotti', 'Attrazioni', 'nome'].map(k => leggi(r, k)).find(Boolean) || '';
+const _codiceDi = (r) => String(r.POI_ID ?? r.ID ?? r.id ?? '');
+
+// HTML completo di una finestra. Usata all'apertura e quando si sfoglia.
+function _modalSheet(type, payload, item, animazione) {
+    const content = window.getModalContent(type, payload, item);
+    if (!content?.html) return null;
+    const chiudi = (classi) => `<button class="modal-close ${classi} rounded-full flex items-center justify-center active:scale-90 transition-transform cursor-pointer touch-manipulation" onclick="window._dismissModal(this.closest('.fixed'))" aria-label="${window.t('close_label')}">
+            <span class="material-icons" style="font-size:20px;" aria-hidden="true">close</span>
+        </button>`;
+
+    if (!_SCHEDE.includes(type)) {
+        const classi = content.class || 'bg-white w-full max-w-md rounded-t-[1.75rem] md:rounded-[2rem] shadow-2xl overflow-hidden relative overflow-y-auto max-h-[85vh] max-h-[85dvh]';
+        return { onRender: content.onRender, html: `
+    <div class="modal-sheet ${classi} ${animazione} transform transition-all scale-100">
+        ${chiudi('absolute top-3 right-4 z-20 w-9 h-9 bg-slate-100/90 backdrop-blur text-slate-500 shadow-sm')}
+        ${content.html}
+    </div>` };
+    }
+
+    const riga = item || _rigaDi(payload) || {};
+    return { onRender: content.onRender, html: `
+    <div class="modal-sheet modal-scheda ${animazione} relative w-full max-w-2xl flex flex-col overflow-hidden bg-white rounded-t-[24px] md:rounded-[24px] shadow-lift">
+        <div class="absolute inset-x-0 top-0 z-20 p-3 flex items-center justify-between pointer-events-none">
+            <div class="ms-nav pointer-events-auto"></div>
+            ${chiudi('pointer-events-auto w-11 h-11 bg-white/95 text-ink shadow-card')}
+        </div>
+        <div class="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain">${content.html}</div>
+        <footer class="shrink-0 border-t border-ink/10 bg-white px-3 pt-3 md:px-7" style="padding-bottom:max(6px, env(safe-area-inset-bottom));">
+            <div class="flex items-stretch gap-2">${content.actions || ''}</div>
+            <div class="flex justify-center pt-1">${window.renderReportBtn(type, _codiceDi(riga), _nomeDi(riga, window.dbCol))}</div>
+        </footer>
+    </div>` };
+}
+
 window.openModal = async function(type, payload) {
     // ── History: pusha stato modale per il back button ──
     if (window._pushModalState) window._pushModalState();
 
     const modal = document.createElement('div');
     // Bottom-sheet su mobile (items-end), centrato su desktop (md:items-center)
-    modal.className = 'fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4 animate-fade';
+    modal.className = 'fixed inset-0 z-[100] bg-ink/60 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4 animate-fade';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     document.body.appendChild(modal);
 
     // ── Chiudi con Escape (accessibilità) ──
-    const _onEscape = (e) => { if (e.key === 'Escape') { window._dismissModal(modal); document.removeEventListener('keydown', _onEscape); } };
+    const _onEscape = (e) => { if (e.key === 'Escape' && !document.getElementById('tech-modal-overlay')) { window._dismissModal(modal); document.removeEventListener('keydown', _onEscape); } };
     document.addEventListener('keydown', _onEscape);
     // Cleanup: quando l'overlay viene rimosso, rimuovi il listener
-    const _escObs = new MutationObserver(() => { if (!modal.parentNode) { document.removeEventListener('keydown', _onEscape); _escObs.disconnect(); } });
+    const _escObs = new MutationObserver(() => { if (!modal.parentNode) { modal._swiperCleanup?.(); document.removeEventListener('keydown', _onEscape); _escObs.disconnect(); } });
     try { _escObs.observe(document.body, { childList: true }); } catch(e) {}
 
     // ── Backdrop dismiss: solo tap diretto, protetto da drag accidentali ──
@@ -361,7 +318,7 @@ window.openModal = async function(type, payload) {
     modal.addEventListener('touchstart', e => {
         _swipeStartY = e.touches[0].clientY;
         _swipeStartX = e.touches[0].clientX;
-        const inner = modal.querySelector('.modal-sheet');
+        const inner = modal.querySelector('.modal-scroll') || modal.querySelector('.modal-sheet');
         _swipeStartedAtTop = inner ? inner.scrollTop <= 5 : true;
         _swipeActive = false;
     }, { passive: true });
@@ -416,114 +373,21 @@ window.openModal = async function(type, payload) {
 
     if (!window.getModalContent) { modal.remove(); return; }
     
-    const content = window.getModalContent(type, payload, item);
-    
-    if (!content || !content.html) { modal.remove(); return; }
+    const scheda = _modalSheet(type, payload, item, 'modal-sheet-enter');
+    if (!scheda) { modal.remove(); return; }
+    modal.innerHTML = scheda.html;
 
-    // ── Report button: estraiamo il nome dell'item per la segnalazione ──
-    // Skip per modali non-content (transport, legal, ecc.)
-    let reportBtnHtml = '';
-    const reportableTypes = ['ristorante','restaurant','product','Vini','wine','attrazione','Attrazioni','Spiagge','sentieroInfo'];
-    if (reportableTypes.includes(type) && window.renderReportBtn) {
-        let itemName = '';
-        let itemId = '';
-        try {
-            if (item) {
-                // Vini, Attrazioni: item è l'oggetto dal DB
-                itemName = window.dbCol(item, 'Nome') || window.dbCol(item, 'Attrazioni') || '';
-                itemId = String(item.id || item.ID || item.POI_ID || '');
-            } else if (payload && typeof payload === 'string' && (payload.startsWith('%') || payload.startsWith('{'))) {
-                // Ristoranti, Spiagge, Prodotti, Sentieri: payload è JSON encoded
-                const parsed = JSON.parse(decodeURIComponent(payload));
-                itemName = window.dbCol(parsed, 'Nome') || window.dbCol(parsed, 'Prodotti') || parsed.nome || '';
-                itemId = String(parsed.id || parsed.poi_id || '');
-            } else {
-                itemId = String(payload || '');
-            }
-        } catch(e) {}
-        reportBtnHtml = `<div class="px-5 pb-4 flex justify-start">${window.renderReportBtn(type, itemId, itemName)}</div>`;
+    if (typeof scheda.onRender === 'function') {
+        setTimeout(() => scheda.onRender(), 50);
     }
 
-    // Content Container: bottom-sheet
-    // Tipi swipabili → altezza fissa 92vh per evitare "saltelli" durante lo swipe
-    // Altri tipi → altezza dinamica che si adatta al contenuto
-    const _swipeableForHeight = ['ristorante','restaurant','product','Vini','wine','attrazione','Attrazioni','Spiagge','sentieroInfo'];
-    const isSwipeable = _swipeableForHeight.includes(type);
-    const heightClasses = isSwipeable
-        ? 'h-[92vh] h-[92dvh]'                    // fisso: catalogo sfogliabile
-        : 'max-h-[85vh] max-h-[85dvh]';           // dinamico: si adatta al contenuto
-
-    let modalClass = content.class || `modal-sheet bg-white w-full max-w-md rounded-t-[1.75rem] md:rounded-[2rem] shadow-2xl overflow-hidden relative overflow-y-auto ${heightClasses}`;
-    if (!modalClass.includes('modal-sheet')) modalClass = 'modal-sheet ' + modalClass;
-
-    const _closeLabel = (window.t ? window.t('close_label') : 'Close');
-    
-    modal.innerHTML = `
-    <div class="${modalClass} modal-sheet-enter transform transition-all scale-100">
-        <button class="absolute top-3 right-4 z-20 w-9 h-9 bg-slate-100/90 backdrop-blur rounded-full flex items-center justify-center text-slate-500 shadow-sm active:scale-90 transition-transform cursor-pointer touch-manipulation" onclick="window._dismissModal(this.closest('.fixed'))" aria-label="${_closeLabel}">
-            <span class="material-icons" style="font-size:18px;">close</span>
-        </button>
-        ${content.html}
-        ${reportBtnHtml}
-    </div>`;
-
-    if (content.onRender && typeof content.onRender === 'function') {
-        setTimeout(() => content.onRender(), 50);
-    }
-
-    // ── MODAL SWIPER: attacca navigazione swipe se siamo in una lista ──
-    const _swipeableTypes = ['ristorante','restaurant','product','Vini','wine','attrazione','Attrazioni','Spiagge','sentieroInfo'];
-    console.log('[ModalSwiper] type:', type, '| in swipeableTypes:', _swipeableTypes.includes(type), '| filteredList length:', window._currentFilteredList?.length);
-    if (_swipeableTypes.includes(type) && window._currentFilteredList?.length > 1) {
-        const list = window._currentFilteredList;
-
-        // Trova l'indice dell'item corrente nella lista filtrata
-        let foundIdx = -1;
-
-        if (['Vini','wine'].includes(type)) {
-            // Payload = ID diretto (stringa)
-            foundIdx = list.findIndex(it => String(it.id ?? it.ID ?? '') === String(payload));
-
-        } else if (['attrazione','Attrazioni'].includes(type)) {
-            // Payload = POI_ID o id diretto (stringa)
-            foundIdx = list.findIndex(it => String(it.POI_ID ?? it.id ?? '') === String(payload));
-
-        } else {
-            // Ristoranti, Spiagge, Prodotti, Sentieri: payload = JSON encoded dell'intero oggetto
-            let parsedPayload = null;
-            try { parsedPayload = JSON.parse(decodeURIComponent(payload)); } catch(e) { /* payload non decodificabile */ }
-
-            if (parsedPayload) {
-                // Strategia 1: match per id numerico/stringa
-                const pId = parsedPayload.id ?? parsedPayload.poi_id ?? null;
-                if (pId != null) {
-                    foundIdx = list.findIndex(it => {
-                        const itId = it.id ?? it.poi_id ?? null;
-                        return itId != null && String(itId) === String(pId);
-                    });
-                }
-
-                // Strategia 2 (fallback): match per Nome IT — gli id potrebbero non esistere nella tabella Prodotti
-                if (foundIdx === -1) {
-                    const pNome = window.valIT(parsedPayload, 'Nome') || window.valIT(parsedPayload, 'Prodotti') || '';
-                    if (pNome) {
-                        foundIdx = list.findIndex(it => {
-                            const itNome = window.valIT(it, 'Nome') || window.valIT(it, 'Prodotti') || '';
-                            return itNome && itNome === pNome;
-                        });
-                    }
-                }
-            }
-        }
-
-        if (foundIdx >= 0) {
-            console.log('[ModalSwiper] ✅ Attached at index', foundIdx, '/', list.length);
-            setTimeout(() => {
-                window._attachModalSwiper(modal, list, foundIdx, type);
-            }, 100);
-        } else {
-            console.warn('[ModalSwiper] ❌ Item not found in list. type:', type, '| payload (first 100):', String(payload).substring(0, 100), '| list[0] sample:', JSON.stringify(list[0]).substring(0, 100));
-        }
+    // ── MODAL SWIPER: se la scheda viene da una lista, si sfoglia con frecce e swipe ──
+    // Si confrontano codice e nome: i codici (P01…) si ripetono tra tabelle diverse.
+    const riga = item || _rigaDi(payload);
+    if (_SCHEDE.includes(type) && riga) {
+        const list = window._currentFilteredList || [];
+        const idx  = list.findIndex(r => _codiceDi(r) === _codiceDi(riga) && _nomeDi(r, window.valIT) === _nomeDi(riga, window.valIT));
+        if (idx >= 0) window._attachModalSwiper(modal, list, idx, type);
     }
 };
 
@@ -541,6 +405,10 @@ window.openModal = async function(type, payload) {
 //    data-logic.js → window.t() per le etichette tradotte
 //    app.js Sezione 13 → toggleGPS() per il tracking GPS sulla mappa
 // ───────────────────────────────────────────────────────────────────────
+// Bottoni in fondo alla traccia GPS. Usata anche da toggleGPS() in app.js
+window._techBtn = (tono) => 'flex-1 min-w-0 h-12 rounded-2xl px-2 text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-transform '
+    + { sabbia: 'bg-sand text-ink', terra: 'bg-terra text-white', ink: 'bg-ink text-sand', attesa: 'bg-ct-yellow text-ink' }[tono];
+
 window.openTechMap = function(safeObj) {
     try {
         const s = JSON.parse(decodeURIComponent(safeObj));
@@ -556,114 +424,56 @@ window.openTechMap = function(safeObj) {
         
         const mapContainerId = 'tech-map-canvas-' + Math.floor(Math.random() * 10000);
 
+        const { nome, via } = window._trailNome(s);
+        const dato = (icon, valore, unita, chiave) => `
+                        <div class="rounded-2xl bg-sand p-3 min-w-0">
+                            <dt class="flex items-center gap-1 text-xs text-ink/70"><span class="material-icons text-sm text-olive" aria-hidden="true">${icon}</span><span class="truncate">${window.t(chiave)}</span></dt>
+                            <dd class="mt-0.5 font-serif text-xl font-semibold text-ink">${valore}<span class="ml-0.5 font-sans text-xs font-medium text-ink/60">${unita}</span></dd>
+                        </div>`;
+
         const modalHtml = `
-            <div class="tech-container bg-slate-50 w-full h-full md:max-w-xl md:h-[90vh] md:rounded-[2rem] flex flex-col relative overflow-hidden shadow-2xl">
-                
-                <div class="relative w-full h-[45vh] min-h-[300px] shrink-0 z-0">
-                    <button onclick="closeModal()" class="absolute top-4 right-4 z-[400] w-10 h-10 bg-white/90 backdrop-blur rounded-full flex items-center justify-center text-slate-800 shadow-sm active:scale-90 transition-transform"
-                            aria-label="${window.t ? window.t('close_label') : 'Close'}">
-                        <span class="material-icons text-xl">close</span>
+            <div class="bg-white w-full h-full md:max-w-5xl md:h-[min(720px,90vh)] md:rounded-[24px] flex flex-col md:flex-row relative overflow-hidden shadow-lift">
+
+                <div class="tech-map z-0">
+                    <button onclick="closeModal()" class="absolute top-3 right-3 z-[500] w-11 h-11 bg-white/95 rounded-full flex items-center justify-center text-ink shadow-card active:scale-90 transition-transform"
+                            aria-label="${window.t('close_label')}">
+                        <span class="material-icons text-xl" aria-hidden="true">close</span>
                     </button>
-                    <div class="absolute top-4 left-4 z-[400] bg-white/90 backdrop-blur px-3 py-1.5 rounded-xl shadow-sm text-xs font-bold text-slate-700 flex items-center gap-1">
-                        <span class="material-icons text-sm text-ct-green">map</span> ${window.t('gps_track')}
-                    </div>
-                    
-                    <div id="${mapContainerId}" class="w-full h-full bg-slate-200"></div>
+                    <div id="${mapContainerId}" class="bg-olive/10" style="position:absolute; inset:0;"></div>
                 </div>
 
-                <div class="tech-scroll-wrapper flex-1 overflow-y-auto bg-slate-50 relative z-10 -mt-5 rounded-t-[1.5rem] flex flex-col">
-                    
-                    <div class="w-full flex justify-center pt-3 pb-1 bg-white rounded-t-[1.5rem]">
-                        <div class="w-12 h-1.5 bg-slate-200 rounded-full"></div>
+                <div class="flex-1 min-h-0 flex flex-col md:max-w-sm md:border-l md:border-ink/10">
+                    <div class="tech-scroll-wrapper flex-1 min-h-0 overflow-y-auto p-5">
+                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-terra">${window.t('gps_track')}</p>
+                        <h2 class="mt-1 font-serif text-2xl font-semibold leading-tight text-ink">${window.escapeHtml(nome)}${via ? ` <span class="italic text-ink/70">(${window.escapeHtml(via)})</span>` : ''}</h2>
+                        <dl class="mt-4 grid grid-cols-2 gap-2">
+                            ${dato('straighten', dist, 'km', 'distance')}${dato('schedule', dur, 'min', 'duration')}
+                            ${dato('trending_up', d_plus, 'm', 'ascent')}${dato('trending_down', d_minus, 'm', 'descent')}
+                            ${dato('keyboard_arrow_up', alt_max, 'm', 'alt_max')}${dato('keyboard_arrow_down', alt_min, 'm', 'alt_min')}
+                        </dl>
+                        <div id="elevation-div" class="hidden mt-4 p-2 rounded-2xl border border-ink/10 h-[180px]"></div>
                     </div>
 
-                    <div class="bg-white p-5 px-6 shadow-sm border-b border-slate-100">
-                        <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">${window.t('tech_data')}</h3>
-
-                        <!-- Riga 1: Distanza + Durata -->
-                        <div class="grid grid-cols-2 gap-3 mb-3">
-                            <div class="flex flex-col items-center justify-center text-center bg-slate-50 rounded-2xl py-4 border border-slate-100">
-                                <span class="material-icons text-slate-300 text-lg mb-1">straighten</span>
-                                <div class="text-xl font-bold text-slate-700 leading-none">${dist}<span class="text-[11px] text-slate-400 font-normal ml-0.5">km</span></div>
-                                <div class="text-[11px] uppercase font-bold text-slate-400 mt-1.5">${window.t("distance")}</div>
-                            </div>
-                            <div class="flex flex-col items-center justify-center text-center bg-slate-50 rounded-2xl py-4 border border-slate-100">
-                                <span class="material-icons text-slate-300 text-lg mb-1">schedule</span>
-                                <div class="text-xl font-bold text-slate-700 leading-none">${dur}<span class="text-[11px] text-slate-400 font-normal ml-0.5">min</span></div>
-                                <div class="text-[11px] uppercase font-bold text-slate-400 mt-1.5">${window.t("duration")}</div>
-                            </div>
-                        </div>
-
-                        <!-- Riga 2: Dislivello + / − (coppia) -->
-                        <div class="rounded-2xl border border-slate-100 overflow-hidden mb-3">
-                            <div class="flex items-center gap-1.5 px-4 pt-3 pb-1">
-                                <span class="material-icons text-slate-300 text-sm">show_chart</span>
-                                <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">${window.t('elevation_gain')}</span>
-                            </div>
-                            <div class="grid grid-cols-2 divide-x divide-slate-100">
-                                <div class="flex flex-col items-center justify-center text-center py-3">
-                                    <span class="material-icons text-red-300 text-lg mb-1">trending_up</span>
-                                    <div class="text-xl font-bold text-slate-700 leading-none">${d_plus}<span class="text-[11px] text-slate-400 font-normal ml-0.5">m</span></div>
-                                    <div class="text-[11px] uppercase font-bold text-red-400 mt-1.5">${window.t('ascent')}</div>
-                                </div>
-                                <div class="flex flex-col items-center justify-center text-center py-3">
-                                    <span class="material-icons text-emerald-400 text-lg mb-1">trending_down</span>
-                                    <div class="text-xl font-bold text-slate-700 leading-none">${d_minus}<span class="text-[11px] text-slate-400 font-normal ml-0.5">m</span></div>
-                                    <div class="text-[11px] uppercase font-bold text-emerald-500 mt-1.5">${window.t('descent')}</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Riga 3: Altitudine Max / Min (coppia) -->
-                        <div class="rounded-2xl border border-slate-100 overflow-hidden">
-                            <div class="flex items-center gap-1.5 px-4 pt-3 pb-1">
-                                <span class="material-icons text-slate-300 text-sm">terrain</span>
-                                <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">${window.t('altitude')}</span>
-                            </div>
-                            <div class="grid grid-cols-2 divide-x divide-slate-100">
-                                <div class="flex flex-col items-center justify-center text-center py-3">
-                                    <span class="material-icons text-slate-300 text-lg mb-1">keyboard_arrow_up</span>
-                                    <div class="text-xl font-bold text-slate-700 leading-none">${alt_max}<span class="text-[11px] text-slate-400 font-normal ml-0.5">m</span></div>
-                                    <div class="text-[11px] uppercase font-bold text-slate-400 mt-1.5">${window.t('alt_max')}</div>
-                                </div>
-                                <div class="flex flex-col items-center justify-center text-center py-3">
-                                    <span class="material-icons text-slate-300 text-lg mb-1">keyboard_arrow_down</span>
-                                    <div class="text-xl font-bold text-slate-700 leading-none">${alt_min}<span class="text-[11px] text-slate-400 font-normal ml-0.5">m</span></div>
-                                    <div class="text-[11px] uppercase font-bold text-slate-400 mt-1.5">${window.t('alt_min')}</div>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="shrink-0 flex gap-2 border-t border-ink/10 p-3" style="padding-bottom:max(12px, env(safe-area-inset-bottom));">
+                        <button class="${window._techBtn('sabbia')}" onclick="window.downloadGPX('${gpxUrl}')">
+                            <span class="material-icons text-sm">download</span> GPX
+                        </button>
+                        <button id="btn-toggle-ele" class="${window._techBtn('sabbia')}" onclick="toggleElevationChart()">
+                            <span class="material-icons text-sm">show_chart</span> ${window.t('chart_label')}
+                        </button>
+                        <button id="btn-gps" class="${window._techBtn('terra')}" onclick="window.toggleGPS()">
+                            <span class="material-icons text-sm">my_location</span> GPS
+                        </button>
                     </div>
-
-                    <div id="elevation-div" class="hidden bg-white mx-4 mt-4 p-2 rounded-2xl shadow-sm border border-slate-100 h-[180px]"></div>
                 </div>
-
-                <div class="p-4 bg-white border-t border-slate-100 flex gap-2 z-[200] shrink-0">
-                    <button class="flex-1 py-3 bg-slate-50 text-slate-600 border border-slate-200 rounded-xl font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform" onclick="window.downloadGPX('${gpxUrl}')">
-                        <span class="material-icons text-sm">download</span> GPX
-                    </button>
-                    <button id="btn-gps" class="flex-1 py-3 bg-sky-50 text-sky-600 border border-sky-200 rounded-xl font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform" onclick="window.toggleGPS()">
-                        <span class="material-icons text-sm">my_location</span> GPS
-                    </button>
-                    <button id="btn-toggle-ele" class="flex-1 py-3 bg-emerald-50 text-emerald-600 border border-emerald-200 rounded-xl font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform" onclick="toggleElevationChart()">
-                        <span class="material-icons text-sm">show_chart</span> ${window.t('chart_label') || 'Chart'}
-                    </button>
-                </div>
-
             </div>
         `;
 
         let modalOverlay = document.createElement('div');
         modalOverlay.id = 'tech-modal-overlay';
-        modalOverlay.className = 'fixed inset-0 z-[200] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-0 md:p-6 animate-fade';
+        modalOverlay.className = 'fixed inset-0 z-[200] bg-ink/70 backdrop-blur-sm flex items-center justify-center p-0 md:p-6 animate-fade';
         modalOverlay.setAttribute('role', 'dialog');
         modalOverlay.setAttribute('aria-modal', 'true');
-        // h-[45vh] nella mappa interna usa inline style per supportare dvh con fallback vh
-        modalOverlay.querySelector && setTimeout(() => {
-            const mapSection = modalOverlay.querySelector('.relative.w-full.shrink-0');
-            if (mapSection) { mapSection.style.height = '45vh'; mapSection.style.height = '45dvh'; }
-        }, 0);
-        
         modalOverlay.innerHTML = modalHtml;
         document.body.appendChild(modalOverlay);
 
@@ -684,7 +494,7 @@ window.toggleElevationChart = function() {
         elDiv.classList.remove('hidden');
         
         btn.innerHTML = '<span class="material-icons text-sm">close</span> ' + (window.t('close_label') || 'Chiudi');
-        btn.className = "flex-1 py-3 bg-red-50 text-red-600 rounded-xl font-bold flex items-center justify-center gap-2 active:scale-95 border border-red-100";
+        btn.className = window._techBtn('ink');
         
         if (window.currentMap) {
             setTimeout(() => { window.currentMap.invalidateSize(); }, 100);
@@ -699,7 +509,7 @@ window.toggleElevationChart = function() {
         elDiv.classList.add('hidden');
         
         btn.innerHTML = '<span class="material-icons text-sm">show_chart</span> ' + (window.t('chart_label') || 'Grafico');
-        btn.className = "flex-1 py-3 bg-primary text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-primary/30 active:scale-95";
+        btn.className = window._techBtn('sabbia');
         
         if (window.currentMap) {
             setTimeout(() => { window.currentMap.invalidateSize(); }, 50);
