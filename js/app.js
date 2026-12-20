@@ -1377,6 +1377,18 @@ window.renderServicesGrid = async function() {
             <span class="material-icons text-slate-300 text-xl svc-chevron">chevron_right</span>
         </div>
 
+        <div class="bg-white rounded-2xl flex items-center gap-4 p-4 cursor-pointer touch-manipulation svc-raised-flat"
+             style="animation-delay:2.7s;"
+             onclick="renderAlloggi()">
+            <div class="w-12 h-12 rounded-2xl bg-ct-terracotta flex items-center justify-center shrink-0 shadow-sm">
+                <span class="material-icons text-xl text-white">bed</span>
+            </div>
+            <div class="flex-1 min-w-0">
+                <h3 class="font-serif font-bold text-primary text-base leading-tight">${window.alloggiTitolo()}</h3>
+            </div>
+            <span class="material-icons text-slate-300 text-xl svc-chevron">chevron_right</span>
+        </div>
+
         <div class="grid grid-cols-2 gap-3 mb-4">
             <div class="relative rounded-2xl overflow-hidden cursor-pointer touch-manipulation svc-raised flex flex-col justify-between p-4"
                  style="height:140px; animation-delay:3s;" onclick="window.switchView('ct_card')">

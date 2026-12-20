@@ -36,7 +36,7 @@
 //     - LegalBlink (cookie consent) → script di terze parti
 // ═══════════════════════════════════════════════════════════════════════════
 
-const APP_VERSION  = 'v13';
+const APP_VERSION  = 'v14';
 const STATIC_CACHE = `five2go-static-${APP_VERSION}`;
 const CDN_CACHE    = `five2go-cdn-${APP_VERSION}`;
 const IMAGE_CACHE  = `five2go-images-${APP_VERSION}`;
@@ -59,6 +59,8 @@ const STATIC_ASSETS = [
     './manifest.json',
     './icons/icon-192.png',
     './icons/icon-512.png',
+    './icons/alloggio-ca-della-valletta.svg',
+    './icons/alloggio-ca-de-carme.svg',
     './js/data-logic.js',
     './js/ui-renderers.js',
     './js/legal-render.js',
@@ -66,6 +68,7 @@ const STATIC_ASSETS = [
     './js/ui-modal.js',
     './js/ui-map.js',
     './js/features.js',
+    './js/alloggi.js',
     './js/app.js',
     './js/analytics.js',
 ];

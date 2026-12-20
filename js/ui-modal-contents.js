@@ -75,6 +75,10 @@ window.getModalContent = function(type, payload, item) {
             ${_sheetActions(item.lat_ri, item.long_ri, 'ristorante', item.Numero || item.Telefono)}
         </div>`;
         }
+    // --- ALLOGGI (dati e HTML in alloggi.js) ---
+    else if (type === 'alloggio') {
+        contentHtml = window.alloggioSheetHtml(payload);
+    }
     // --- PRODOTTI ---
     else if (type === 'product') {
         const p = JSON.parse(decodeURIComponent(payload));

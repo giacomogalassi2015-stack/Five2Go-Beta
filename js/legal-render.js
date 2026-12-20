@@ -1,5 +1,6 @@
 // === RENDER PAGINA LEGALE ===
-window.renderLegalPage = function() {
+// sezione 'trasparenza': arrivo da "I nostri alloggi" → apre su quel punto, e la freccia torna lì
+window.renderLegalPage = function(sezione) {
     const targetEl = document.getElementById('app-content');
     if (!targetEl) return;
 
@@ -26,7 +27,7 @@ window.renderLegalPage = function() {
 
     const contentText = {
         it: {
-            title: "Note Legali", subtitle: "Termini di Utilizzo · Versione 2.0 · Gennaio 2026",
+            title: "Note Legali", subtitle: "Termini di Utilizzo · Versione 2.1 · Dicembre 2026",
             intro: "Scaricando, installando o utilizzando l'applicazione <strong>«Five2Go»</strong> (di seguito «l'App»), l'utente dichiara di aver letto, compreso e accettato integralmente le seguenti condizioni. L'utilizzo dell'App costituisce accettazione espressa ai sensi degli artt. 1326 e 1327 c.c.",
             s1_label: "Informazioni Generali",
             p1_title: "1. Natura Non Ufficiale e Indipendente",
@@ -39,6 +40,8 @@ window.renderLegalPage = function() {
             s3_label: "Servizi e Terze Parti",
             p4_title: "4. Trasporti, Orari e Servizi Terzi",
             p4_body: "Gli orari di trasporto sono aggregati da fonti pubbliche e soggetti a variazioni senza preavviso. L'App può contenere link a piattaforme terze (es. acquisto biglietti). L'Autore <strong>non è un intermediario di vendita</strong>, non gestisce pagamenti, non è responsabile per errori, mancati rimborsi o disservizi su piattaforme esterne.",
+            tr_title: "Informazioni e trasparenza",
+            tr_body: "Five2Go è una guida informativa nata per aiutare gli ospiti a muoversi e orientarsi alle Cinque Terre. Le informazioni sono indicative e possono cambiare: verifica sempre orari, prezzi e condizioni presso le fonti ufficiali o i diretti interessati.<br><br>Gli alloggi della sezione «I nostri alloggi» sono gestiti, ciascuno in autonomia, dai titolari delle rispettive strutture ricettive, collegati al progetto editoriale di Five2Go. La loro presenza ha quindi carattere promozionale e non è una selezione né un confronto tra le strutture della zona.<br><br>Five2Go non gestisce prenotazioni né pagamenti: disponibilità, prezzi e condizioni si concordano direttamente con la struttura, che ne è l’unica responsabile.",
             s4_label: "Proprietà Intellettuale",
             p5_title: "5. Proprietà Intellettuale e Copyright",
             p5_body: "Il codice sorgente, il design, il marchio e logo «Five2Go», i testi originali e le selezioni di dati costituiscono opere dell'ingegno protette ai sensi della L. 633/1941 (Legge sul Diritto d'Autore) e del Reg. (UE) 2019/1150.<br><br><strong>È espressamente vietato, senza preventivo consenso scritto dell'Autore:</strong><br>• Copiare, riprodurre, distribuire o rivendere il codice sorgente;<br>• Effettuare scraping, crawling o raccolta automatizzata di dati;<br>• Creare opere derivate, fork pubblici o applicazioni concorrenti;<br>• Utilizzare il marchio «Five2Go» o il logo in contesti non autorizzati.<br><br>La violazione espone il trasgressore a responsabilità civile e penale (artt. 171 ss. L. 633/1941). Per richieste di licenza: <a href='mailto:five2go.info@gmail.com' class='text-ct-terracotta underline font-bold'>five2go.info@gmail.com</a>",
@@ -53,10 +56,10 @@ window.renderLegalPage = function() {
             p9_body: "I presenti Termini sono regolati dalla legge italiana. Per qualsiasi controversia sarà competente in via esclusiva il Foro di residenza dell'Autore, fatti salvi i fori inderogabili a tutela del consumatore. In caso di discordanza tra versioni linguistiche, fa fede la versione in lingua <strong>italiana</strong>.",
             lbl_doc: "Documenti", lbl_privacy: "Privacy Policy", lbl_cookie: "Cookie Policy",
             lbl_consent: "Gestisci Consenso Cookie", lbl_contact: "Contatti",
-            footer_rights: "Tutti i diritti riservati.", last_update: "Versione 2.0 · Ultimo aggiornamento: Gennaio 2026"
+            footer_rights: "Tutti i diritti riservati.", last_update: "Versione 2.1 · Ultimo aggiornamento: Dicembre 2026"
         },
         en: {
-            title: "Legal Notice", subtitle: "Terms of Use · Version 2.0 · January 2026",
+            title: "Legal Notice", subtitle: "Terms of Use · Version 2.1 · December 2026",
             intro: "By downloading, installing or using <strong>«Five2Go»</strong> (hereinafter «the App»), the user declares to have read, understood and fully accepted the following conditions. Use of the App constitutes express acceptance under applicable contract law.",
             s1_label: "General Information",
             p1_title: "1. Non-Official and Independent Nature",
@@ -69,6 +72,8 @@ window.renderLegalPage = function() {
             s3_label: "Services & Third Parties",
             p4_title: "4. Transport, Schedules and Third-Party Services",
             p4_body: "Transport schedules are aggregated from public sources and subject to change without notice. The App may contain links to third-party platforms (e.g. ticket purchases). The Author <strong>is not a sales intermediary</strong>, does not process payments, and is not liable for errors, refund failures or service disruptions on external platforms.",
+            tr_title: "Information and transparency",
+            tr_body: "Five2Go is an information guide created to help guests get around the Cinque Terre. The information is indicative and may change: always check times, prices and conditions with official sources or the providers concerned.<br><br>The accommodation in the “Our places to stay” section is run independently by the owners of each property, who are connected with the Five2Go editorial project. It is therefore shown here for promotional purposes and is not a selection or comparison of the properties in the area.<br><br>Five2Go does not handle bookings or payments: availability, prices and conditions are agreed directly with the property, which is solely responsible for them.",
             s4_label: "Intellectual Property",
             p5_title: "5. Intellectual Property and Copyright",
             p5_body: "The source code, design, the «Five2Go» trademark and logo, original texts and data selections are protected under Italian Law No. 633/1941 (Copyright Act) and EU Regulation 2019/1150.<br><br><strong>Without prior written consent of the Author, it is strictly prohibited to:</strong><br>• Copy, reproduce, distribute or resell the source code;<br>• Perform scraping, crawling or automated data collection;<br>• Create derivative works, public forks or competing applications;<br>• Use the «Five2Go» trademark or logo in unauthorised contexts.<br><br>Violations expose the infringer to civil and criminal liability. Licensing enquiries: <a href='mailto:five2go.info@gmail.com' class='text-ct-terracotta underline font-bold'>five2go.info@gmail.com</a>",
@@ -83,10 +88,10 @@ window.renderLegalPage = function() {
             p9_body: "These Terms are governed by Italian law. Any dispute shall be subject to the exclusive jurisdiction of the court of the Author's place of residence, except where mandatory consumer protection laws provide otherwise. In case of discrepancy between language versions, the <strong>Italian version</strong> shall prevail.",
             lbl_doc: "Documents", lbl_privacy: "Privacy Policy", lbl_cookie: "Cookie Policy",
             lbl_consent: "Manage Cookie Consent", lbl_contact: "Contact",
-            footer_rights: "All rights reserved.", last_update: "Version 2.0 · Last updated: January 2026"
+            footer_rights: "All rights reserved.", last_update: "Version 2.1 · Last updated: December 2026"
         },
         es: {
-            title: "Aviso Legal", subtitle: "Términos de Uso · Versión 2.0 · Enero 2026",
+            title: "Aviso Legal", subtitle: "Términos de Uso · Versión 2.1 · Diciembre 2026",
             intro: "Al descargar, instalar o utilizar <strong>«Five2Go»</strong>, el usuario declara haber leído, comprendido y aceptado íntegramente las siguientes condiciones.",
             s1_label: "Información General",
             p1_title: "1. Naturaleza No Oficial e Independiente",
@@ -99,6 +104,8 @@ window.renderLegalPage = function() {
             s3_label: "Servicios y Terceros",
             p4_title: "4. Transporte, Horarios y Servicios de Terceros",
             p4_body: "Los horarios son agregados de fuentes públicas y sujetos a cambios. El Autor <strong>no es intermediario de ventas</strong> y no es responsable de errores en plataformas externas.",
+            tr_title: "Información y transparencia",
+            tr_body: "Five2Go es una guía informativa creada para ayudar a los huéspedes a moverse y orientarse en Cinque Terre. La información es orientativa y puede cambiar: comprueba siempre horarios, precios y condiciones en las fuentes oficiales o con los responsables de cada servicio.<br><br>Los alojamientos de la sección «Nuestros alojamientos» están gestionados, cada uno de forma independiente, por los titulares de los respectivos establecimientos, vinculados al proyecto editorial de Five2Go. Por ello, su presencia tiene carácter promocional y no es una selección ni una comparación de los alojamientos de la zona.<br><br>Five2Go no gestiona reservas ni pagos: la disponibilidad, los precios y las condiciones se acuerdan directamente con el alojamiento, que es el único responsable.",
             s4_label: "Propiedad Intelectual",
             p5_title: "5. Propiedad Intelectual y Copyright",
             p5_body: "El código, diseño, marca y textos de «Five2Go» están protegidos por la ley italiana e internacional.<br><br><strong>Sin autorización escrita previa, está prohibido:</strong><br>• Copiar o redistribuir el código;<br>• Realizar scraping de datos;<br>• Crear aplicaciones derivadas o competidoras;<br>• Usar la marca sin autorización.<br><br>Consultas: <a href='mailto:five2go.info@gmail.com' class='text-ct-terracotta underline font-bold'>five2go.info@gmail.com</a>",
@@ -109,10 +116,10 @@ window.renderLegalPage = function() {
             p9_title: "9. Ley y Jurisdicción", p9_body: "Rigen la ley italiana y los tribunales de residencia del Autor. En caso de discrepancia, prevalece la <strong>versión italiana</strong>.",
             lbl_doc: "Documentación", lbl_privacy: "Política de Privacidad", lbl_cookie: "Política de Cookies",
             lbl_consent: "Gestionar Consentimiento", lbl_contact: "Contacto",
-            footer_rights: "Todos los derechos reservados.", last_update: "Versión 2.0 · Última actualización: Enero 2026"
+            footer_rights: "Todos los derechos reservados.", last_update: "Versión 2.1 · Última actualización: Diciembre 2026"
         },
         fr: {
-            title: "Mentions Légales", subtitle: "Conditions d'Utilisation · Version 2.0 · Janvier 2026",
+            title: "Mentions Légales", subtitle: "Conditions d'Utilisation · Version 2.1 · Décembre 2026",
             intro: "En téléchargeant, installant ou utilisant <strong>«Five2Go»</strong>, l'utilisateur déclare avoir lu, compris et accepté les conditions suivantes.",
             s1_label: "Informations Générales",
             p1_title: "1. Nature Non Officielle et Indépendante",
@@ -125,6 +132,8 @@ window.renderLegalPage = function() {
             s3_label: "Services et Tiers",
             p4_title: "4. Transports, Horaires et Services Tiers",
             p4_body: "Les horaires peuvent changer. L'Auteur <strong>n'est pas un intermédiaire de vente</strong> et décline toute responsabilité pour les erreurs sur plateformes externes.",
+            tr_title: "Informations et transparence",
+            tr_body: "Five2Go est un guide d’information créé pour aider les visiteurs à se déplacer et à s’orienter dans les Cinque Terre. Les informations sont indicatives et peuvent changer : vérifiez toujours les horaires, les prix et les conditions auprès des sources officielles ou des prestataires concernés.<br><br>Les hébergements de la section « Nos hébergements » sont gérés, chacun de façon indépendante, par les propriétaires des établissements respectifs, liés au projet éditorial de Five2Go. Leur présence a donc un caractère promotionnel et ne constitue ni une sélection ni une comparaison des établissements de la région.<br><br>Five2Go ne gère ni réservations ni paiements : la disponibilité, les prix et les conditions sont convenus directement avec l’établissement, qui en est seul responsable.",
             s4_label: "Propriété Intellectuelle",
             p5_title: "5. Propriété Intellectuelle et Droits d'Auteur",
             p5_body: "Le code, le design et la marque «Five2Go» sont protégés par le droit d'auteur.<br><br><strong>Sans autorisation écrite, il est interdit de :</strong><br>• Copier ou redistribuer le code ;<br>• Effectuer du scraping de données ;<br>• Créer des applications dérivées ;<br>• Utiliser la marque sans autorisation.<br><br>Contact : <a href='mailto:five2go.info@gmail.com' class='text-ct-terracotta underline font-bold'>five2go.info@gmail.com</a>",
@@ -135,10 +144,10 @@ window.renderLegalPage = function() {
             p9_title: "9. Droit Applicable et Juridiction", p9_body: "Le droit italien est applicable. En cas de divergence, la <strong>version italienne</strong> fait foi.",
             lbl_doc: "Documentation", lbl_privacy: "Politique de Confidentialité", lbl_cookie: "Politique Cookies",
             lbl_consent: "Gérer le Consentement", lbl_contact: "Contact",
-            footer_rights: "Tous droits réservés.", last_update: "Version 2.0 · Dernière mise à jour : Janvier 2026"
+            footer_rights: "Tous droits réservés.", last_update: "Version 2.1 · Dernière mise à jour : Décembre 2026"
         },
         de: {
-            title: "Rechtliche Hinweise", subtitle: "Nutzungsbedingungen · Version 2.0 · Januar 2026",
+            title: "Rechtliche Hinweise", subtitle: "Nutzungsbedingungen · Version 2.1 · Dezember 2026",
             intro: "Durch das Herunterladen, Installieren oder Verwenden von <strong>«Five2Go»</strong> erklärt der Nutzer, die folgenden Bedingungen gelesen und akzeptiert zu haben.",
             s1_label: "Allgemeine Informationen",
             p1_title: "1. Inoffizieller und Unabhängiger Charakter",
@@ -151,6 +160,8 @@ window.renderLegalPage = function() {
             s3_label: "Dienste und Dritte",
             p4_title: "4. Verkehr, Fahrpläne und Drittanbieterdienste",
             p4_body: "Fahrpläne können sich ändern. Der Autor <strong>ist kein Vermittler</strong> und haftet nicht für externe Plattformen.",
+            tr_title: "Information und Transparenz",
+            tr_body: "Five2Go ist ein Informationsführer, der Gästen hilft, sich in den Cinque Terre zurechtzufinden. Die Angaben sind unverbindlich und können sich ändern: Bitte prüfen Sie Zeiten, Preise und Bedingungen immer bei den offiziellen Quellen oder den jeweiligen Anbietern.<br><br>Die Unterkünfte im Bereich „Unsere Unterkünfte“ werden jeweils eigenständig von den Inhabern der einzelnen Betriebe geführt, die mit dem redaktionellen Projekt Five2Go verbunden sind. Ihre Darstellung dient daher Werbezwecken und ist weder eine Auswahl noch ein Vergleich der Unterkünfte in der Gegend.<br><br>Five2Go wickelt weder Buchungen noch Zahlungen ab: Verfügbarkeit, Preise und Bedingungen werden direkt mit der Unterkunft vereinbart, die dafür allein verantwortlich ist.",
             s4_label: "Geistiges Eigentum",
             p5_title: "5. Geistiges Eigentum und Urheberrecht",
             p5_body: "Code, Design und die Marke «Five2Go» sind urheberrechtlich geschützt.<br><br><strong>Ohne schriftliche Genehmigung ist verboten:</strong><br>• Kopieren oder Verteilen des Codes;<br>• Web Scraping;<br>• Erstellen konkurrierender Anwendungen;<br>• Nicht autorisierte Markennutzung.<br><br>Lizenzanfragen: <a href='mailto:five2go.info@gmail.com' class='text-ct-terracotta underline font-bold'>five2go.info@gmail.com</a>",
@@ -161,10 +172,10 @@ window.renderLegalPage = function() {
             p9_title: "9. Anwendbares Recht und Gerichtsstand", p9_body: "Es gilt italienisches Recht. Bei Abweichungen gilt die <strong>italienische Version</strong>.",
             lbl_doc: "Dokumente", lbl_privacy: "Datenschutzerklärung", lbl_cookie: "Cookie-Richtlinie",
             lbl_consent: "Einwilligung verwalten", lbl_contact: "Kontakt",
-            footer_rights: "Alle Rechte vorbehalten.", last_update: "Version 2.0 · Letzte Aktualisierung: Januar 2026"
+            footer_rights: "Alle Rechte vorbehalten.", last_update: "Version 2.1 · Letzte Aktualisierung: Dezember 2026"
         },
         zh: {
-            title: "法律声明", subtitle: "使用条款 · 第2.0版 · 2026年1月",
+            title: "法律声明", subtitle: "使用条款 · 第2.1版 · 2026年12月",
             intro: "下载、安装或使用<strong>«Five2Go»</strong>，即表示用户已完全阅读、理解并接受以下条款。",
             s1_label: "基本信息",
             p1_title: "1. 非官方及独立性质",
@@ -177,6 +188,8 @@ window.renderLegalPage = function() {
             s3_label: "服务与第三方",
             p4_title: "4. 交通、时刻表及第三方服务",
             p4_body: "时刻表来自公开来源，可能更改。作者<strong>不是售票中间商</strong>，对外部平台错误不承担责任。",
+            tr_title: "信息与透明度说明",
+            tr_body: "Five2Go 是一份信息指南，旨在帮助客人在五渔村出行和游览。所有信息仅供参考，可能随时变动：请务必向官方渠道或相关服务方核实时间、价格和条件。<br><br>“我们的住宿”栏目所列住宿由各自的业主独立经营，这些业主与 Five2Go 编辑项目有关联。因此，相关展示属于推广性质，并非对当地住宿的评选或比较。<br><br>Five2Go 不处理预订或付款：房态、价格和条件均由客人与住宿方直接商定，并由住宿方独自负责。",
             s4_label: "知识产权",
             p5_title: "5. 知识产权与版权",
             p5_body: "源代码、设计及«Five2Go»商标受意大利著作权法及国际条约保护。<br><br><strong>未经书面授权，严禁：</strong><br>• 复制或分发代码；<br>• 进行数据爬取；<br>• 创建衍生应用；<br>• 擅自使用商标。<br><br>许可咨询：<a href='mailto:five2go.info@gmail.com' class='text-ct-terracotta underline font-bold'>five2go.info@gmail.com</a>",
@@ -187,7 +200,7 @@ window.renderLegalPage = function() {
             p9_title: "9. 适用法律与管辖", p9_body: "受意大利法律管辖。各语言版本存在差异时，以<strong>意大利语版本</strong>为准。",
             lbl_doc: "法律文件", lbl_privacy: "隐私政策", lbl_cookie: "Cookie政策",
             lbl_consent: "管理Cookie许可", lbl_contact: "联系方式",
-            footer_rights: "版权所有。", last_update: "第2.0版 · 最后更新：2026年1月"
+            footer_rights: "版权所有。", last_update: "第2.1版 · 最后更新：2026年12月"
         }
     };
 
@@ -220,7 +233,7 @@ window.renderLegalPage = function() {
 
     targetEl.innerHTML = `
     <div class="flex items-center gap-4 mb-5 animate-fade pt-2">
-        <button onclick="renderServicesGrid()"
+        <button onclick="${sezione ? 'renderAlloggi()' : 'renderServicesGrid()'}"
             class="w-12 h-12 flex items-center justify-center bg-white rounded-full shadow-[0_4px_0_rgb(203,213,225)] border-2 border-slate-200 active:scale-95 active:shadow-none active:translate-y-1 transition-all touch-manipulation shrink-0">
             <span class="material-icons text-slate-700">arrow_back</span>
         </button>
@@ -230,7 +243,7 @@ window.renderLegalPage = function() {
         </div>
     </div>
 
-    <div class="flex flex-col pb-32 animate-pop">
+    <div class="flex flex-col pb-32 ${sezione ? '' : 'animate-pop'}">
 
         <!-- Intro -->
         <div class="bg-ct-sand rounded-2xl px-4 py-4 border border-amber-100/80 flex gap-3 mb-4">
@@ -247,6 +260,7 @@ window.renderLegalPage = function() {
 
         ${pill(t.s3_label)}
         ${card(t.p4_title, t.p4_body)}
+        <div id="legal-trasparenza" class="scroll-mt-4">${card(t.tr_title, t.tr_body)}</div>
 
         ${pill(t.s4_label)}
         ${card(t.p5_title, t.p5_body)}
@@ -290,4 +304,15 @@ window.renderLegalPage = function() {
         </div>
 
     </div>`;
+
+    // Tailwind crea gli stili un attimo dopo l'HTML e il testo si sposta: per 1 secondo,
+    // o finché l'utente non tocca, si resta agganciati al punto. (animate-pop falserebbe la misura)
+    const punto = sezione && document.getElementById('legal-' + sezione);
+    if (punto) {
+        const aggancio = new ResizeObserver(() => punto.scrollIntoView());
+        const stop = () => aggancio.disconnect();
+        aggancio.observe(punto.parentElement);
+        ['touchstart', 'wheel', 'keydown'].forEach(ev => targetEl.addEventListener(ev, stop, { once: true, passive: true }));
+        setTimeout(stop, 1000);
+    }
 };
