@@ -2188,9 +2188,9 @@ function _dismissGeoBanner() {
 //
 //  Componenti:
 //    - FAB: bottone rotondo in basso a sinistra (immagine statica Cloudinary)
-//    - Lottie: animazione che parte al primo tap (caricata lazy)
+//    - Lottie: animazione su Chicco al tap, 3 giri (caricata lazy)
 //    - Speech bubble: messaggio di benvenuto (primo accesso / fascia oraria)
-//    - Card meteo: pannello con temperatura, umidità, stato mare + consiglio
+//    - Fumetto meteo: sopra Chicco, con temperatura, umidità, stato mare + consiglio
 //
 //  Logica bubble:
 //    - Prima visita IN ASSOLUTO (localStorage 'f2g_chicco_ever') → benvenuto caloroso
@@ -2286,122 +2286,98 @@ async function _loadChiccoLottie() {
     }
 }
 
+// Chicco resta al suo posto e "parla": la Lottie gira su di lui (3 giri, poi
+// torna l'immagine statica) e il meteo esce da un fumetto sopra di lui.
+// Si chiude toccando Chicco, la X, fuori dal fumetto o con Esc.
+function _chiccoOnOutside(e) {
+    if (e.target.closest('#chicco-weather-bubble, #chicco-fab-wrap, #chicco-bubble')) return;
+    window._closeChiccoCard();
+}
+// Nella curiosità niente emoji: le icone restano solo nel meteo
+const _chiccoSenzaIcone = (t) => String(t).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/\s{2,}/g, ' ').trim();
+function _chiccoOnKey(e) { if (e.key === 'Escape') window._closeChiccoCard(); }
+
+function _stopChiccoTalk() {
+    if (_chiccoCardAnim) { try { _chiccoCardAnim.destroy(); } catch(e) {} _chiccoCardAnim = null; }
+    document.getElementById('chicco-fab-lottie')?.remove();
+    const img = document.getElementById('chicco-fab-static');
+    if (img) img.style.visibility = '';
+    document.getElementById('chicco-fab-wrap')?.classList.remove('chicco-talking');
+}
+
 window.toggleChicco = async function() {
-    if (document.getElementById('chicco-weather-card')) { window._closeChiccoCard(); return; }
+    if (document.getElementById('chicco-weather-bubble')) { window._closeChiccoCard(); return; }
 
-    // Dismiss la bubble se presente
     _dismissChiccoBubble();
-
     window._haptic?.(10);
 
-    // ── Animate FAB out: shrink + fade verso la posizione della card ──
     const fabWrap = document.getElementById('chicco-fab-wrap');
-    if (fabWrap) {
-        fabWrap.style.transition = 'transform 0.3s cubic-bezier(0.4,0,0.2,1), opacity 0.25s ease';
-        fabWrap.style.transform  = 'scale(0.3) translateY(-30px)';
-        fabWrap.style.opacity    = '0';
-        fabWrap.style.pointerEvents = 'none';
-    }
+    const fabBtn  = document.getElementById('chicco-fab-btn');
+    fabWrap?.classList.add('chicco-talking');
+    fabBtn?.setAttribute('aria-expanded', 'true');
 
-    const lottieData = await _loadChiccoLottie();
-
-    const card = document.createElement('div');
-    card.id = 'chicco-weather-card';
-    card.className = 'chicco-card';
-    card.innerHTML = `
-        <button class="chicco-card-close" onclick="window._closeChiccoCard()">
-            <span class="material-icons" style="font-size:16px;">close</span>
+    const bubble = document.createElement('div');
+    bubble.id = 'chicco-weather-bubble';
+    bubble.className = 'chicco-wbubble';
+    bubble.setAttribute('role', 'status');
+    bubble.setAttribute('aria-live', 'polite');
+    bubble.innerHTML = `
+        <button class="chicco-wbubble-close" onclick="window._closeChiccoCard()" aria-label="${window.t?.('map_close') || 'Chiudi'}">
+            <span class="material-icons">close</span>
         </button>
-        <div class="chicco-card-header">
-            <div style="position:relative;width:52px;height:52px;">
-                <div id="chicco-card-anim" style="width:100%;height:100%;"></div>
-                <img id="chicco-card-static-fallback" src="${CHICCO_STATIC_URL}"
-                     style="width:100%;height:100%;object-fit:contain;position:absolute;top:0;left:0;display:none;transform:scale(1.02);" alt="Chicco">
-            </div>
-            <div>
-                <div style="font-size:13px;font-weight:800;color:#264653;text-transform:uppercase;letter-spacing:0.08em;">Cinque Terre</div>
-                <div style="font-size:11px;color:#94a3b8;font-weight:600;">Live Weather</div>
-            </div>
-        </div>
-        <div id="chicco-card-body" class="chicco-card-weather">
-            <div style="display:flex;align-items:center;gap:8px;color:#94a3b8;">
-                <span class="material-icons spin" style="font-size:18px;">sync</span>
-                <span style="font-size:13px;font-weight:600;">${window.t?.('loading') || 'Loading...'}</span>
-            </div>
+        <div id="chicco-wbubble-body" class="chicco-wbubble-body">
+            <div class="chicco-wbubble-loading" aria-label="${window.t?.('loading') || 'Loading...'}"><span></span><span></span><span></span></div>
         </div>`;
-    document.body.appendChild(card);
+    document.body.appendChild(bubble);
 
-    const animContainer    = document.getElementById('chicco-card-anim');
-    const staticFallback   = document.getElementById('chicco-card-static-fallback');
+    // Il tocco che ha aperto il fumetto non deve chiuderlo subito
+    setTimeout(() => {
+        if (!document.getElementById('chicco-weather-bubble')) return;
+        document.addEventListener('click', _chiccoOnOutside, true);
+        document.addEventListener('keydown', _chiccoOnKey);
+    }, 0);
 
-    if (lottieData && animContainer && window.lottie) {
+    // Lottie su Chicco (se il movimento non è ridotto)
+    const ridotto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const lottieData = ridotto ? null : await _loadChiccoLottie();
+    if (lottieData && window.lottie && fabBtn && document.getElementById('chicco-weather-bubble')) {
+        const box = document.createElement('div');
+        box.id = 'chicco-fab-lottie';
+        box.className = 'chicco-fab-lottie';
+        fabBtn.appendChild(box);
+        const img = document.getElementById('chicco-fab-static');
+        if (img) img.style.visibility = 'hidden';
         _chiccoCardAnim = window.lottie.loadAnimation({
-            container: animContainer, renderer: 'svg', loop: true, autoplay: true, animationData: lottieData,
+            container: box, renderer: 'svg', loop: true, autoplay: true, animationData: lottieData,
         });
-        let loopCount = 0;
-        _chiccoCardAnim.addEventListener('loopComplete', () => {
-            if (++loopCount >= 3) {
-                _chiccoCardAnim.destroy();
-                _chiccoCardAnim = null;
-                animContainer.style.display  = 'none';
-                staticFallback.style.display = 'block';
-            }
-        });
-    } else if (animContainer) {
-        animContainer.style.display  = 'none';
-        staticFallback.style.display = 'block';
+        let giri = 0;
+        _chiccoCardAnim.addEventListener('loopComplete', () => { if (++giri >= 3) _stopChiccoTalk(); });
     }
 
-    // Backdrop
-    const backdrop = document.createElement('div');
-    backdrop.id = 'chicco-card-backdrop';
-    backdrop.style.cssText = 'position:fixed;inset:0;z-index:9002;';
-    backdrop.onclick = () => window._closeChiccoCard();
-    document.body.appendChild(backdrop);
-
-    // Fetch meteo
+    // Meteo
+    let html;
     try {
-        const info  = window.getChiccoRealTimeAdvice ? await window.getChiccoRealTimeAdvice() : { weather: '😴 ...', advice: '' };
-        const bodyEl = document.getElementById('chicco-card-body');
-        if (bodyEl) bodyEl.innerHTML = `
-            <div class="chicco-card-weather">${info.weather}</div>
-            <div class="chicco-card-advice">${info.advice}</div>`;
+        const info = window.getChiccoRealTimeAdvice ? await window.getChiccoRealTimeAdvice() : { weather: '😴 ...', advice: '' };
+        html = `<div class="chicco-wbubble-weather">${info.weather}</div>` +
+               (info.advice ? `<div class="chicco-wbubble-advice">${_chiccoSenzaIcone(info.advice)}</div>` : '');
     } catch(e) {
-        const bodyEl = document.getElementById('chicco-card-body');
-        if (bodyEl) bodyEl.innerHTML = '<div style="color:#94a3b8;font-size:13px;">Dati meteo non disponibili.</div>';
+        html = '<div class="chicco-wbubble-weather">Dati meteo non disponibili.</div>';
     }
+    const bodyEl = document.getElementById('chicco-wbubble-body');
+    if (bodyEl) bodyEl.innerHTML = html;
 };
 
 window._closeChiccoCard = function() {
-    if (_chiccoCardAnim) { try { _chiccoCardAnim.destroy(); } catch(e) {} _chiccoCardAnim = null; }
+    document.removeEventListener('click', _chiccoOnOutside, true);
+    document.removeEventListener('keydown', _chiccoOnKey);
+    _stopChiccoTalk();
+    document.getElementById('chicco-fab-btn')?.setAttribute('aria-expanded', 'false');
 
-    const fabWrap  = document.getElementById('chicco-fab-wrap');
-    const card     = document.getElementById('chicco-weather-card');
-    const backdrop = document.getElementById('chicco-card-backdrop');
-
-    // ── Tutto parte nello stesso frame ──
-    // Card: fade-out + slide giù (250ms)
-    // FAB:  spring-back elastico (450ms, parte da scale 0.3)
-    // Il FAB è più lento della card → l'occhio segue il movimento
-    // di Chicco che "atterra" mentre la card è già svanita.
-    if (fabWrap) {
-        fabWrap.classList.remove('chicco-talking');
-        fabWrap.style.transition = 'transform 0.45s cubic-bezier(0.34,1.56,0.64,1), opacity 0.25s ease';
-        fabWrap.style.transform  = '';
-        fabWrap.style.opacity    = '';
-        fabWrap.style.pointerEvents = '';
-    }
-
-    if (card) {
-        Object.assign(card.style, {
-            transition: 'opacity 0.25s ease, transform 0.25s cubic-bezier(0.4,0,0.2,1)',
-            opacity: '0',
-            transform: 'translateY(12px) scale(0.95)'
-        });
-        setTimeout(() => card.remove(), 280);
-    }
-
-    backdrop?.remove();
+    const bubble = document.getElementById('chicco-weather-bubble');
+    if (!bubble) return;
+    bubble.id = '';                       // un nuovo tocco può riaprire subito
+    bubble.classList.add('bubble-out');
+    setTimeout(() => bubble.remove(), 260);
 };
 
 // ───────────────────────────────────────────────────────────────────────

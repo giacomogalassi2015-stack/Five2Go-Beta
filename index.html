@@ -668,10 +668,6 @@
         .chicco-fab-btn:active {
             transform: scale(0.85);
         }
-        .chicco-fab.chicco-talking .chicco-fab-btn {
-            transform: scale(1.3);
-            transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
-        }
         .chicco-fab-img {
             width: 76px;
             height: 76px;
@@ -688,122 +684,98 @@
             filter: drop-shadow(0 3px 8px rgba(0,0,0,0.25));
         }
 
-        /* ── Speech bubble di benvenuto ──
-           Posizionata fixed sopra il FAB di Chicco.
-           Appesa al body, non al FAB — così non blocca il tap.
-           Cliccabile: tap sulla bubble = tap su Chicco. */
+        /* â”€â”€ Fumetti di Chicco v15 (saluto e meteo) â”€â”€
+           Appesi al body, sopra Chicco (FAB bottom 82px + 76px + 6px).
+           Chicco resta visibile mentre parla. */
+        .chicco-bubble,
+        .chicco-wbubble {
+            position: fixed;
+            left: 26px;
+            bottom: 172px;
+            z-index: 101;
+            border-radius: 18px 18px 18px 4px;
+            box-shadow: 0 1px 2px rgba(38,49,59,.05), 0 8px 24px -12px rgba(38,49,59,.28);
+        }
+        /* Saluto automatico: entra dopo 1,5 s */
         .chicco-bubble {
-            position: fixed;
-            bottom: 164px;   /* Chicco FAB bottom(82px) + FAB height(76px) + gap(6px) */
-            left: 14px;
-            z-index: 101;    /* Sopra il FAB (z:100) */
-            background: white;
-            color: #26313B;
-            font-size: 13px;
-            font-weight: 600;
-            line-height: 1.35;
+            max-width: min(260px, calc(100vw - 40px));
+            background: #26313B; color: #F6F2E7;
+            font-size: 13px; font-weight: 600; line-height: 1.45;
             padding: 10px 14px;
-            border-radius: 16px 16px 16px 4px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.15), 0 1px 4px rgba(0,0,0,0.08);
-            max-width: 220px;
-            white-space: normal;
-            pointer-events: auto;
             cursor: pointer;
-            /* Animazione entrata: appare dopo un delay */
             opacity: 0;
-            animation: chicco-bubble-in 0.45s cubic-bezier(0.34,1.56,0.64,1) 1.5s forwards;
+            animation: chiccoBubbleIn .35s cubic-bezier(0.34,1.56,0.64,1) 1.5s forwards;
         }
-        /* Triangolino del fumetto — punta verso Chicco */
-        .chicco-bubble::after {
-            content: '';
-            position: absolute;
-            bottom: -6px;
-            left: 16px;
-            width: 12px;
-            height: 12px;
-            background: white;
-            border-radius: 0 0 0 3px;
-            transform: rotate(-45deg);
-            box-shadow: -2px 2px 4px rgba(0,0,0,0.06);
-        }
-        /* Uscita: si dissolve */
-        .chicco-bubble.bubble-out {
-            animation: chicco-bubble-out 0.3s ease forwards !important;
-        }
-        @keyframes chicco-bubble-in {
-            0%   { opacity: 0; transform: translateY(6px) scale(0.9); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        @keyframes chicco-bubble-out {
-            0%   { opacity: 1; transform: translateY(0) scale(1); }
-            100% { opacity: 0; transform: translateY(4px) scale(0.95); }
-        }
+        .chicco-bubble.bubble-out { animation: chiccoBubbleOut .3s ease forwards !important; }
 
-        /* Card meteo espansa */
-        .chicco-card {
-            position: fixed;
-            left: 16px;
-            right: 16px;
-            bottom: 104px; /* Alzata leggermente per compensare la mascotte più grande */
-            z-index: 9003;
-            background: rgba(255,255,255,0.97);
-            backdrop-filter: blur(24px) saturate(160%);
-            -webkit-backdrop-filter: blur(24px) saturate(160%);
-            border-radius: 20px;
-            box-shadow: 0 -4px 32px rgba(0,0,0,0.14), 0 0 0 1px rgba(0,0,0,0.04);
-            padding: 20px;
-            max-width: 380px;
-            animation: chiccoCardIn 0.3s cubic-bezier(0.2,0.8,0.2,1) forwards;
+        /* Fumetto meteo: piÃ¹ grande, chiaro */
+        .chicco-wbubble {
+            width: min(300px, calc(100vw - 40px));
+            background: #FFFFFF; color: #26313B;
+            border: 1px solid rgba(38,49,59,.1);
+            animation: chiccoBubbleIn .3s cubic-bezier(0.34,1.56,0.64,1);
         }
-
-        @keyframes chiccoCardIn {
-            from { opacity: 0; transform: translateY(16px) scale(0.94); }
-            to   { opacity: 1; transform: translateY(0) scale(1); }
+        .chicco-wbubble.bubble-out { animation: chiccoBubbleOut .25s ease forwards; }
+        /* Lo scorrimento sta dentro, cosÃ¬ la punta non viene tagliata */
+        .chicco-wbubble-body {
+            max-height: min(55vh, calc(100dvh - 172px - 24px));
+            overflow-y: auto;
+            padding: 16px 44px 16px 16px;
         }
-        /* Header card con Chicco Lottie animato */
-        .chicco-card-header {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 16px;
+        /* Punta verso Chicco */
+        .chicco-bubble::after,
+        .chicco-wbubble::after {
+            content: ""; position: absolute;
+            left: 10px; bottom: -8px;
+            width: 16px; height: 16px;
+            background: inherit;
+            transform: rotate(45deg);
         }
-        .chicco-card-anim {
-            width: 52px;
-            height: 52px;
-            flex-shrink: 0;
+        .chicco-wbubble::after {
+            border-right: 1px solid rgba(38,49,59,.1);
+            border-bottom: 1px solid rgba(38,49,59,.1);
         }
-        .chicco-card-weather {
-            font-size: 14px;
-            color: #475569;
-            line-height: 1.7;
-            margin-bottom: 12px;
-        }
-        .chicco-card-advice {
-            font-size: 13px;
-            font-weight: 600;
-            color: #26313B;
-            line-height: 1.5;
-            padding: 12px 14px;
-            background: #F6F2E7;
-            border-radius: 12px;
-            border-left: 3px solid #E9C46A;
-        }
-        .chicco-card-close {
-            position: absolute;
-            top: 12px; right: 12px;
-            width: 28px; height: 28px;
-            border-radius: 50%;
-            background: rgba(0,0,0,0.06);
-            border: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            color: #94a3b8;
+        .chicco-wbubble-close {
+            position: absolute; top: 2px; right: 2px; z-index: 1;
+            width: 44px; height: 44px;
+            display: flex; align-items: center; justify-content: center;
+            border: none; background: transparent; color: rgba(38,49,59,.55);
+            cursor: pointer; border-radius: 9999px;
             -webkit-tap-highlight-color: transparent;
         }
-        .chicco-card-close:active {
-            background: rgba(0,0,0,0.12);
+        .chicco-wbubble-close .material-icons { font-size: 18px; }
+        .chicco-wbubble-close:focus-visible { outline: 2px solid #C2694A; outline-offset: -4px; }
+
+        .chicco-wbubble-weather { font-size: 15px; line-height: 1.65; }
+        .chicco-wbubble-weather b { font-family: Fraunces, Georgia, serif; font-size: 17px; font-weight: 600; }
+        .chicco-wbubble-advice {
+            margin-top: 10px; padding-top: 10px;
+            border-top: 1px solid rgba(38,49,59,.1);
+            font-family: Fraunces, Georgia, serif;
+            font-size: 14px; line-height: 1.5; color: rgba(38,49,59,.8);
+        }
+
+        /* Attesa: tre puntini */
+        .chicco-wbubble-loading { display: flex; align-items: center; gap: 4px; min-height: 28px; }
+        .chicco-wbubble-loading span {
+            width: 7px; height: 7px; border-radius: 9999px; background: #C2694A;
+            animation: chiccoDot 1.1s ease-in-out infinite;
+        }
+        .chicco-wbubble-loading span:nth-child(2) { animation-delay: .15s; }
+        .chicco-wbubble-loading span:nth-child(3) { animation-delay: .3s; }
+        @keyframes chiccoDot {
+            0%, 100% { opacity: .3; transform: translateY(0); }
+            50%      { opacity: 1;  transform: translateY(-4px); }
+        }
+        @keyframes chiccoBubbleIn  { from { opacity: 0; transform: translateY(6px) scale(.94); } to { opacity: 1; transform: none; } }
+        @keyframes chiccoBubbleOut { from { opacity: 1; } to { opacity: 0; transform: translateY(6px) scale(.97); } }
+
+        @media (prefers-reduced-motion: reduce) {
+            .chicco-wbubble-loading span { animation: none; }
+            .chicco-wbubble-loading span { opacity: .7; }
+            .chicco-bubble { animation: none; opacity: 1; }
+            .chicco-wbubble { animation: none; }
+            .chicco-bubble.bubble-out, .chicco-wbubble.bubble-out { animation: none !important; opacity: 0; }
         }
 
         /* ── Near Me button nella filter bar ── */
