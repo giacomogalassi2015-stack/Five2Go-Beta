@@ -324,7 +324,7 @@ const _VIEW_RENDERERS = {
     ], 'Prodotti'),
 
     outdoor: () => renderSubMenu([
-        { label: window.t('menu_monu'),  table: 'Attrazioni', icon: 'attractions',  color: 'orange', testo: window.t('hub_monu') },
+        { label: window.t('menu_monu'),  table: 'Attrazioni', icon: 'attractions',  color: 'stone', testo: window.t('hub_monu') },
         { label: window.t('menu_beach'), table: 'Spiagge', icon: 'beach_access', color: 'blue', testo: window.t('hub_beach') },
         { label: window.t('menu_trail'), table: 'Sentieri', icon: 'hiking',       color: 'green', testo: window.t('hub_trail'),
           note: window._isTrailWinter() ? window.t('trail_badge_winter') : '' },
@@ -642,6 +642,7 @@ const VOCE_COLORI = {
     red:    'bg-ct-wine/10 text-ct-wine border-ct-wine/20',
     blue:   'bg-ct-shore/10 text-ct-shore border-ct-shore/20',
     green:  'bg-ct-sage/10 text-ct-sage border-ct-sage/20',
+    stone:  'bg-ct-stone/10 text-ct-stone border-ct-stone/20',
 };
 
 window.renderSubMenu = function(options, defaultTable) {
