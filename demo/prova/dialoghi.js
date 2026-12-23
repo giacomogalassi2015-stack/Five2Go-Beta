@@ -5,9 +5,9 @@
      carta   l'oggetto mostrato sopra le parole { icona, nome, sotto, foto?, dati: [[valore, etichetta]], righe: [[ora, testo]] }
      scelte  { i: icona, t: testo, s: seconda riga } più una azione: vai (battuta successiva), href (link o telefono), foglio (tabellone), viaggio (altro borgo), pesca (minigioco), lotta (allenatore del borgo), tornei (tornei.js), mercato ('vendi' o 'compra'), ciao (chiude) */
 
-/** Personaggi: [posizione in assets/volti.png?v=7462bf3b, nome]. */
-const VOLTI = { bottegaia: [0, 'La bottegaia'], info: [1, 'Info Point'], farmacista: [2, 'La farmacista'], capostazione: [3, 'Il capostazione'], marinaio: [4, 'Il marinaio'],
-    bambino: [5, 'Un bambino in spiaggia'], viaggiatrice: [6, 'Una viaggiatrice'], custode: [7, 'Il custode'], oste: [8, 'L\'oste'], pescatore: [9, 'Il pescatore'], chicco: [null, 'Chicco'] };
+/** Personaggi: [disegno in assets/, nome]. Ognuno ha il suo file, così non si possono scambiare. */
+const VOLTI = { bottegaia: ['volto-bottegaia', 'La bottegaia'], info: ['volto-addetto-info', 'Info Point'], farmacista: ['volto-farmacista', 'La farmacista'], capostazione: ['volto-capostazione', 'Il capostazione'], marinaio: ['volto-marinaio', 'Il marinaio'],
+    bambino: ['volto-bambino', 'Un bambino in spiaggia'], viaggiatrice: ['volto-viaggiatrice', 'Una viaggiatrice'], custode: ['volto-custode', 'Il custode'], oste: ['volto-oste', 'L\'oste'], pescatore: ['volto-pescatore', 'Il pescatore'], chicco: ['chicco', 'Chicco'] };
 
 const CIAO = { i: '👋', t: 'Ciao, a dopo!', ciao: true };
 /** Ultima scelta: si torna alla battuta di prima, oppure una scelta già pronta. */
@@ -259,7 +259,7 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suTo
     const avanti = () => { if (!finito) fineScrittura(); else if (n < fumetti.length - 1) { n += 1; fumetto(); } };
 
     const mostra = (battuta, distintivo = '') => {
-        const [posto, nome] = VOLTI[battuta.volto];
+        const [disegno, nome] = VOLTI[battuta.volto];
         const { carta } = battuta;
         fumetti = [battuta.testo].flat().filter(Boolean);
         // Prima il gioco, poi la guida (i titoli servono solo se ci sono tutti e due); le uscite stanno nel piede.
@@ -275,7 +275,7 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suTo
         el.innerHTML = `<div class="d-corpo">${distintivo}<div class="d-pannello">
             ${carta ? `<div class="d-carta">${carta.foto ? `<img src="${esc(carta.foto)}" alt="">` : ''}<i aria-hidden="true">${carta.icona}</i><div><b>${esc(carta.nome)}</b>${carta.sotto ? `<small>${esc(carta.sotto)}</small>` : ''}</div>
                 ${carta.dati?.length ? `<ul>${carta.dati.map(([v, e]) => `<li><b>${esc(v)}</b>${esc(e)}</li>`).join('')}</ul>` : ''}${carta.righe ? `<ol>${carta.righe.map(([o, x]) => `<li><b>${esc(o)}</b> ${esc(x)}</li>`).join('')}</ol>` : ''}</div>` : ''}
-            <div class="d-fumetto"><i class="d-volto${posto === null ? ' d-chicco' : ''}" style="--n:${posto ?? 0}"></i><div class="d-parole"><h2 id="dialogo-nome">${esc(nome)}</h2><p class="d-testo" aria-hidden="true"></p><p class="d-voce" aria-live="polite"></p></div></div>
+            <div class="d-fumetto"><img class="d-volto${battuta.volto === 'chicco' ? ' d-chicco' : ''}" src="assets/${disegno}.png?v=8384c426" alt=""><div class="d-parole"><h2 id="dialogo-nome">${esc(nome)}</h2><p class="d-testo" aria-hidden="true"></p><p class="d-voce" aria-live="polite"></p></div></div>
             ${gioco.length + guida.length ? `<div class="d-scelte" hidden>${gruppo('gioco', gioco)}${gruppo('guida', guida)}</div>` : ''}
             <div class="d-piede"><button class="d-avanti" hidden>Avanti ▼</button>${uscite.map((s) => `<button data-n="${scelte.indexOf(s)}" hidden><span aria-hidden="true">${s.i}</span> ${esc(s.t)}</button>`).join('')}</div></div></div>`;
         if (!el.open) el.showModal();

@@ -76,7 +76,7 @@ const Lotta = (() => {
         mostraAudio();
         const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const carta = (html) => { campo.innerHTML = `<div class="l-carta"><div class="p-scheda">${html}</div></div>`; Pesca.riempiFigure(campo); campo.querySelector('.btn')?.focus({ preventScroll: true }); };
-        const immagine = (nome) => Object.assign(new Image(), { src: `assets/${nome}.png?v=7462bf3b` }), fondo = immagine('fondale');
+        const immagine = (nome) => Object.assign(new Image(), { src: `assets/${nome}.png?v=8384c426` }), fondo = immagine('fondale');
         let chi, regione, allenatore, paese;
         /** Chi si sfida: nei tornei cambia a ogni turno. */
         const vaiDa = (b) => {

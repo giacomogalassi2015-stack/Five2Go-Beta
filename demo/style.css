@@ -76,7 +76,7 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .v-ora { font-style: normal; }
 .v-mondo { position: absolute; left: 0; top: 0; background-size: 100% 100%; image-rendering: pixelated; touch-action: manipulation; cursor: pointer; }
 .v-cosa { position: absolute; left: calc(var(--s) * (var(--x) - var(--w) / 2)); top: calc(var(--s) * (var(--y) - var(--h))); width: calc(var(--s) * var(--w)); height: calc(var(--s) * var(--h)); background-size: 100% 100%; image-rendering: pixelated; pointer-events: none; }
-.v-eroe { background-image: url(assets/personaggio.png?v=7462bf3b); background-size: 900% 100%; background-position: calc(var(--q) * 12.5%) 0; transform: scaleX(var(--lato)); filter: drop-shadow(0 2px 1px #0006); }
+.v-eroe { background-image: url(assets/personaggio.png?v=8384c426); background-size: 900% 100%; background-position: calc(var(--q) * 12.5%) 0; transform: scaleX(var(--lato)); filter: drop-shadow(0 2px 1px #0006); }
 .v-cosa.attivo { filter: drop-shadow(0 0 3px #ffcf3a) drop-shadow(0 0 3px #ffcf3a); }
 .v-onda { animation: v-onda 2.4s ease-in-out infinite alternate; }
 .v-oste { pointer-events: auto; transform-origin: bottom; animation: v-saluta 1.6s ease-in-out infinite alternate; }
@@ -178,8 +178,8 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .d-carta ol li { padding: 5px 10px; color: var(--ink); font-size: .86rem; }
 .d-carta ol b { display: inline-block; min-width: 48px; color: var(--here); font-variant-numeric: tabular-nums; }
 .d-fumetto { display: flex; gap: 12px; padding: 14px; cursor: pointer; }
-.d-volto { flex: none; width: 60px; height: 60px; border: 2px solid var(--ink); border-radius: var(--r2); background: url(assets/volti.png?v=7462bf3b) calc(var(--n) * 100% / 9) 0 / 1000% 100% #a9d3dc; image-rendering: pixelated; }
-.d-volto.d-chicco { background: url(assets/chicco.png?v=7462bf3b) center / contain no-repeat #a9d3dc; image-rendering: auto; }
+.d-volto { flex: none; width: 76px; height: 76px; border: 2px solid var(--ink); border-radius: var(--r2); background: #a9d3dc; object-fit: contain; image-rendering: pixelated; }
+.d-volto.d-chicco { image-rendering: auto; }
 .d-parole { flex: 1; min-width: 0; }
 .d-parole h2 { margin: 0 0 2px; color: var(--here); font: 800 .82rem/1.3 var(--testo); }
 .d-testo { margin: 0; font-size: 1rem; font-weight: 500; line-height: 1.42; }
@@ -212,7 +212,7 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
   .d-carta div b { font-size: 1.02rem; }
   .d-carta ol li { padding: 2px 8px; }
   .d-fumetto { gap: 10px; padding: 10px 12px; }
-  .d-volto { width: 48px; height: 48px; }
+  .d-volto { width: 58px; height: 58px; }
   .d-testo { font-size: .93rem; line-height: 1.35; }
 }
 .f-corpo .card { border: 2px solid var(--ink); border-radius: var(--r2); background: #fff; }
@@ -377,9 +377,9 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .lotta .p-testa small { color: var(--sole); font: 700 .8rem var(--testo); }
 .lotta .p-testa button { flex: none; width: 44px; padding: 0; }
 .l-campo { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.l-carta { display: flex; flex: 1; min-height: 0; padding: 12px; overflow-y: auto; background: url(assets/fondale.png?v=7462bf3b) 50% 100% / max(100%, 416px) auto no-repeat, linear-gradient(#6fd0d8, #3399c2 40%, #24699c); image-rendering: pixelated; }
+.l-carta { display: flex; flex: 1; min-height: 0; padding: 12px; overflow-y: auto; background: url(assets/fondale.png?v=8384c426) 50% 100% / max(100%, 416px) auto no-repeat, linear-gradient(#6fd0d8, #3399c2 40%, #24699c); image-rendering: pixelated; }
 .l-carta .p-scheda { margin: auto; }
-.l-allenatore { display: block; width: 64px; height: 104px; margin: 0 auto; background: url(assets/allenatori.png?v=7462bf3b) calc(var(--n) * 25%) 0 / 500% 100% no-repeat; image-rendering: pixelated; }
+.l-allenatore { display: block; width: 64px; height: 104px; margin: 0 auto; background: url(assets/allenatori.png?v=8384c426) calc(var(--n) * 25%) 0 / 500% 100% no-repeat; image-rendering: pixelated; }
 .l-regole { display: grid; gap: 8px; margin: 0; padding: 12px; border: 2px solid var(--ink); border-radius: 0 0 var(--r2) var(--r2); background: #fff; font-size: .88rem; line-height: 1.35; list-style: none; }
 .l-regole li { display: grid; grid-template-columns: 28px 1fr; gap: 6px; }
 .l-regole i { font-size: 1.15rem; font-style: normal; }

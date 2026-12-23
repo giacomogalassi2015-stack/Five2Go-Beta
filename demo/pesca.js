@@ -363,7 +363,7 @@ const Pesca = (() => {
         const [mare, tela, msg, azione, carta, albo] = ['.p-mare', '.p-tela', '.p-msg', '.p-azione', '.p-preso', '.p-albo'].map(q);
         const c = tela.getContext('2d');
         let buio = Momento.buio(); // si aggiorna a ogni lancio
-        const [eroe, fondo, terra] = ['personaggio', `pesca-${borgo}`, SABBIA.includes(borgo) ? 'riva-sabbia' : 'riva-scogli'].map((nome) => Object.assign(new Image(), { src: `assets/${nome}.png?v=7462bf3b` }));
+        const [eroe, fondo, terra] = ['personaggio', `pesca-${borgo}`, SABBIA.includes(borgo) ? 'riva-sabbia' : 'riva-scogli'].map((nome) => Object.assign(new Image(), { src: `assets/${nome}.png?v=8384c426` }));
         const pronta = (img) => img.complete && img.naturalWidth;
 
         // Il borgo decide il carattere del mare, la giornata ci mette del suo.

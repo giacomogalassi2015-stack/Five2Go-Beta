@@ -207,7 +207,7 @@ function progressi(b) {
 const sceltaBorghi = (qui) => `<h2 id="foglio-titolo">Dove andiamo?</h2><div class="v-borghi">${D.borghi.map((b) => {
     const [fatti, tutti] = progressi(b);
     const { immagine, nome } = SIMBOLI[b.id];
-    return `<button data-borgo="${b.id}"${b.id === qui ? ' aria-current="location"' : ''}><i class="v-cartolina" data-di="${b.id}" style="background-image:${immagine ? `url(assets/${immagine}.png?v=7462bf3b),` : ''}url(assets/villaggio-${b.id}.png?v=7462bf3b)" aria-hidden="true"></i>
+    return `<button data-borgo="${b.id}"${b.id === qui ? ' aria-current="location"' : ''}><i class="v-cartolina" data-di="${b.id}" style="background-image:${immagine ? `url(assets/${immagine}.png?v=8384c426),` : ''}url(assets/villaggio-${b.id}.png?v=8384c426)" aria-hidden="true"></i>
         <span><b>${esc(b.nome)}</b><small>${esc(nome)}</small><small class="v-fatti">${fatti === tutti ? '🎉 Completato' : `📖 ${fatti}/${tutti}`}</small></span><em>${b.id === qui ? 'Sei qui' : '🚆'}</em></button>`;
 }).join('')}</div>`;
 
@@ -240,16 +240,16 @@ function vistaVillaggio(b) {
     const fatti = curiosita(b);
     const diario = leggiPassaporto(b.id), daTimbro = punti.filter((p) => !p.extra);
     const finito = () => daTimbro.every((p) => diario.timbri.has(p.id)) && diario.limoni.size >= LIMONI.length;
-    const oggetto = ([file, w, h, x, y, classe = ''], id = '') => `<i class="v-cosa ${classe}" data-o="${id}" style="--w:${w};--h:${h};--x:${x};--y:${y};z-index:${y};background-image:url(assets/${file}.png?v=7462bf3b)"></i>`;
+    const oggetto = ([file, w, h, x, y, classe = ''], id = '') => `<i class="v-cosa ${classe}" data-o="${id}" style="--w:${w};--h:${h};--x:${x};--y:${y};z-index:${y};background-image:url(assets/${file}.png?v=8384c426)"></i>`;
 
     app.innerHTML = `<div class="villaggio">
-        <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png?v=7462bf3b" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''} <span class="v-ora"></span></small><h1>${esc(b.nome)}</h1></div>
+        <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png?v=8384c426" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''} <span class="v-ora"></span></small><h1>${esc(b.nome)}</h1></div>
             <button class="v-passaporto"><span aria-hidden="true">📖</span> <span class="v-conto"></span></button>
         </div>
         <div class="v-gioco" tabindex="0" role="application" aria-label="Villaggio di ${esc(b.nome)}. Frecce per camminare, Invio per aprire il punto vicino.">
-            <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png?v=7462bf3b)">
+            <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png?v=8384c426)">
                 ${punti.filter((p) => p.img[0]).map((p) => oggetto(p.img, p.id)).join('')}${gente.map(([id, posto]) => oggetto([...chiSta(id, b.id), ...posto, 'v-oste'], id)).join('')}${PIANTA.decori.map((d) => oggetto(d, d[6])).join('')}
-                ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png?v=7462bf3b)"></i>`; }).join('')}
+                ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png?v=8384c426)"></i>`; }).join('')}
                 <canvas class="v-notte" aria-hidden="true" hidden></canvas><i class="v-meta" hidden></i><i class="v-cosa v-eroe" style="--w:16;--h:26"></i>
                 ${punti.map(({ id, nome, icona, img: [, w, h, x, y], lato = '', giu = 0, cartello }) => `<button class="v-punto${cartello ? ' v-cartello' : ''}" data-p="${id}" data-lato="${lato}" style="--w:${w};--h:${h};--x:${x};--y:${y};--giu:${giu}"><span><i aria-hidden="true">${icona}</i> ${esc(nome)}</span></button>`).join('')}
             </div>
