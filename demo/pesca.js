@@ -1,7 +1,7 @@
 'use strict';
 /* Pesca: modulo a sé, si apre con Pesca.apri('riomaggiore'). Specie e probabilità stanno in data/pesci.json.
-   La collezione è salvata solo su questo dispositivo. Statistiche e mosse sono già nei dati e nella collezione,
-   pronte per lotte a turni: Pesca.collezione() restituisce i pesci presi. Qui non si combatte.
+   La collezione (specie scoperte e record) è salvata solo su questo dispositivo. Ogni pesce preso finisce anche
+   in squadra o nel deposito: vedi pesciStore.js. Qui non si combatte.
    Stati: pronto → carica → lancio → attesa → abbocca → cattura → preso, oppure fuga → pronto.
    Nella cattura contano due cose: tenere il cursore sul pesce e non tendere troppo la lenza. */
 const Pesca = (() => {
@@ -52,10 +52,10 @@ const Pesca = (() => {
         marea: { mosse: { ondeggia: 4, risale: 2, affonda: 2, trema: 1 }, come: 'Lento e pesantissimo, come la marea.' }
     };
 
-    /** Nuovo duello. taglia 0-1: un esemplare grosso tira di più. luogo: { corrente, risacca, fondale } da pesci.json. */
-    const nuovaSfida = (p, taglia, luogo = {}) => ({
-        p, luogo, r: RARITA[p.rarita], stile: COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo,
-        forza: (0.75 + p.stats.att / 300) * (0.82 + 0.45 * taglia), agile: RARITA[p.rarita].ritmo * (0.88 + p.stats.vel / 500) * (1.05 - 0.12 * taglia),
+    /** Nuovo duello. taglia 0-1: un esemplare grosso tira di più. luogo: { corrente, risacca, fondale } da pesci.json. aiuti: { zona, tensione } dagli aiutini del mercato. */
+    const nuovaSfida = (p, taglia, luogo = {}, aiuti = {}) => ({
+        p, luogo, aiuti, r: RARITA[p.rarita], stile: COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo,
+        forza: (0.75 + p.stats_base.att / 300) * (0.82 + 0.45 * taglia), agile: RARITA[p.rarita].ritmo * (0.88 + p.stats_base.vel / 500) * (1.05 - 0.12 * taglia),
         t: 0, seme: fra(0, 9), fase: 'nuota', resta: 1.2, meta: 0.35, centro: 0.35, strappi: 0, pos: 0.25,
         zona: 0.1, alta: RARITA[p.rarita].zona, spinta: 0, dentro: true, fuoriDa: 0, presa: 0.36, tensione: 0.1, tira: 0, esito: null
     });
@@ -88,7 +88,7 @@ const Pesca = (() => {
 
         // Cursore: sale se recuperi, scende se lasci; la corrente lo sposta a folate.
         const folata = 1.7 * (luogo.corrente ?? 0) * Math.sin(d.t * 1.1 + d.seme) * Math.max(0, Math.sin(d.t * 0.47 + d.seme * 2));
-        d.alta = r.zona * (1 - (luogo.risacca ?? 0) * (0.5 + 0.5 * Math.sin(d.t * 1.7 + d.seme)));
+        d.alta = r.zona * (d.aiuti.zona ?? 1) * (1 - (luogo.risacca ?? 0) * (0.5 + 0.5 * Math.sin(d.t * 1.7 + d.seme)));
         d.spinta += ((tenuto ? 2.2 : -2) + folata - d.spinta * 1.5) * s;
         d.zona += d.spinta * s;
         if (d.zona < 0 || d.zona > 1 - d.alta) { d.zona = stringi(d.zona, 0, 1 - d.alta); d.spinta *= -0.2; }
@@ -96,7 +96,8 @@ const Pesca = (() => {
         d.fuoriDa = d.dentro ? Math.max(0, d.fuoriDa - s * 3) : d.fuoriDa + s;
 
         // Lenza: recuperare mentre tira la tende; lasciare o un pesce che riposa la allentano.
-        d.tensione = stringi(d.tensione + s * ((tenuto ? 0.14 + d.tira * 0.62 : -0.58 + d.tira * 0.4) + (d.dentro ? 0 : 0.08 + 0.2 * Math.min(1.5, d.fuoriDa)) - (d.fase === 'riposo' ? 0.2 : 0)));
+        const tende = s * ((tenuto ? 0.14 + d.tira * 0.62 : -0.58 + d.tira * 0.4) + (d.dentro ? 0 : 0.08 + 0.2 * Math.min(1.5, d.fuoriDa)) - (d.fase === 'riposo' ? 0.2 : 0));
+        d.tensione = stringi(d.tensione + (tende > 0 ? tende * (d.aiuti.tensione ?? 1) : tende));
         const limite = d.tensione > 0.75;
         d.presa += s * (d.dentro ? r.sale * (d.fase === 'riposo' ? 1.6 : limite ? 0.4 : 1) : -r.scende * (1 + Math.min(2, d.fuoriDa) * 1.3) * (limite ? 1.5 : 1));
         if (d.tensione >= 1) d.esito = 'spezzata';
@@ -113,24 +114,19 @@ const Pesca = (() => {
     const peso = (kg) => (kg < 1 ? `${Math.max(1, Math.round(kg * 1000))} g` : `${kg.toFixed(kg < 100 ? 1 : 0).replace('.', ',')} kg`);
 
     let dati = null, partita = null;
-    const carica = async () => {
-        if (dati) return dati;
-        const r = await fetch('data/pesci.json');
-        if (!r.ok) throw Error(r.status);
-        return (dati = await r.json());
-    };
+    const carica = async () => (dati = await PesciStore.carica());
 
-    /* ── Collezione: { id: { n, record, primo, stats, mosse } } ── */
+    /* ── Collezione: { id: { n, record, primo, borghi } } ── */
     const collezione = () => {
         try {
             const c = JSON.parse(localStorage.getItem(CHIAVE))?.pesci;
             return c && typeof c === 'object' ? c : {};
         } catch { return {}; }
     };
-    const registra = (p, kg) => {
+    const registra = (p, kg, borgo) => {
         const tutti = collezione(), prima = tutti[p.id];
         const record = Math.max(kg, Number(prima?.record) || 0);
-        tutti[p.id] = { n: (Number(prima?.n) || 0) + 1, record, primo: prima?.primo ?? new Date().toISOString().slice(0, 10), stats: p.stats, mosse: p.mosse };
+        tutti[p.id] = { n: (Number(prima?.n) || 0) + 1, record, primo: prima?.primo ?? new Date().toISOString().slice(0, 10), borghi: [...new Set([...(Array.isArray(prima?.borghi) ? prima.borghi : []), borgo])] };
         try { localStorage.setItem(CHIAVE, JSON.stringify({ versione: 1, pesci: tutti })); } catch { /* si pesca lo stesso, senza salvare */ }
         return { nuovo: !prima, primato: Boolean(prima) && kg > (Number(prima.record) || 0) };
     };
@@ -151,12 +147,21 @@ const Pesca = (() => {
     };
 
     /* ── Disegno dei pesci: 40x26 pixel, muso a sinistra, bordo scuro automatico ── */
+    const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    /** Colore della regione, ma chiaro o scuro quanto l'originale, mescolato al colore di partenza. */
+    const tinta = (colore, regione, quanto) => {
+        const da = rgb(colore), r = rgb(regione), luce = ([x, y, z]) => 0.3 * x + 0.59 * y + 0.11 * z;
+        const l = stringi(luce(da), 60, 215), k = luce(r), verso = r.map((v) => (l < k ? v * l / k : v + (255 - v) * (l - k) / (255 - k)));
+        return `#${da.map((v, i) => Math.round(v + (verso[i] - v) * quanto).toString(16).padStart(2, '0')).join('')}`;
+    };
     const pronti = new Map();
-    function sprite(p, sagoma = false) {
-        const nome = p.id + sagoma;
+    /** `regione`: il borgo di cattura, che dà i colori alla variante. */
+    function sprite(p, sagoma = false, regione = '') {
+        const nome = [p.id, sagoma, regione].join();
         if (pronti.has(nome)) return pronti.get(nome);
         const L = 40, H = 26, g = Array.from({ length: H }, () => Array(L).fill(null));
-        const { forma, segni, colori: [dorso, pancia, dettaglio] } = p.disegno;
+        const { forma, segni, colori } = p.disegno, r = dati?.regioni[regione]?.colore;
+        const [dorso, pancia, dettaglio] = r ? [tinta(colori[0], r, 0.72), tinta(colori[1], r, 0.2), tinta(colori[2], r, 0.45)] : colori;
         const punto = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (g[y]?.[x] !== undefined) g[y][x] = c; };
         const disco = (cx, cy, rx, ry, c) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x / (rx + 0.4)) ** 2 + (y / (ry + 0.4)) ** 2 <= 1) punto(cx + x, cy + y, c); };
         const occhio = (x, y) => { punto(x, y, '#fff'); punto(x + 1, y, SCURO); punto(x, y - 1, '#fff'); punto(x + 1, y - 1, '#fff'); };
@@ -196,12 +201,6 @@ const Pesca = (() => {
         } else if (forma === 'serpe') {
             for (let x = 3; x < 38; x++) { const cy = 13 + 5 * Math.sin((x - 3) / 5.2), r = x < 30 ? 3 : 2; for (let y = -r; y <= r; y++) punto(x, cy + y, y > r - 2 ? pancia : dorso); }
             segna(8, 36, 13, 10); occhio(5, 12);
-        } else if (forma === 'seppia') {
-            for (let k = 0; k < 5; k++) for (let x = 1; x < 12; x++) punto(x, 9 + k * 2 + (x < 5 ? (k - 2) * 0.7 : 0), dorso);
-            disco(24, 13, 14, 7, pancia); disco(24, 13, 13, 5, dorso); segna(17, 35, 13, 5); disco(11, 13, 3, 4, dorso); occhio(10, 12);
-        } else if (forma === 'polpo') {
-            for (let k = 0; k < 7; k++) for (let y = 13; y < 24; y++) for (const o of [0, 1]) punto(9 + k * 3.4 + o + Math.sin(y / 2 + k) * 1.4 + (k - 3) * (y - 13) * 0.14, y, k % 2 ? dorso : pancia);
-            disco(20, 8, 8, 7, dorso); segna(13, 27, 6, 5); disco(20, 14, 6, 2, dorso); occhio(16, 11); occhio(22, 11);
         } else { // luna
             for (let y = 0; y < 8; y++) for (let x = 0; x < 5 - y / 3; x++) { punto(24 + x + y * 0.3, 7 - y, dorso); punto(24 + x + y * 0.3, 18 + y, dorso); }
             disco(18, 13, 12, 9, pancia); for (let y = 4; y < 13; y++) for (let x = 5; x < 32; x++) if (g[y][x] === pancia) g[y][x] = dorso;
@@ -220,11 +219,17 @@ const Pesca = (() => {
         return tela;
     }
     const riempiFigure = (dove) => dove.querySelectorAll('canvas[data-pesce]').forEach((t) => {
-        const s = sprite(dati.pesci.find((p) => p.id === t.dataset.pesce), 'sagoma' in t.dataset);
+        const s = sprite(dati.pesci.find((p) => p.id === t.dataset.pesce), 'sagoma' in t.dataset, t.dataset.regione);
         t.width = s.width; t.height = s.height;
         t.getContext('2d').drawImage(s, 0, 0);
     });
-    const figura = (p, sagoma) => `<canvas data-pesce="${e(p.id)}"${sagoma ? ' data-sagoma' : ''} aria-hidden="true"></canvas>`;
+    const figura = (p, sagoma, regione = '') => `<canvas data-pesce="${e(p.id)}" data-regione="${e(regione)}"${sagoma ? ' data-sagoma' : ''} aria-hidden="true"></canvas>`;
+    /** Distintivo del borgo di origine. */
+    const badge = (borgo) => { const r = dati.regioni[borgo]; return r ? `<span class="r-borgo" style="--rc:${r.colore};--rt:${r.testo}"><i aria-hidden="true">${r.icona}</i> ${e(r.nome)}</span>` : ''; };
+    const per = (n) => `×${String(n).replace('.', ',')}`;
+    const forteDebole = (borgo) => { const r = dati.regioni[borgo], x = dati.efficacia; return r ? `<ul class="r-contro"><li><b>▲ Forte contro</b>${badge(r.forteContro)}<small>danni ${per(x.regioneForte)}</small></li><li><b>▼ Debole contro</b>${badge(r.deboleContro)}<small>danni ${per(x.regioneDebole)}</small></li></ul>` : ''; };
+    /** La tabella completa: chi batte chi. */
+    const ciclo = () => `<details class="r-tendina"><summary>Chi vince fra i borghi</summary><table class="r-ciclo"><tr><th>Pesci di</th><th>▲ ${per(dati.efficacia.regioneForte)}</th><th>▼ ${per(dati.efficacia.regioneDebole)}</th></tr>${Object.entries(dati.regioni).map(([b, r]) => `<tr><td>${badge(b)}</td><td>${e(dati.regioni[r.forteContro].nome)}</td><td>${e(dati.regioni[r.deboleContro].nome)}</td></tr>`).join('')}</table></details>`;
     const stelle = (p) => `<span class="p-rarita" style="--r:${RARITA[p.rarita].colore}">${'★'.repeat(RARITA[p.rarita].stelle)} ${e(p.rarita)}</span>`;
 
     /* ── Suoni: sintetizzati al momento, nessun file. Il pulsante li spegne e la scelta resta salvata ── */
@@ -293,7 +298,7 @@ const Pesca = (() => {
         if (!el.open) return; // chiusa mentre caricava
 
         el.innerHTML = `<div class="p-testa"><div role="tablist"><button role="tab" id="p-t1" data-tab="mare" aria-controls="p-mare" aria-selected="true">🎣 Pesca</button><button role="tab" id="p-t2" data-tab="albo" aria-controls="p-albo" aria-selected="false">📖 Collezione <b class="p-conto"></b></button></div><button class="p-chiudi" aria-label="Chiudi la pesca">✕</button></div>
-            <div class="p-mare" id="p-mare" role="tabpanel" aria-labelledby="p-t1"><canvas class="p-tela" aria-hidden="true"></canvas><p class="p-msg" role="status"></p><p class="p-luogo"></p><button class="p-suono"></button><button class="btn p-azione"></button><div class="p-preso" hidden></div></div>
+            <div class="p-mare" id="p-mare" role="tabpanel" aria-labelledby="p-t1"><canvas class="p-tela" aria-hidden="true"></canvas><p class="p-msg" role="status"></p><p class="p-luogo"></p><div class="p-aiuti" role="group" aria-label="Aiutini per il prossimo lancio"></div><button class="p-suono"></button><button class="btn p-azione"></button><div class="p-preso" hidden></div></div>
             <div class="p-albo" id="p-albo" role="tabpanel" aria-labelledby="p-t2" hidden></div>`;
         const q = (s) => el.querySelector(s);
         const [mare, tela, msg, azione, carta, albo] = ['.p-mare', '.p-tela', '.p-msg', '.p-azione', '.p-preso', '.p-albo'].map(q);
@@ -328,9 +333,27 @@ const Pesca = (() => {
             msg.setAttribute('aria-live', stato === 'cattura' ? 'off' : 'polite'); // in lotta cambia di continuo
             delete mare.dataset.allarme;
             q('.p-luogo').innerHTML = stato === 'cattura' ? '<b>Barre:</b> pesce · presa · lenza' : `<b>${e(mio.nome)}</b> · ${e(tempo.nome)}`;
+            q('.p-aiuti').hidden = !['pronto', 'fuga'].includes(stato);
+            if (!q('.p-aiuti').hidden) mostraAiuti();
             azione.textContent = comando;
             azione.hidden = stato === 'preso';
             mare.dataset.stato = stato;
+        };
+        /* ── Aiutini comprati al mercato: si accendono prima del lancio e valgono per quel lancio ── */
+        const AIUTI = dati.mercato.aiuti, accesi = new Set();
+        let inUso = {}; // effetti del lancio in corso
+        const mostraAiuti = () => {
+            const { borsa } = PesciStore.leggi();
+            for (const id of accesi) if (!borsa[id]) accesi.delete(id);
+            q('.p-aiuti').innerHTML = Object.entries(AIUTI).filter(([id]) => borsa[id]).map(([id, x]) => `<button data-aiuto="${id}" aria-pressed="${accesi.has(id)}" aria-label="${e(x.nome)}, ne hai ${borsa[id]}. ${e(x.testo)}"><i aria-hidden="true">${x.icona}</i><b>${borsa[id]}</b></button>`).join('');
+        };
+        const usaAiuto = (id) => {
+            if (!['pronto', 'fuga'].includes(io.stato)) return;
+            const acceso = !accesi.delete(id);
+            if (acceso) accesi.add(id);
+            msg.textContent = `${AIUTI[id].nome}: ${acceso ? AIUTI[id].testo : 'resta nello zaino.'}`;
+            mostraAiuti();
+            azione.focus({ preventScroll: true });
         };
         const conta = () => { q('.p-conto').textContent = `${dati.pesci.filter((p) => collezione()[p.id]).length}/${dati.pesci.length}`; };
 
@@ -342,7 +365,7 @@ const Pesca = (() => {
             if (io.stato === 'pronto' || (io.stato === 'fuga' && io.t > 0.5)) { io.potenza = 0; passa('carica'); }
             else if (io.stato === 'attesa') { passa('fuga', io.t < io.finta ? 'Troppo presto! Il pesce si è spaventato.' : 'Era solo un assaggio! Aspetta il segnale !'); suoni.perso(); }
             else if (io.stato === 'abbocca') {
-                io.sfida = nuovaSfida(io.pesce, io.taglia, luogo);
+                io.sfida = nuovaSfida(io.pesce, io.taglia, luogo, inUso);
                 io.tic = io.sos = 0;
                 suoni.strappo(io.sfida.forza);
                 passa('cattura');
@@ -351,11 +374,13 @@ const Pesca = (() => {
         const lascia = () => {
             if (!io.tenuto) return;
             io.tenuto = false;
-            if (io.stato === 'carica') passa('lancio', io.potenza > 0.9 ? 'Lancio perfetto! I pesci rari sono più vicini.' : undefined);
+            if (io.stato !== 'carica') return;
+            inUso = Object.assign({}, ...PesciStore.consuma([...accesi]).map((id) => AIUTI[id]));
+            passa('lancio', io.potenza > 0.9 ? 'Lancio perfetto! I pesci rari sono più vicini.' : undefined);
         };
         const ascolta = (chi, nome, f) => chi.addEventListener(nome, f, { signal: fine.signal });
         ascolta(mare, 'pointerdown', (ev) => {
-            if (ev.button || io.stato === 'preso' || ev.target === audio) return;
+            if (ev.button || io.stato === 'preso' || ev.target === audio || ev.target.closest('.p-aiuti')) return;
             ev.preventDefault();
             azione.focus({ preventScroll: true });
             premi();
@@ -391,10 +416,11 @@ const Pesca = (() => {
             const posti = p.borghiBonus.map((b) => NOMI[b]).join(', ');
             albo.innerHTML = `<button class="btn alt p-torna">← Collezione</button><article class="p-scheda">${figura(p, !mio)}<h2>${mio ? e(p.nome) : '???'}</h2><p>${stelle(p)} <span class="p-tipo">${e(p.tipo)}</span></p>
                 ${mio ? `<p>${e(p.nota)}</p><dl><div><dt>Catturati</dt><dd>${Number(mio.n) || 0}</dd></div><div><dt>Record</dt><dd>${peso(Number(mio.record) || 0)}</dd></div></dl>
-                    <ul class="p-stats">${LIVELLI.map(([k, n]) => `<li><span>${n}</span><i style="--v:${stringi(p.stats[k] / 130) * 100}%"></i><b>${p.stats[k]}</b></li>`).join('')}</ul>
+                    <ul class="p-stats">${LIVELLI.map(([k, n]) => `<li><span>${n}</span><i style="--v:${stringi(p.stats_base[k] / 130) * 100}%"></i><b>${p.stats_base[k]}</b></li>`).join('')}</ul>
                     <p>🥊 ${e((COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo).come)}</p>
-                    <h3>Mosse</h3><p class="p-mosse">${p.mosse.map((m) => `<span>${e(m)}</span>`).join('')}</p>` : '<p>Non l\'hai ancora scoperto.</p>'}
-                <p>📍 Più facile a: <b>${e(posti)}</b></p></article>`;
+                    <h3>Mosse</h3><p class="p-mosse">${p.mosse.map((m) => `<span>${e(m.nome)}</span>`).join('')}</p>` : '<p>Non l\'hai ancora scoperto.</p>'}
+                <h3>Varianti</h3><div class="r-varianti">${Object.keys(dati.regioni).map((b) => { const presa = mio?.borghi?.includes(b); return `<div>${figura(p, !presa, presa ? b : '')}${badge(b)}</div>`; }).join('')}</div>
+                <p>📍 Più facile a: <b>${p.borghiBonus.length === 5 ? 'tutti i borghi' : e(posti)}</b></p></article>`;
             riempiFigure(albo);
             albo.scrollTop = 0;
             q('.p-torna').focus({ preventScroll: true });
@@ -403,11 +429,14 @@ const Pesca = (() => {
             const p = io.pesce, kg = p.pesoMin + (p.pesoMax - p.pesoMin) * io.taglia;
             suoni.preso();
             vibra([60, 40, 120]);
-            const { nuovo, primato } = registra(p, kg);
+            const { nuovo, primato } = registra(p, kg, borgo);
+            const livello = PesciStore.livelloCattura(p, io.taglia);
+            const messo = PesciStore.aggiungi(PesciStore.crea({ specieId: p.id, livello, peso: Math.round(kg * 1000) / 1000, borgoCattura: borgo }));
+            messo.primo = messo.dove === 'squadra' && PesciStore.leggi().squadra.length === 1;
             passa('preso');
             conta();
             document.dispatchEvent(new CustomEvent('villaggio', { detail: ['pesca', p.nome] }));
-            carta.innerHTML = `<div class="p-scheda">${nuovo ? '<b class="p-nuovo">Nuova specie!</b>' : primato ? '<b class="p-nuovo">Nuovo record!</b>' : ''}${figura(p)}<h2>${e(p.nome)}</h2><p>${stelle(p)} <span class="p-tipo">${e(p.tipo)}</span></p><p class="p-peso">${peso(kg)}${io.taglia > 0.6 ? ' <small>Che bestione!</small>' : ''}</p><p>${e(p.nota)}</p><p><small>Una foto e torna in mare!</small></p><button class="btn p-ancora">🎣 Pesca ancora</button><button class="btn alt p-vedi">Vedi la scheda</button></div>`;
+            carta.innerHTML = `<div class="p-scheda">${nuovo ? '<b class="p-nuovo">Nuova specie!</b>' : primato ? '<b class="p-nuovo">Nuovo record!</b>' : ''}${figura(p, false, borgo)}<h2>${e(p.nome)}</h2><p>${badge(borgo)}</p><p>${stelle(p)} <span class="p-tipo">${e(p.tipo)}</span></p><p class="p-peso">${peso(kg)}${io.taglia > 0.6 ? ' <small>Che bestione!</small>' : ''}</p><p>${e(p.nota)}</p><p class="p-dove">${messo.ok ? `Liv. ${livello} · ${messo.dove === 'squadra' ? '🎒 è in squadra!' : '📦 è nel deposito'}` : `Torna in mare. ${e(messo.motivo)}`}</p>${messo.primo ? '<p><b>Il tuo primo pesce!</b> Ora puoi sfidare gli allenatori: li trovi nelle Attrazioni.</p>' : ''}<button class="btn p-ancora">🎣 Pesca ancora</button><button class="btn alt p-vedi">Vedi la scheda</button></div>`;
             riempiFigure(carta);
             carta.hidden = false;
             carta.setAttribute('role', 'status');
@@ -418,6 +447,7 @@ const Pesca = (() => {
             const tab = target.closest('[data-tab]')?.dataset.tab, id = target.closest('[data-id]')?.dataset.id;
             if (target.closest('.p-chiudi')) chiudi();
             else if (target === audio) { suoni.cambia(); suoni.sveglia(); mostraAudio(); azione.focus({ preventScroll: true }); }
+            else if (target.closest('[data-aiuto]')) usaAiuto(target.closest('[data-aiuto]').dataset.aiuto);
             else if (tab) mostra(tab);
             else if (id) scheda(dati.pesci.find((p) => p.id === id));
             else if (target.closest('.p-torna')) griglia();
@@ -430,15 +460,15 @@ const Pesca = (() => {
             io.t += s;
             if (io.stato === 'carica') io.potenza = 1 - Math.abs(1 - (io.t * 0.85) % 2);
             else if (io.stato === 'lancio' && io.t > 0.7) {
-                io.pesce = pesca(borgo, io.potenza, tempo.rari);
+                io.pesce = pesca(borgo, io.potenza, tempo.rari * (inUso.rari ?? 1));
                 io.taglia = stringi(Math.random() ** 2 + mio.stazza * Math.random());
-                io.aspetta = (fra(1.6, 4.6) - io.potenza * 0.6) * (schivi < 0.9 ? 1.3 : 1);
-                io.finta = Math.random() < (schivi < 0.9 ? 0.8 : 0.35) ? io.aspetta * fra(0.35, 0.75) : Infinity; // assaggio senza segnale
+                io.aspetta = (fra(1.6, 4.6) - io.potenza * 0.6) * (schivi < 0.9 ? 1.3 : 1) * (inUso.attesa ?? 1);
+                io.finta = !inUso.attesa && Math.random() < (schivi < 0.9 ? 0.8 : 0.35) ? io.aspetta * fra(0.35, 0.75) : Infinity; // assaggio senza segnale
                 suoni.tuffo();
                 schizza(8);
                 passa('attesa', io.potenza > 0.9 ? 'Lancio perfetto! Aspetta il segnale !' : undefined);
             } else if (io.stato === 'attesa' && io.t > io.aspetta) { vibra(80); suoni.abbocca(); schizza(10); passa('abbocca'); }
-            else if (io.stato === 'abbocca' && io.t > Math.max(FINESTRA_MINIMA, RARITA[io.pesce.rarita].finestra * schivi)) { suoni.perso(); passa('fuga', 'Troppo tardi: ha mangiato l\'esca ed è scappato.'); }
+            else if (io.stato === 'abbocca' && io.t > Math.max(FINESTRA_MINIMA, RARITA[io.pesce.rarita].finestra * schivi) * (inUso.finestra ?? 1)) { suoni.perso(); passa('fuga', 'Troppo tardi: ha mangiato l\'esca ed è scappato.'); }
             else if (io.stato === 'cattura') lotta(s);
         };
         const schizza = (n) => { for (let i = 0; i < n && gocce.length < 60; i++) gocce.push([io.gx ?? 98, io.gy ?? 150, fra(-26, 26), fra(-52, -18), fra(0.35, 0.7)]); };
@@ -570,5 +600,5 @@ const Pesca = (() => {
         });
     }
 
-    return { apri, carica, probabilita, collezione, sprite, nuovaSfida, avanzaSfida, RARITA, COMPORTAMENTI, get partita() { return partita; } };
+    return { apri, carica, probabilita, collezione, sprite, nuovaSfida, avanzaSfida, RARITA, COMPORTAMENTI, figura, riempiFigure, stelle, peso, badge, forteDebole, ciclo, per, suoni, vibra, get partita() { return partita; } };
 })();

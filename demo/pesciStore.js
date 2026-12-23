@@ -1,0 +1,182 @@
+'use strict';
+/* Archivio dei pesci catturati: squadra (massimo 5, il primo è il caposquadra) e deposito (massimo 100).
+   Solo dati e regole, niente schermo. Tutto resta su questo dispositivo, in localStorage.
+   Un pesce: { uid, specieId, livello, xp, psAttuali, psMax, peso, borgoCattura }. xp è il totale guadagnato,
+   borgoCattura è anche la regione del pesce: decide colori e vantaggi in lotta.
+   Le funzioni che cambiano qualcosa rispondono { ok: true, ... } oppure { ok: false, motivo }.
+   Regola: finché c'è almeno un pesce, la squadra non resta mai vuota. */
+const PesciStore = (() => {
+    const CHIAVE = 'five2go-squadra', MAX_SQUADRA = 5, MAX_DEPOSITO = 100;
+    const stringi = (v, a, b) => Math.min(b, Math.max(a, v));
+    const no = (motivo) => ({ ok: false, motivo });
+
+    let dati = null;
+    let riserva = null; // se il browser non salva, vale fino alla chiusura della pagina
+    const carica = async () => {
+        if (dati) return dati;
+        const r = await fetch('data/pesci.json');
+        if (!r.ok) throw Error(r.status);
+        return (dati = await r.json());
+    };
+    const specie = (id) => dati.pesci.find((p) => p.id === id);
+
+    /* ── Crescita: i numeri stanno in pesci.json, alla voce "crescita" ── */
+    const statistiche = (s, livello) => {
+        const c = dati.crescita, base = (k) => Math.floor(s.stats_base[k] * c.moltiplicatore * livello / 100);
+        return { ps: base('ps') + livello + c.fissoPs, att: base('att') + c.fissoAltre, dif: base('dif') + c.fissoAltre, vel: base('vel') + c.fissoAltre };
+    };
+    /** Esperienza totale che serve per arrivare a un livello. */
+    const xpPerLivello = (s, livello) => (livello <= 1 ? 0 : Math.floor(dati.crescita.curvaXp[s.rarita] * livello ** dati.crescita.esponenteXp));
+    /** Un esemplare più grosso (taglia 0-1) è anche più esperto. */
+    const livelloCattura = (s, taglia) => { const [a, b] = s.livelli ?? dati.crescita.livelliCattura[s.rarita]; return Math.round(a + (b - a) * stringi(taglia, 0, 1)); };
+
+    const crea = ({ specieId, livello, peso, borgoCattura }) => {
+        const s = specie(specieId), { ps } = statistiche(s, livello);
+        return { uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), specieId, livello, xp: xpPerLivello(s, livello), psAttuali: ps, psMax: ps, peso, borgoCattura };
+    };
+
+    /* ── Memoria: si rilegge ogni volta, così due schede aperte non si cancellano i pesci a vicenda ── */
+    /** Rimette in regola un pesce salvato; null se non è recuperabile. */
+    const ripara = (p) => {
+        const s = p && typeof p.uid === 'string' && specie(p.specieId);
+        if (!s) return null;
+        const max = dati.crescita.livelloMax, livello = stringi(Math.floor(Number(p.livello)) || 1, 1, max), psMax = statistiche(s, livello).ps;
+        const daQui = xpPerLivello(s, livello), fin = livello < max ? xpPerLivello(s, livello + 1) - 1 : daQui;
+        return {
+            uid: p.uid, specieId: s.id, livello, xp: stringi(Math.floor(Number(p.xp)) || 0, daQui, fin),
+            psAttuali: stringi(Number.isFinite(p.psAttuali) ? Math.floor(p.psAttuali) : psMax, 0, psMax), psMax,
+            peso: Number(p.peso) > 0 ? Number(p.peso) : s.pesoMin, borgoCattura: Object.hasOwn(dati.borghi, p.borgoCattura) ? p.borgoCattura : null
+        };
+    };
+    /** I due pesci regalati dalla prima versione (riconoscibili dall'xp a metà livello): ora si parte da zero. */
+    const eraDiProva = (p) => [['sarago', 9, 0.7], ['triglia', 7, 0.3]].some(([id, l, kg]) => p.specieId === id && p.livello === l && p.peso === kg
+        && p.xp === Math.floor((xpPerLivello(specie(id), l) + xpPerLivello(specie(id), l + 1)) / 2));
+    const leggi = () => {
+        let salvato = riserva;
+        if (!salvato) try { salvato = JSON.parse(localStorage.getItem(CHIAVE)); } catch { /* illeggibile: si riparte da zero */ }
+        const visti = new Set();
+        const lista = (v) => (Array.isArray(v) ? v : []).map(ripara).filter((p) => p && !visti.has(p.uid) && visti.add(p.uid) && !(salvato.versione === 1 && eraDiProva(p)));
+        const squadra = lista(salvato?.squadra), deposito = lista(salvato?.deposito);
+        deposito.unshift(...squadra.splice(MAX_SQUADRA));
+        if (!squadra.length && deposito.length) squadra.push(deposito.shift());
+        const intero = (v, max) => stringi(Math.floor(Number(v)) || 0, 0, max);
+        const borsa = Object.fromEntries(Object.keys(dati.mercato.aiuti).map((k) => [k, intero(salvato?.borsa?.[k], dati.mercato.maxAiuti)]));
+        return { squadra, deposito, monete: intero(salvato?.monete, 999999), borsa };
+    };
+    const salva = ({ squadra, deposito, monete, borsa }) => {
+        const tutto = { versione: 2, squadra, deposito, monete, borsa };
+        try { localStorage.setItem(CHIAVE, JSON.stringify(tutto)); riserva = null; } catch { riserva = tutto; }
+    };
+    const posto = (lista, uid) => lista.findIndex((p) => p.uid === uid);
+
+    /** In squadra se c'è posto, altrimenti nel deposito. */
+    const aggiungi = (pesce) => {
+        const a = leggi();
+        const dove = a.squadra.length < MAX_SQUADRA ? 'squadra' : a.deposito.length < MAX_DEPOSITO ? 'deposito' : null;
+        if (!dove) return no('Squadra e deposito sono pieni: vendi qualche pesce al Mercato.');
+        a[dove].push(pesce);
+        salva(a);
+        return { ok: true, dove, pesce };
+    };
+    const inDeposito = (uid) => {
+        const a = leggi(), i = posto(a.squadra, uid);
+        if (i < 0) return no('Questo pesce non è in squadra.');
+        if (a.squadra.length === 1) return no('In squadra deve restare almeno un pesce.');
+        if (a.deposito.length >= MAX_DEPOSITO) return no('Il deposito è pieno.');
+        a.deposito.unshift(...a.squadra.splice(i, 1));
+        salva(a);
+        return { ok: true };
+    };
+    /** Con la squadra piena serve `alPostoDi`: i due pesci si scambiano. */
+    const inSquadra = (uid, alPostoDi) => {
+        const a = leggi(), i = posto(a.deposito, uid);
+        if (i < 0) return no('Questo pesce non è nel deposito.');
+        if (alPostoDi !== undefined) {
+            const k = posto(a.squadra, alPostoDi);
+            if (k < 0) return no('Il pesce da sostituire non è in squadra.');
+            [a.squadra[k], a.deposito[i]] = [a.deposito[i], a.squadra[k]];
+        } else if (a.squadra.length >= MAX_SQUADRA) return no('La squadra è piena: scegli chi sostituire.');
+        else a.squadra.push(...a.deposito.splice(i, 1));
+        salva(a);
+        return { ok: true };
+    };
+    /** Sposta un pesce della squadra in un'altra posizione; 0 = caposquadra. */
+    const riordina = (uid, nuovoPosto = 0) => {
+        const a = leggi(), i = posto(a.squadra, uid);
+        if (i < 0) return no('Questo pesce non è in squadra.');
+        const [p] = a.squadra.splice(i, 1);
+        a.squadra.splice(stringi(nuovoPosto, 0, a.squadra.length), 0, p);
+        salva(a);
+        return { ok: true };
+    };
+    const libera = (uid) => {
+        const a = leggi(), lista = posto(a.squadra, uid) >= 0 ? a.squadra : a.deposito, i = posto(lista, uid);
+        if (i < 0) return no('Questo pesce non c\'è più.');
+        if (lista === a.squadra && lista.length === 1) return no('In squadra deve restare almeno un pesce.');
+        const [pesce] = lista.splice(i, 1);
+        salva(a);
+        return { ok: true, pesce };
+    };
+
+    /* ── Mercato (mercato.js): monete di gioco e aiutini per la pesca ── */
+    /** Vale di più un pesce raro, grosso e allenato. */
+    const prezzo = (p) => {
+        const s = specie(p.specieId), taglia = stringi((p.peso - s.pesoMin) / (s.pesoMax - s.pesoMin), 0, 1);
+        return Math.round(dati.mercato.valore[s.rarita] * (0.8 + 0.6 * taglia) * (1 + p.livello / 25));
+    };
+    const vendi = (uids) => {
+        const a = leggi(), via = (p) => uids.includes(p.uid), venduti = [...a.squadra, ...a.deposito].filter(via);
+        if (!venduti.length) return no('Scegli almeno un pesce da vendere.');
+        if (venduti.length === a.squadra.length + a.deposito.length) return no('Tieniti almeno un pesce!');
+        const incasso = venduti.reduce((n, p) => n + prezzo(p), 0);
+        salva({ ...a, squadra: a.squadra.filter((p) => !via(p)), deposito: a.deposito.filter((p) => !via(p)), monete: a.monete + incasso });
+        return { ok: true, quanti: venduti.length, incasso };
+    };
+    const compra = (id) => {
+        const a = leggi(), x = dati.mercato.aiuti[id];
+        if (!x) return no('Questo non ce l\'ho.');
+        if (a.borsa[id] >= dati.mercato.maxAiuti) return no('Ne hai già tantissimi!');
+        if (a.monete < x.prezzo) return no(`Ti mancano ${x.prezzo - a.monete} monete: vendi qualche pesce.`);
+        a.monete -= x.prezzo;
+        a.borsa[id] += 1;
+        salva(a);
+        return { ok: true };
+    };
+    /** Toglie dalla borsa un aiutino per tipo e dice quali c'erano davvero. */
+    const consuma = (ids) => {
+        const a = leggi(), usati = ids.filter((id) => a.borsa[id] > 0);
+        if (!usati.length) return usati;
+        for (const id of usati) a.borsa[id] -= 1;
+        salva(a);
+        return usati;
+    };
+
+    /* ── Dopo una lotta (lotta.js) ── */
+    /** Dà esperienza e fa salire di livello. `da` e `a` servono a raccontarlo sullo schermo. */
+    const aggiungiXp = (uid, quanta) => {
+        const a = leggi(), p = [...a.squadra, ...a.deposito].find((x) => x.uid === uid);
+        if (!p) return no('Questo pesce non c\'è più.');
+        const s = specie(p.specieId), max = dati.crescita.livelloMax, da = { livello: p.livello, stat: statistiche(s, p.livello) };
+        p.xp = Math.min(p.xp + Math.max(0, Math.floor(quanta)), xpPerLivello(s, max));
+        while (p.livello < max && p.xp >= xpPerLivello(s, p.livello + 1)) p.livello += 1;
+        const stat = statistiche(s, p.livello);
+        p.psAttuali += stat.ps - p.psMax;
+        p.psMax = stat.ps;
+        salva(a);
+        return { ok: true, pesce: p, da, a: { livello: p.livello, stat } };
+    };
+    /** Rimette al massimo i PS di tutta la squadra. */
+    const cura = () => {
+        const a = leggi();
+        for (const p of a.squadra) p.psAttuali = p.psMax;
+        salva(a);
+    };
+
+    /* ── Vantaggi: numeri e cicli stanno in pesci.json ("efficacia" e "regioni") ── */
+    /** Moltiplicatore dei danni fra due regioni (borghi di cattura). */
+    const vantaggioRegione = (da, a) => { const r = dati.regioni[da], x = dati.efficacia; return !r ? 1 : r.forteContro === a ? x.regioneForte : r.deboleContro === a ? x.regioneDebole : 1; };
+    /** Moltiplicatore fra il tipo della mossa e il tipo di chi la riceve. */
+    const vantaggioTipo = (da, a) => { const x = dati.efficacia; return x.tipi[da] === a ? x.tipoForte : x.tipi[a] === da ? x.tipoDebole : 1; };
+
+    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, consuma, aggiungiXp, cura, vantaggioRegione, vantaggioTipo };
+})();

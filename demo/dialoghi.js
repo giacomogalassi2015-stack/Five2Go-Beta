@@ -3,7 +3,7 @@
    Una battuta è { volto, testo, carta?, scelte } dove:
      testo   una stringa o più fumetti da leggere uno alla volta
      carta   l'oggetto mostrato sopra le parole { icona, nome, sotto, dati: [[valore, etichetta]] }
-     scelte  { i: icona, t: testo, s: seconda riga } più una azione: vai (battuta successiva), href (link o telefono), foglio (tabellone), viaggio (altro borgo), pesca (minigioco), ciao (chiude) */
+     scelte  { i: icona, t: testo, s: seconda riga } più una azione: vai (battuta successiva), href (link o telefono), foglio (tabellone), viaggio (altro borgo), pesca (minigioco), lotta (allenatore del borgo), mercato ('vendi' o 'compra'), ciao (chiude) */
 
 /** Personaggi: [posizione in assets/volti.png, nome]. */
 const VOLTI = { bottegaia: [0, 'La bottegaia'], info: [1, 'Info Point'], farmacista: [2, 'La farmacista'], capostazione: [3, 'Il capostazione'], marinaio: [4, 'Il marinaio'],
@@ -40,9 +40,9 @@ function battutaVoce(b, k, x, volto, indietro) {
         scelte: [segreto && { i: '🤫', t: 'Dimmi un segreto', vai: () => ({ volto, testo: pagine(segreto), scelte: [portami(x), torna(qui)] }) }, chiama(x), portami(x), torna(indietro)] };
 }
 
-function battutaLista(b, k, volto, testo, fine = CIAO) {
-    const qui = () => battutaLista(b, k, volto, testo, fine);
-    return { volto, testo, scelte: [...b[k].map((x) => ({ i: ICONE[k], t: t(x.nome), scheda: t(x.nome), vai: () => battutaVoce(b, k, x, volto, qui) })), fine] };
+function battutaLista(b, k, volto, testo, fine = CIAO, prima = []) {
+    const qui = () => battutaLista(b, k, volto, testo, fine, prima);
+    return { volto, testo, scelte: [...prima, ...b[k].map((x) => ({ i: ICONE[k], t: t(x.nome), scheda: t(x.nome), vai: () => battutaVoce(b, k, x, volto, qui) })), fine] };
 }
 
 /* ── Spiaggia: si guarda il posto o si pesca (pesca.js) ── */
@@ -58,7 +58,7 @@ const ICONE_PRODOTTI = [[/olio/i, '🫒'], [/sciacchetr/i, '🍯'], [/muscol|coz
 const iconaProdotto = (p) => ICONE_PRODOTTI.find(([r]) => r.test(p.nome.it))?.[1] ?? '🧺';
 
 const battutaMercato = () => ({ volto: 'bottegaia', testo: 'Ciao! Sul mio banco c\'è il meglio delle 5 Terre. Cosa ti faccio vedere?',
-    scelte: [{ i: '🫒', t: 'I prodotti tipici', vai: battutaProdotti }, { i: '🍷', t: 'I vini', vai: battutaVini }, CIAO] });
+    scelte: [{ i: '🪙', t: 'Vendi i tuoi pesci', mercato: 'vendi' }, { i: '🎣', t: 'Aiutini per la pesca', mercato: 'compra' }, { i: '🫒', t: 'I prodotti tipici', vai: battutaProdotti }, { i: '🍷', t: 'I vini', vai: battutaVini }, CIAO] });
 const battutaProdotti = () => ({ volto: 'bottegaia', testo: 'Tutta roba nostra. Scegli!',
     scelte: [...D.prodotti.map((p) => ({ i: iconaProdotto(p), t: t(p.nome), scheda: t(p.nome), vai: () => battutaProdotto(p) })), torna(battutaMercato)] });
 const battutaProdotto = (p) => ({ volto: 'bottegaia', testo: pagine(t(p.descrizione)), carta: { icona: iconaProdotto(p), nome: t(p.nome), sotto: 'Prodotto tipico' },
@@ -138,7 +138,8 @@ function battutaFarmacia(b) {
 function battutaSimbolo(b, s) {
     const prima = b.attrazioni.filter((x) => s.voce?.test(t(x.nome)));
     const ordinate = { ...b, attrazioni: [...prima, ...b.attrazioni.filter((x) => !prima.includes(x))] };
-    return battutaLista(ordinate, 'attrazioni', 'custode', `${s.presenta} ${b.attrazioni.length > 1 ? 'Di quale posto vuoi sapere di più?' : 'Vuoi scoprire un altro posto?'}`);
+    return battutaLista(ordinate, 'attrazioni', 'custode', `${s.presenta} ${b.attrazioni.length > 1 ? 'Di quale posto vuoi sapere di più?' : 'Vuoi scoprire un altro posto?'}`, CIAO,
+        [{ i: '⚔️', t: 'Sfida Allenatore', s: 'Metti alla prova i tuoi pesci', lotta: true }]);
 }
 
 /* ── Sentieri: un cartello solo, con tutti quelli del borgo ── */
@@ -168,7 +169,7 @@ function battutaTreno(b) {
     const card = D.carte.find((c) => c.id === 'treno');
     return { volto: 'capostazione', testo: 'In carrozza! Il treno collega i cinque borghi, La Spezia e Levanto. Gli orari di oggi sono su Trenitalia.',
         scelte: [link('🕐', 'Orari e biglietti', treno.link, 'trenitalia.com'), card && { i: '🎫', t: 'Viaggi illimitati?', s: 'Card Treno', scheda: card.testi.it.title, vai: () => battutaCarta(card, () => battutaTreno(b), 'capostazione') },
-            { i: '🚆', t: 'Sali a bordo!', s: 'Gioca in un altro borgo', vai: () => ({ volto: 'capostazione', testo: 'Tutti in carrozza! Dove scendi?', scelte: [...D.borghi.filter((x) => x.id !== b.id).map((x) => ({ i: SIMBOLI[x.id].icona, t: x.nome, viaggio: x.id })), torna(() => battutaTreno(b))] }) }, CIAO] };
+            { i: '🚆', t: 'Sali a bordo!', s: 'Gioca in un altro borgo', gioco: true, vai: () => ({ volto: 'capostazione', testo: 'Tutti in carrozza! Dove scendi?', scelte: [...D.borghi.filter((x) => x.id !== b.id).map((x) => ({ i: SIMBOLI[x.id].icona, t: x.nome, viaggio: x.id })), torna(() => battutaTreno(b))] }) }, CIAO] };
 }
 
 function battutaMolo(b) {
@@ -208,7 +209,11 @@ const bello = (f) => (f === f.toUpperCase() ? f.toLowerCase().replace(/(^|[\s.(]
  * Apre i dialoghi dentro `el` (un <dialog>). `suFoglio(html)` apre il tabellone, `suScheda(nome)` viene chiamata per ogni voce scelta, `suViaggio(id)` porta a un altro borgo.
  * Risponde con { mostra(battuta, distintivo) }.
  */
-function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca }) {
+/** Gioco (giallo), guida vera con dati reali (azzurro) o semplice navigazione (nessun colore). */
+const genere = (s) => (s.gioco || s.pesca || s.lotta || s.mercato || s.viaggio ? 'gioco' : s.ciao || s.i === '↩️' ? '' : 'guida');
+const GENERI = { gioco: ['🎮 Gioca', 'è un gioco'], guida: ['📖 Guida', 'informazioni vere'] };
+
+function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suMercato }) {
     let scelte = [], fumetti = [], n = 0, scrivi = 0, finito = true;
     const q = (s) => el.querySelector(s);
     const lento = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -220,7 +225,7 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca }) {
         const ultimo = n === fumetti.length - 1;
         q('.d-avanti').hidden = ultimo;
         q('.d-scelte').hidden = !ultimo;
-        (ultimo ? q('.d-scelte > *') : q('.d-avanti')).focus({ preventScroll: true });
+        (ultimo ? q('.d-scelte > :is(a, button)') : q('.d-avanti')).focus({ preventScroll: true });
     };
     const fumetto = () => {
         clearInterval(scrivi);
@@ -242,7 +247,10 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca }) {
         const [posto, nome] = VOLTI[battuta.volto];
         const { carta } = battuta;
         fumetti = [battuta.testo].flat().filter(Boolean);
-        scelte = battuta.scelte.filter(Boolean);
+        // Prima il gioco, poi la guida, in fondo le uscite; i titoli servono solo se ci sono tutti e due.
+        const tutte = battuta.scelte.filter(Boolean), gruppi = ['gioco', 'guida', ''].map((g) => tutte.filter((s) => genere(s) === g));
+        const misto = gruppi[0].length > 0 && gruppi[1].length > 0;
+        scelte = misto ? gruppi.flat() : tutte;
         n = 0;
         el.innerHTML = `<div class="d-corpo">${distintivo}
             ${carta ? `<div class="d-carta"><i aria-hidden="true">${carta.icona}</i><div><b>${esc(carta.nome)}</b>${carta.sotto ? `<small>${esc(carta.sotto)}</small>` : ''}</div>
@@ -250,8 +258,9 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca }) {
             <div class="d-fumetto"><i class="d-volto${posto === null ? ' d-chicco' : ''}" style="--n:${posto ?? 0}"></i><div class="d-parole"><h2 id="dialogo-nome">${esc(nome)}</h2><p class="d-testo" aria-hidden="true"></p><p class="d-voce" aria-live="polite"></p></div>
                 <button class="d-avanti" hidden>Avanti ▼</button></div>
             <div class="d-scelte" hidden>${scelte.map((s, i) => {
+                const g = genere(s), titolo = misto && (!i || genere(scelte[i - 1]) !== g) ? (g ? `<h3 class="d-genere ${g}">${GENERI[g][0]} <small>${GENERI[g][1]}</small></h3>` : '<hr>') : '';
                 const dentro = `<i aria-hidden="true">${s.i}</i><span>${esc(s.t)}${s.s ? `<small>${esc(s.s)}</small>` : ''}</span>`;
-                return s.href ? `<a href="${esc(s.href)}"${s.href.startsWith('tel:') ? '' : ' target="_blank" rel="noopener"'}>${dentro}</a>` : `<button data-n="${i}">${dentro}</button>`;
+                return titolo + (s.href ? `<a class="${g}" href="${esc(s.href)}"${s.href.startsWith('tel:') ? '' : ' target="_blank" rel="noopener"'}>${dentro}</a>` : `<button class="${g}" data-n="${i}">${dentro}</button>`);
             }).join('')}</div></div>`;
         if (!el.open) el.showModal();
         fumetto();
@@ -262,7 +271,7 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca }) {
         const s = scelte[target.closest('[data-n]')?.dataset.n];
         if (s) {
             if (s.scheda) suScheda(s.scheda);
-            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else if (s.viaggio) suViaggio(s.viaggio); else if (s.pesca) suPesca(); else mostra(s.vai());
+            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else if (s.viaggio) suViaggio(s.viaggio); else if (s.pesca) suPesca(); else if (s.lotta) suLotta(); else if (s.mercato) suMercato(s.mercato); else mostra(s.vai());
         } else if (target.closest('.d-fumetto')) avanti();
     };
     el.addEventListener('close', () => { clearInterval(scrivi); el.innerHTML = ''; });

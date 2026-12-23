@@ -65,7 +65,7 @@ const PIANTE = {
         limoni: [[1, 4], [11, 4], [12, 13], [8, 18], [1, 26]], partenza: [8, 26],
         punti: {
             ristoranti: [104, 88, [6, 6]], sentieri: [190, 66, [11, 5]], info: [24, 158, [3, 10]], farmacia: [184, 158, [9, 10]], mercato: [37, 222, [4, 14]],
-            simbolo: [33, 310, [4, 18], { lato: 'sinistra', giu: 14, frase: 'La Lardarina: su per i gradini si arriva in paese!' }],
+            simbolo: [33, 310, [4, 18], { lato: 'sinistra', giu: 14 }],
             bus: [104, 398, [6, 25]], stazione: [172, 414, [10, 26]], spiaggia: [33, 494, [2, 28]]
         },
         gente: { ristoranti: [141, 86], info: [57, 156], farmacia: [151, 156], mercato: [78, 220], stazione: [130, 412], spiaggia: [16, 488] },
@@ -135,23 +135,23 @@ const durata = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${m
 
 /**
  * Punti attivi del villaggio. `img`: [file, larghezza, altezza]; dove stanno lo dice PIANTE.
- * `lato`: bordo a cui si allinea l'etichetta; `giu`: pixel di cui l'etichetta scende sull'oggetto; `frase`: cosa si legge avvicinandosi.
+ * `lato`: bordo a cui si allinea l'etichetta; `giu`: pixel di cui l'etichetta scende sull'oggetto.
  */
 function puntiVillaggio(b) {
     const s = SIMBOLI[b.id];
     const { punti } = PIANTE[b.id];
     const haMolo = Object.values(D.trasporti_mappa).some((x) => x.partenza === b.id && x.battello.disponibile);
     return [
-        b.sentieri.length && { id: 'sentieri', nome: 'Sentieri', icona: '🥾', img: ['cartello', 24, 30], lato: 'destra', cartello: true, frase: 'Tutti i sentieri che partono da qui.', parla: () => battutaSentieri(b) },
-        { id: 'simbolo', nome: 'Attrazioni', icona: s.icona, img: s.immagine ? [s.immagine, 72, 68] : [null, 60, 34], giu: -5, frase: `${s.nome} e gli altri luoghi da vedere.`, parla: () => battutaSimbolo(b, s) },
-        D.bus_lista.zone.some((z) => slug(z.zona) === b.id) && { id: 'bus', nome: 'Bus', icona: '🚌', img: ['fermata', 16, 34], frase: 'Guarda le corse del giorno.', parla: () => battutaBus(b) },
-        { id: 'info', nome: 'Info Point', icona: 'ℹ️', img: ['info', 46, 62], lato: 'sinistra', frase: 'Card, prenotazione Via dell\'Amore e numeri utili.', parla: () => battutaInfo(b) },
-        { id: 'mercato', nome: 'Mercato', icona: '🧺', img: ['mercato', 66, 48], frase: 'Prodotti tipici e vini delle 5 Terre.', parla: battutaMercato },
-        { id: 'farmacia', nome: 'Farmacia', icona: '💊', img: ['farmacia', 46, 62], lato: 'destra', frase: 'Farmacia e Guardia Medica, con i numeri da chiamare.', parla: () => battutaFarmacia(b) },
-        { id: 'ristoranti', nome: 'Ristoranti', icona: '🍽️', img: [`ristoranti-${b.id}`, 60, 64], giu: 8, frase: 'L\'oste: «Fame? Ti dico io dove mangiare!»', parla: () => battutaLista(b, 'ristoranti', 'oste', 'Fame? Ti dico io dove mangiare! Scegli un posto.') },
-        { id: 'stazione', nome: 'Stazione', icona: '🚆', img: ['stazione', 66, 65], giu: 12, frase: 'Orari e biglietti dei treni.', parla: () => battutaTreno(b) },
-        { id: 'spiaggia', nome: SCOGLI.includes(b.id) ? 'Scogli' : 'Spiaggia', icona: '🏖️', img: [SPIAGGE[b.id] ?? 'spiaggia', 66, 48], lato: 'sinistra', giu: 5, frase: 'Un tuffo o una canna da pesca?', parla: () => battutaSpiaggia(b) },
-        haMolo && { id: 'molo', nome: 'Molo battelli', icona: '⛴️', img: ['traghetto', 42, 94, 'v-onda'], lato: 'destra', giu: 8, frase: 'Oggi si salpa? Controlla i battelli.', parla: () => battutaMolo(b) }
+        b.sentieri.length && { id: 'sentieri', nome: 'Sentieri', icona: '🥾', img: ['cartello', 24, 30], lato: 'destra', cartello: true, parla: () => battutaSentieri(b) },
+        { id: 'simbolo', nome: 'Attrazioni', icona: s.icona, img: s.immagine ? [s.immagine, 72, 68] : [null, 60, 34], giu: -5, parla: () => battutaSimbolo(b, s) },
+        D.bus_lista.zone.some((z) => slug(z.zona) === b.id) && { id: 'bus', nome: 'Bus', icona: '🚌', img: ['fermata', 16, 34], parla: () => battutaBus(b) },
+        { id: 'info', nome: 'Info Point', icona: 'ℹ️', img: ['info', 46, 62], lato: 'sinistra', parla: () => battutaInfo(b) },
+        { id: 'mercato', nome: 'Mercato', icona: '🧺', img: ['mercato', 66, 48], parla: battutaMercato },
+        { id: 'farmacia', nome: 'Farmacia', icona: '💊', img: ['farmacia', 46, 62], lato: 'destra', parla: () => battutaFarmacia(b) },
+        { id: 'ristoranti', nome: 'Ristoranti', icona: '🍽️', img: [`ristoranti-${b.id}`, 60, 64], giu: 8, parla: () => battutaLista(b, 'ristoranti', 'oste', 'Fame? Ti dico io dove mangiare! Scegli un posto.') },
+        { id: 'stazione', nome: 'Stazione', icona: '🚆', img: ['stazione', 66, 65], giu: 12, parla: () => battutaTreno(b) },
+        { id: 'spiaggia', nome: SCOGLI.includes(b.id) ? 'Scogli' : 'Spiaggia', icona: '🏖️', img: [SPIAGGE[b.id] ?? 'spiaggia', 66, 48], lato: 'sinistra', giu: 5, parla: () => battutaSpiaggia(b) },
+        haMolo && { id: 'molo', nome: 'Molo battelli', icona: '⛴️', img: ['traghetto', 42, 94, 'v-onda'], lato: 'destra', giu: 8, parla: () => battutaMolo(b) }
     ].filter((p) => p && p.id in punti).map((p) => {
         const [x, y, posto, { file, ...altro } = {}] = punti[p.id];
         const [disegno, w, h, classe] = p.img;
@@ -245,8 +245,7 @@ function vistaVillaggio(b) {
     app.innerHTML = `<div class="villaggio">
         <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''}</small><h1>${esc(b.nome)}</h1></div>
             <button class="v-passaporto"><span aria-hidden="true">📖</span> <span class="v-conto"></span></button>
-            <button class="v-puntini" aria-label="Cambia borgo" aria-expanded="false" aria-controls="v-menu">⋮</button>
-            <nav class="v-menu" id="v-menu" aria-label="Borghi" hidden>${D.borghi.map((x) => `<button data-borgo="${x.id}"${x.id === b.id ? ' aria-current="location"' : ''}><i aria-hidden="true">${SIMBOLI[x.id].icona}</i>${esc(x.nome)}</button>`).join('')}</nav></div>
+        </div>
         <div class="v-gioco" tabindex="0" role="application" aria-label="Villaggio di ${esc(b.nome)}. Frecce per camminare, Invio per aprire il punto vicino.">
             <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png)">
                 ${punti.filter((p) => p.img[0]).map((p) => oggetto(p.img, p.id)).join('')}${gente.map(([id, posto]) => oggetto([...PERSONE[id], ...posto, 'v-oste'], id)).join('')}${PIANTA.decori.map((d) => oggetto(d, d[6])).join('')}
@@ -256,29 +255,30 @@ function vistaVillaggio(b) {
             </div>
             <p class="v-nota" role="status" hidden></p>
         </div>
-        <div class="v-azioni"><p class="v-parla" aria-live="polite"></p><button class="btn v-lista">🗺️ Borghi</button><button class="btn v-apri" disabled></button></div>
+        <div class="v-azioni"><button class="v-tasto v-zaino"><i aria-hidden="true">🎒</i>Zaino</button><button class="v-tasto v-lista"><i aria-hidden="true">🗺️</i>Borghi</button><button class="btn v-apri" disabled></button></div>
         <dialog class="dialogo" aria-labelledby="dialogo-nome"></dialog>
         <dialog class="foglio" aria-labelledby="foglio-titolo"></dialog>
     </div>`;
     const el = (s) => app.querySelector(s);
-    const [gioco, mondo, eroe, foglio, dialogo, bottone, parla, nota, meta] = ['.v-gioco', '.v-mondo', '.v-eroe', '.foglio', '.dialogo', '.v-apri', '.v-parla', '.v-nota', '.v-meta'].map(el);
+    const [gioco, mondo, eroe, foglio, dialogo, bottone, nota, meta] = ['.v-gioco', '.v-mondo', '.v-eroe', '.foglio', '.dialogo', '.v-apri', '.v-nota', '.v-meta'].map(el);
     for (const p of punti) {
         p.el = el(`[data-p="${p.id}"]`);
         p.cose = [p.el, ...app.querySelectorAll(`[data-o="${p.id}"]`)];
     }
 
     /* ── Dialogo con chi sta nel luogo; il pannello resta per borghi, passaporto e tabelloni ── */
-    const occupato = () => foglio.open || dialogo.open || Boolean(Pesca.partita);
+    const occupato = () => foglio.open || dialogo.open || Boolean(Pesca.partita) || Squadra.aperta || Lotta.aperta || Mercato.aperto;
     /** In treno verso un altro borgo. */
     const parti = (id) => {
         dialogo.close();
         foglio.close();
-        chiudiMenu();
         if (id === b.id || el('.v-viaggio')) return;
         app.querySelector('.villaggio').insertAdjacentHTML('beforeend', `<div class="v-viaggio" role="status"><i aria-hidden="true">🚆</i><p>Prossima fermata<b>${esc(nomeLuogo(id))}</b></p></div>`);
         setTimeout(() => { if (gioco.isConnected) { inTreno = true; location.hash = `#/borgo/${id}`; } }, 1300);
     };
-    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome), suViaggio: parti, suPesca: () => { dialogo.close(); Pesca.apri(b.id, { dove: app.querySelector('.villaggio'), chiusa: () => { if (gioco.isConnected) chiuso(); } }); } });
+    /** Finestre a tutto schermo: dove aprirle e cosa fare quando si chiudono. */
+    const sopra = { dove: app.querySelector('.villaggio'), chiusa: () => { if (gioco.isConnected) chiuso(); } };
+    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome), suViaggio: parti, suLotta: () => { dialogo.close(); Lotta.apri(b.id, { ...sopra, suSpiaggia: () => vaiAlPunto(punti.find((p) => p.id === 'spiaggia')) }); }, suPesca: () => { dialogo.close(); Pesca.apri(b.id, sopra); }, suMercato: (scheda) => { dialogo.close(); Mercato.apri(scheda, sopra); } });
     const mostraFoglio = (html) => {
         foglio.innerHTML = `<div class="f-corpo"><button class="f-chiudi" aria-label="Chiudi">✕</button>${html}</div>`;
         if (!foglio.open) foglio.showModal();
@@ -294,19 +294,6 @@ function vistaVillaggio(b) {
         else if (vai) { foglio.close(); vaiAlPunto(punti.find((p) => p.id === vai)); }
     };
 
-    /* ── Tre puntini: cambio veloce di borgo ── */
-    const [puntini, menu] = ['.v-puntini', '.v-menu'].map(el);
-    const chiudiMenu = () => { menu.hidden = true; puntini.setAttribute('aria-expanded', 'false'); };
-    puntini.onclick = () => {
-        const apri = menu.hidden;
-        chiudiMenu();
-        if (!apri) return;
-        fermati();
-        menu.hidden = false;
-        puntini.setAttribute('aria-expanded', 'true');
-        menu.querySelector('button').focus();
-    };
-    menu.onclick = ({ target }) => { const meta = target.closest('[data-borgo]')?.dataset.borgo; if (meta) parti(meta); };
     foglio.onchange = () => aggiornaViaggio(foglio, b.id);
     const chiuso = () => { if (!occupato()) { gioco.focus({ preventScroll: true }); if (nota.hidden) festeggia(); } };
     foglio.onclose = () => { foglio.innerHTML = ''; chiuso(); };
@@ -438,7 +425,6 @@ function vistaVillaggio(b) {
         attivo?.cose.forEach((c) => c.classList.add('attivo'));
         bottone.disabled = !attivo;
         bottone.textContent = attivo ? `Apri: ${attivo.nome.replace(/[←→]/g, '').trim()}` : 'Avvicinati a un luogo';
-        parla.innerHTML = attivo ? `<i aria-hidden="true">${attivo.icona}</i><span>${esc(attivo.frase)}</span>` : '<i><img src="assets/chicco.png" alt="Chicco:"></i><span>Tocca un luogo per andarci, cerca i limoni, o tocca me per il meteo!</span>';
     };
 
     const apriAttivo = () => {
@@ -453,6 +439,7 @@ function vistaVillaggio(b) {
     const vaiAlPunto = (p) => { scelto = p; vaiA(p.posto); };
     el('.v-passaporto').onclick = () => { fermati(); mostraFoglio(passaporto()); };
     bottone.onclick = apriAttivo;
+    el('.v-zaino').onclick = () => { fermati(); Squadra.apri(sopra); };
     el('.v-lista').onclick = () => { fermati(); mostraFoglio(sceltaBorghi(b.id)); };
 
     mondo.onclick = (e) => {
@@ -477,9 +464,7 @@ function vistaVillaggio(b) {
     /* ── Tastiera e ciclo: si fermano da soli quando si cambia pagina ── */
     const fine = new AbortController();
     const ascolta = (nome, f) => addEventListener(nome, f, { signal: fine.signal });
-    ascolta('pointerdown', (e) => { if (!e.target.closest('.v-menu, .v-puntini')) chiudiMenu(); });
     ascolta('keydown', (e) => {
-        if (e.key === 'Escape' && !menu.hidden) { chiudiMenu(); puntini.focus(); return; }
         if (occupato() || e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase();
         if (TASTI[k]) {
