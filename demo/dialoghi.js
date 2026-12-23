@@ -3,7 +3,7 @@
    Una battuta è { volto, testo, carta?, scelte } dove:
      testo   una stringa o più fumetti da leggere uno alla volta
      carta   l'oggetto mostrato sopra le parole { icona, nome, sotto, dati: [[valore, etichetta]] }
-     scelte  { i: icona, t: testo, s: seconda riga } più una azione: vai (battuta successiva), href (link o telefono), foglio (tabellone), viaggio (altro borgo), ciao (chiude) */
+     scelte  { i: icona, t: testo, s: seconda riga } più una azione: vai (battuta successiva), href (link o telefono), foglio (tabellone), viaggio (altro borgo), pesca (minigioco), ciao (chiude) */
 
 /** Personaggi: [posizione in assets/volti.png, nome]. */
 const VOLTI = { bottegaia: [0, 'La bottegaia'], info: [1, 'Info Point'], farmacista: [2, 'La farmacista'], capostazione: [3, 'Il capostazione'], marinaio: [4, 'Il marinaio'],
@@ -43,6 +43,14 @@ function battutaVoce(b, k, x, volto, indietro) {
 function battutaLista(b, k, volto, testo, fine = CIAO) {
     const qui = () => battutaLista(b, k, volto, testo, fine);
     return { volto, testo, scelte: [...b[k].map((x) => ({ i: ICONE[k], t: t(x.nome), scheda: t(x.nome), vai: () => battutaVoce(b, k, x, volto, qui) })), fine] };
+}
+
+/* ── Spiaggia: si guarda il posto o si pesca (pesca.js) ── */
+function battutaSpiaggia(b) {
+    const qui = () => battutaSpiaggia(b);
+    return { volto: 'bambino', testo: b.spiagge.length ? 'Un tuffo o una canna da pesca?' : 'Qui niente spiaggia, ma dagli scogli si pesca benissimo!',
+        scelte: [{ i: '🎣', t: 'Andiamo a pescare!', s: 'Scopri i pesci del mare ligure', pesca: true },
+            ...b.spiagge.map((x) => ({ i: ICONE.spiagge, t: t(x.nome), scheda: t(x.nome), vai: () => battutaVoce(b, 'spiagge', x, 'bambino', qui) })), CIAO] };
 }
 
 /* ── Mercato ── */
@@ -200,7 +208,7 @@ const bello = (f) => (f === f.toUpperCase() ? f.toLowerCase().replace(/(^|[\s.(]
  * Apre i dialoghi dentro `el` (un <dialog>). `suFoglio(html)` apre il tabellone, `suScheda(nome)` viene chiamata per ogni voce scelta, `suViaggio(id)` porta a un altro borgo.
  * Risponde con { mostra(battuta, distintivo) }.
  */
-function creaDialogo(el, { suFoglio, suScheda, suViaggio }) {
+function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca }) {
     let scelte = [], fumetti = [], n = 0, scrivi = 0, finito = true;
     const q = (s) => el.querySelector(s);
     const lento = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -254,7 +262,7 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio }) {
         const s = scelte[target.closest('[data-n]')?.dataset.n];
         if (s) {
             if (s.scheda) suScheda(s.scheda);
-            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else if (s.viaggio) suViaggio(s.viaggio); else mostra(s.vai());
+            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else if (s.viaggio) suViaggio(s.viaggio); else if (s.pesca) suPesca(); else mostra(s.vai());
         } else if (target.closest('.d-fumetto')) avanti();
     };
     el.addEventListener('close', () => { clearInterval(scrivi); el.innerHTML = ''; });

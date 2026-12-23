@@ -1,5 +1,5 @@
 'use strict';
-/* Villaggio standard: stessa pianta per tutti i borghi, cambiano il simbolo in piazza, i colori e i dati.
+/* Villaggi: ogni borgo ha la sua pianta, stessi luoghi e stesse regole di gioco.
    Disegni: tools/disegna_villaggio.py. */
 
 /** Simbolo di ogni borgo: il custode lo presenta e racconta tutte le attrazioni. Senza `immagine` è già dipinto nello sfondo. */
@@ -11,46 +11,101 @@ const SIMBOLI = {
     monterosso: { nome: 'Il Gigante', icona: '🔱', immagine: 'simbolo-gigante', voce: /gigante/i, presenta: 'Questo è il Gigante, il Nettuno di Monterosso.' }
 };
 /** Disegno della spiaggia: ciottoli se non si dice altro. */
-const SPIAGGE = { manarola: 'scogli', vernazza: 'sabbia', monterosso: 'sabbia' };
+const SPIAGGE = { manarola: 'scogli', corniglia: 'scogli', vernazza: 'sabbia', monterosso: 'sabbia' };
+const SCOGLI = ['manarola', 'corniglia'];
 
-// Una lettera per cella di 16 pixel: '.' si cammina, '#' no.
-const BORGO = [
-    '#############', '#############', '#############',                    // terrazze
-    '#...#####...#', '..#.#####....', '....#####....',                    // strada alta: bus, simbolo, cartello dei sentieri
-    '###.......###', '###.#####.###', '###.#####.###', '###.#####.###',   // info point, mercato, farmacia
-    '.............', '####.....####', '####.....####', '#####...#####', '.............', // ristoranti con l'oste, stazione con il capostazione
-    '#####...#####', '#...........#'];                                    // binari con il passaggio, passeggiata
-const GENTE = [['oste', 12, 27, 76, 226, 'v-oste', 'ristoranti'], ['capostazione', 16, 23, 131, 226, 'v-oste', 'stazione'], ['marinaio', 12, 24, 151, 332, 'v-oste', 'molo'], ['bambino', 12, 22, 24, 336, 'v-oste', 'spiaggia'],
-    ['fioriera', 18, 16, 10, 270], ['fioriera', 18, 16, 198, 270], ['lampione', 12, 32, 72, 282], ['lampione', 12, 32, 136, 282]];
-const MARE = [...BORGO, '#####...#####', '#####...#####', '#####.....###', '#####....####', '#############'];
+/** Lampioni e fioriere della passeggiata, subito sopra il mare che comincia alla riga `r`. */
+const lungomare = (r, ...fioriere) => [...fioriere.map((x) => ['fioriera', 18, 16, x, r * 16 - 2]), ['lampione', 12, 32, 72, r * 16 + 14], ['lampione', 12, 32, 136, r * 16 + 14]];
+
 /**
- * Piante dei borghi. `decori`: [file, larghezza, altezza, x e y dei piedi, classe, luogo a cui appartengono];
- * `punti`: cosa cambia rispetto ai punti di puntiVillaggio.
+ * Piante dei borghi. `griglia`: una lettera per cella di 16 pixel, '.' si cammina, '#' no; la legge anche tools/disegna_villaggio.py
+ * per dipingere le strade. `punti` e `gente`: x e y dei piedi in pixel; per i punti anche la cella da cui si aprono e, se serve,
+ * cosa cambia rispetto a puntiVillaggio. `decori`: [file, larghezza, altezza, x, y, classe, luogo].
  */
 const PIANTE = {
-    mare: { griglia: MARE, limoni: [[1, 4], [11, 4], [1, 14], [11, 16], [5, 20]], partenza: [6, 12], decori: GENTE },
-    // Manarola: in alto c'è la collina del presepe, la strada le passa sotto.
-    manarola: {
-        griglia: [...MARE.slice(0, 3), '#############', '#############', '.............', ...MARE.slice(6)],
-        limoni: [[1, 5], [9, 5], [1, 14], [11, 16], [5, 20]], partenza: [6, 12], decori: GENTE,
-        punti: { simbolo: { img: [null, 90, 30, 104, 82], posto: [6, 5], giu: 17 }, bus: { img: ['fermata', 16, 34, 44, 80] }, sentieri: { img: ['cartello', 24, 30, 190, 80] } }
-    },
-    // Corniglia: il borgo sta in alto, stazione e bus in basso; li unisce la Lardarina. Niente molo né spiaggia.
-    corniglia: {
-        griglia: [...MARE.slice(0, 3), '#...#####...#', '....#####....', '....#####....', ...MARE.slice(6, 10), '.............', '.............',
-            '########.####', '####.....####', '####.########', '####.....####', '########.####', '####.....####', '####.########',
-            '........#####', '####....#####', '####..#.#####', '........#####', '.............', ...Array(4).fill('#############')],
-        limoni: [[1, 4], [11, 4], [11, 11], [8, 15], [1, 23]], partenza: [8, 23],
-        decori: [['oste', 12, 27, 141, 86, 'v-oste', 'ristoranti'], ['capostazione', 16, 23, 130, 364, 'v-oste', 'stazione'], ['autobus', 48, 28, 32, 348, '', 'bus']],
+    // Il castello in alto di lato, la via principale che scende dritta alla marina, la stazione a fianco.
+    riomaggiore: {
+        griglia: ['#############', '#############', '#############', '#####........', '#####..#...#.', '#####........', '.............',
+            '###.......###', '###.......###', '###.......###', '####.....####', '.............',
+            '####.....####', '####....#####', '####....#####', '#####...#####', '.............',
+            '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#...........#',
+            '#####...#####', '#####...#####', '###.....#####', '####....#####', '#############'],
+        limoni: [[12, 5], [3, 8], [12, 16], [1, 22], [6, 25]], partenza: [6, 11],
         punti: {
-            simbolo: { img: [null, 50, 44, 33, 262], posto: [4, 15], lato: 'sinistra', giu: 14, frase: 'La Lardarina: su per i gradini si arriva in paese!' },
-            ristoranti: { img: ['ristoranti-corniglia', 60, 64, 104, 88], posto: [6, 6] },
-            bus: { img: ['fermata', 16, 34, 104, 350], posto: [6, 22] },
-            stazione: { img: ['stazione', 66, 65, 172, 366], posto: [10, 23] }
-        }
+            simbolo: [44, 88, [4, 6]], bus: [120, 78, [6, 5]], sentieri: [190, 78, [11, 5]], info: [24, 174, [3, 11]], farmacia: [184, 174, [9, 11]],
+            ristoranti: [33, 254, [4, 16]], mercato: [173, 254, [8, 16]], stazione: [33, 334, [5, 20]],
+            molo: [24, 476, [3, 25], { lato: 'sinistra' }], spiaggia: [173, 430, [10, 22], { lato: 'destra', file: 'spiaggia-destra' }]
+        },
+        gente: { info: [57, 172], farmacia: [151, 172], ristoranti: [75, 252], mercato: [132, 252], stazione: [76, 332], molo: [57, 428], spiaggia: [184, 432] },
+        decori: lungomare(23, 10, 198)
+    },
+    // La collina del presepe in alto, la stazione a destra, la strada che scende sullo sperone fino all'approdo.
+    manarola: {
+        griglia: ['#############', '#############', '#############', '#############', '#############', '.............',
+            '###......####', '###......####', '###......####', '####....#####', '........#####', '.............',
+            '####......###', '####......###', '####......###', '#####....####', '.............',
+            '#####...#####', '#####...#####', '#####...#####', '#........####',
+            '#####...#####', '#####...#####', '#####.....###', '#####....####', '#############'],
+        limoni: [[7, 5], [4, 8], [6, 13], [12, 16], [5, 24]], partenza: [6, 11],
+        punti: {
+            simbolo: [104, 82, [6, 5], { giu: 17 }], bus: [44, 80, [3, 5]], sentieri: [190, 80, [11, 5]], info: [24, 158, [3, 10]], stazione: [175, 158, [8, 11]],
+            ristoranti: [33, 254, [4, 16]], farmacia: [184, 254, [9, 16]], mercato: [37, 318, [4, 20]],
+            spiaggia: [33, 398, [2, 20]], molo: [184, 444, [9, 23]]
+        },
+        gente: { info: [57, 156], stazione: [132, 156], ristoranti: [75, 252], farmacia: [151, 252], mercato: [78, 316], spiaggia: [24, 400], molo: [151, 396] },
+        decori: lungomare(21, 10)
+    },
+    // Il borgo arroccato in alto, stazione e pulmino in basso; li unisce la Lardarina. Niente molo: oltre i binari ci sono solo gli scogli per pescare.
+    corniglia: {
+        griglia: ['#############', '#############', '#############', '#...#####...#', '....#####....', '....#####....',
+            '###.......###', '###.......###', '###.......###', '####.....####', '.............',
+            '#####........', '#####.....#..', '#####........', '.............',
+            '########.####', '####.....####', '####.########', '####.....####', '########.####', '####.....####', '####.########',
+            '........#####', '####....#####', '####..#.#####', '........#####', '.............', '##..#########', '##..#########', '#############', '#############'],
+        limoni: [[1, 4], [11, 4], [12, 13], [8, 18], [1, 26]], partenza: [8, 26],
+        punti: {
+            ristoranti: [104, 88, [6, 6]], sentieri: [190, 66, [11, 5]], info: [24, 158, [3, 10]], farmacia: [184, 158, [9, 10]], mercato: [37, 222, [4, 14]],
+            simbolo: [33, 310, [4, 18], { lato: 'sinistra', giu: 14, frase: 'La Lardarina: su per i gradini si arriva in paese!' }],
+            bus: [104, 398, [6, 25]], stazione: [172, 414, [10, 26]], spiaggia: [33, 494, [2, 28]]
+        },
+        gente: { ristoranti: [141, 86], info: [57, 156], farmacia: [151, 156], mercato: [78, 220], stazione: [130, 412], spiaggia: [16, 488] },
+        decori: [['autobus', 48, 28, 32, 396, '', 'bus'], ['fioriera', 18, 16, 168, 206]]
+    },
+    // La stazione in cima al paese, la via che scende in piazzetta, la Torre Doria sul promontorio in mare.
+    vernazza: {
+        griglia: ['#############', '#############', '#############', '#####........', '#####........', '#####..#...#.', '#####........', '#####...#####', '.............',
+            '###.......###', '###.......###', '###.......###', '####.....####', '.............',
+            '####.....####', '####....#####', '####....#####', '#####...#####', '.............', '#...........#',
+            '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####', '###.....#####', '####....#####', '#############', '#############'],
+        limoni: [[9, 3], [3, 10], [12, 13], [1, 18], [7, 25]], partenza: [6, 13],
+        punti: {
+            stazione: [33, 110, [5, 6]], bus: [120, 94, [7, 6]], sentieri: [190, 94, [11, 6]], info: [24, 206, [3, 13]], farmacia: [184, 206, [9, 13]],
+            ristoranti: [33, 286, [4, 18]], mercato: [173, 286, [8, 18]], simbolo: [168, 398, [10, 19]],
+            spiaggia: [33, 370, [2, 19]], molo: [24, 476, [3, 25], { lato: 'sinistra' }]
+        },
+        gente: { stazione: [76, 108], info: [57, 204], farmacia: [151, 204], ristoranti: [75, 284], mercato: [132, 284], spiaggia: [24, 372], molo: [57, 428] },
+        decori: lungomare(20, 10)
+    },
+    // A sinistra Fegina con stazione, Gigante e spiaggia; a destra, oltre il colle, il borgo storico con il molo.
+    monterosso: {
+        griglia: ['#############', '#############', '#############', '..#........#.', '.............',
+            '###..###..###', '###..###..###', '###..###..###', '####.###.####', '.............',
+            '####.....####', '####.....####', '####.....####', '#####...#####', '#####........', '.............',
+            '#####........', '#####...#####', '#####...#####', '#####...#####', '#...........#',
+            '#####...#####', '#####...#####', '#####.....###', '#####....####', '#############'],
+        limoni: [[6, 3], [3, 6], [12, 15], [6, 11], [5, 24]], partenza: [6, 15],
+        punti: {
+            bus: [40, 64, [2, 4]], sentieri: [190, 64, [11, 4]], info: [24, 142, [3, 9]], farmacia: [184, 142, [9, 9]],
+            stazione: [33, 222, [5, 13]], ristoranti: [175, 222, [8, 14]], simbolo: [38, 318, [4, 20]], mercato: [173, 318, [8, 20]],
+            spiaggia: [33, 398, [2, 20]], molo: [184, 444, [9, 23]]
+        },
+        gente: { info: [57, 140], farmacia: [151, 140], stazione: [76, 220], ristoranti: [137, 220], mercato: [132, 316], spiaggia: [24, 400], molo: [151, 396] },
+        decori: lungomare(21, 10, 198)
     }
 };
-let PIANTA = PIANTE.mare;
+/** Chi sta in ogni luogo: [file, larghezza, altezza]. Toccarlo è come toccare il luogo. */
+const PERSONE = { info: ['addetto-info', 16, 23], farmacia: ['farmacista', 13, 22], mercato: ['bottegaia', 14, 23], ristoranti: ['oste', 12, 27], stazione: ['capostazione', 16, 23], molo: ['marinaio', 12, 24], spiaggia: ['bambino', 12, 22] };
+let PIANTA = PIANTE.riomaggiore;
 let GRIGLIA = PIANTA.griglia;
 /** Limoni da raccogliere: ognuno svela una curiosità del borgo. */
 let LIMONI = PIANTA.limoni;
@@ -79,24 +134,29 @@ const LIVELLI = { T: 'Turistico', E: 'Escursionisti', EE: 'Esperti' };
 const durata = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ''}`);
 
 /**
- * Punti attivi del villaggio. `img`: [file, larghezza, altezza, x e y dei piedi in pixel, classe]; `posto`: cella da cui si apre;
+ * Punti attivi del villaggio. `img`: [file, larghezza, altezza]; dove stanno lo dice PIANTE.
  * `lato`: bordo a cui si allinea l'etichetta; `giu`: pixel di cui l'etichetta scende sull'oggetto; `frase`: cosa si legge avvicinandosi.
  */
 function puntiVillaggio(b) {
     const s = SIMBOLI[b.id];
+    const { punti } = PIANTE[b.id];
     const haMolo = Object.values(D.trasporti_mappa).some((x) => x.partenza === b.id && x.battello.disponibile);
     return [
-        b.sentieri.length && { id: 'sentieri', nome: 'Sentieri', icona: '🥾', img: ['cartello', 24, 30, 190, 66], posto: [11, 5], lato: 'destra', cartello: true, frase: 'Tutti i sentieri che partono da qui.', parla: () => battutaSentieri(b) },
-        { id: 'simbolo', nome: 'Attrazioni', icona: s.icona, img: [s.immagine, 72, 68, 104, 88], posto: [6, 6], giu: -5, frase: `${s.nome} e gli altri luoghi da vedere.`, parla: () => battutaSimbolo(b, s) },
-        D.bus_lista.zone.some((z) => slug(z.zona) === b.id) && { id: 'bus', nome: 'Bus', icona: '🚌', img: ['fermata', 16, 34, 44, 84], posto: [3, 5], frase: 'Guarda le corse del giorno.', parla: () => battutaBus(b) },
-        { id: 'info', nome: 'Info Point', icona: 'ℹ️', img: ['info', 46, 62, 24, 156], posto: [3, 9], lato: 'sinistra', frase: 'Card, prenotazione Via dell\'Amore e numeri utili.', parla: () => battutaInfo(b) },
-        { id: 'mercato', nome: 'Mercato', icona: '🧺', img: ['mercato', 66, 48, 104, 156], posto: [6, 10], frase: 'Prodotti tipici e vini delle 5 Terre.', parla: battutaMercato },
-        { id: 'farmacia', nome: 'Farmacia', icona: '💊', img: ['farmacia', 46, 62, 184, 156], posto: [9, 9], lato: 'destra', frase: 'Farmacia e Guardia Medica, con i numeri da chiamare.', parla: () => battutaFarmacia(b) },
-        { id: 'ristoranti', nome: 'Ristoranti', icona: '🍽️', img: [`ristoranti-${b.id}`, 60, 64, 33, 230], posto: [5, 13], giu: 8, frase: 'L\'oste: «Fame? Ti dico io dove mangiare!»', parla: () => battutaLista(b, 'ristoranti', 'oste', 'Fame? Ti dico io dove mangiare! Scegli un posto.') },
-        { id: 'stazione', nome: 'Stazione', icona: '🚆', img: ['stazione', 66, 65, 172, 230], posto: [10, 14], giu: 12, frase: 'Orari e biglietti dei treni.', parla: () => battutaTreno(b) },
-        b.spiagge.length && { id: 'spiaggia', nome: b.id === 'manarola' ? 'Scogli' : 'Spiaggia', icona: '🏖️', img: [SPIAGGE[b.id] ?? 'spiaggia', 66, 48, 33, 334], posto: [2, 16], lato: 'sinistra', giu: 5, frase: 'Un tuffo? Guarda com\'è la spiaggia.', parla: () => (b.spiagge.length === 1 ? battutaVoce(b, 'spiagge', b.spiagge[0], 'bambino', CIAO) : battutaLista(b, 'spiagge', 'bambino', 'Un tuffo? Scegli la spiaggia!')) },
-        haMolo && { id: 'molo', nome: 'Molo battelli', icona: '⛴️', img: ['traghetto', 42, 94, 184, 380, 'v-onda'], posto: [9, 19], lato: 'destra', giu: 8, frase: 'Oggi si salpa? Controlla i battelli.', parla: () => battutaMolo(b) }
-    ].filter(Boolean).map((p) => ({ ...p, ...PIANTE[b.id]?.punti?.[p.id] }));
+        b.sentieri.length && { id: 'sentieri', nome: 'Sentieri', icona: '🥾', img: ['cartello', 24, 30], lato: 'destra', cartello: true, frase: 'Tutti i sentieri che partono da qui.', parla: () => battutaSentieri(b) },
+        { id: 'simbolo', nome: 'Attrazioni', icona: s.icona, img: s.immagine ? [s.immagine, 72, 68] : [null, 60, 34], giu: -5, frase: `${s.nome} e gli altri luoghi da vedere.`, parla: () => battutaSimbolo(b, s) },
+        D.bus_lista.zone.some((z) => slug(z.zona) === b.id) && { id: 'bus', nome: 'Bus', icona: '🚌', img: ['fermata', 16, 34], frase: 'Guarda le corse del giorno.', parla: () => battutaBus(b) },
+        { id: 'info', nome: 'Info Point', icona: 'ℹ️', img: ['info', 46, 62], lato: 'sinistra', frase: 'Card, prenotazione Via dell\'Amore e numeri utili.', parla: () => battutaInfo(b) },
+        { id: 'mercato', nome: 'Mercato', icona: '🧺', img: ['mercato', 66, 48], frase: 'Prodotti tipici e vini delle 5 Terre.', parla: battutaMercato },
+        { id: 'farmacia', nome: 'Farmacia', icona: '💊', img: ['farmacia', 46, 62], lato: 'destra', frase: 'Farmacia e Guardia Medica, con i numeri da chiamare.', parla: () => battutaFarmacia(b) },
+        { id: 'ristoranti', nome: 'Ristoranti', icona: '🍽️', img: [`ristoranti-${b.id}`, 60, 64], giu: 8, frase: 'L\'oste: «Fame? Ti dico io dove mangiare!»', parla: () => battutaLista(b, 'ristoranti', 'oste', 'Fame? Ti dico io dove mangiare! Scegli un posto.') },
+        { id: 'stazione', nome: 'Stazione', icona: '🚆', img: ['stazione', 66, 65], giu: 12, frase: 'Orari e biglietti dei treni.', parla: () => battutaTreno(b) },
+        { id: 'spiaggia', nome: SCOGLI.includes(b.id) ? 'Scogli' : 'Spiaggia', icona: '🏖️', img: [SPIAGGE[b.id] ?? 'spiaggia', 66, 48], lato: 'sinistra', giu: 5, frase: 'Un tuffo o una canna da pesca?', parla: () => battutaSpiaggia(b) },
+        haMolo && { id: 'molo', nome: 'Molo battelli', icona: '⛴️', img: ['traghetto', 42, 94, 'v-onda'], lato: 'destra', giu: 8, frase: 'Oggi si salpa? Controlla i battelli.', parla: () => battutaMolo(b) }
+    ].filter((p) => p && p.id in punti).map((p) => {
+        const [x, y, posto, { file, ...altro } = {}] = punti[p.id];
+        const [disegno, w, h, classe] = p.img;
+        return { ...p, img: [file ?? disegno, w, h, x, y, classe], posto, ...altro };
+    });
 }
 
 /** Curiosità dietro ai limoni: tutte prese dai dati. I prodotti ruotano, così ogni borgo ne racconta di diversi. */
@@ -140,7 +200,7 @@ function salvaPassaporto(id, { timbri, limoni }) {
 function progressi(b) {
     const { timbri, limoni } = leggiPassaporto(b.id);
     const punti = puntiVillaggio(b);
-    return [punti.filter((p) => timbri.has(p.id)).length + limoni.size, punti.length + (PIANTE[b.id] ?? PIANTE.mare).limoni.length];
+    return [punti.filter((p) => timbri.has(p.id)).length + limoni.size, punti.length + PIANTE[b.id].limoni.length];
 }
 
 /** Scelta del borgo: una cartolina per ognuno, con il suo simbolo e quanto manca. */
@@ -173,9 +233,10 @@ function percorso(da, a) {
 }
 
 function vistaVillaggio(b) {
-    PIANTA = PIANTE[b.id] ?? PIANTE.mare;
+    PIANTA = PIANTE[b.id];
     ({ griglia: GRIGLIA, limoni: LIMONI, partenza: PARTENZA } = PIANTA);
     const punti = puntiVillaggio(b);
+    const gente = Object.entries(PIANTA.gente).filter(([id]) => punti.some((p) => p.id === id));
     const fatti = curiosita(b);
     const diario = leggiPassaporto(b.id);
     const finito = () => punti.every((p) => diario.timbri.has(p.id)) && diario.limoni.size >= LIMONI.length;
@@ -188,7 +249,7 @@ function vistaVillaggio(b) {
             <nav class="v-menu" id="v-menu" aria-label="Borghi" hidden>${D.borghi.map((x) => `<button data-borgo="${x.id}"${x.id === b.id ? ' aria-current="location"' : ''}><i aria-hidden="true">${SIMBOLI[x.id].icona}</i>${esc(x.nome)}</button>`).join('')}</nav></div>
         <div class="v-gioco" tabindex="0" role="application" aria-label="Villaggio di ${esc(b.nome)}. Frecce per camminare, Invio per aprire il punto vicino.">
             <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png)">
-                ${punti.filter((p) => p.img[0]).map((p) => oggetto(p.img, p.id)).join('')}${PIANTA.decori.filter(([,,,,,, luogo]) => !luogo || punti.some((p) => p.id === luogo)).map((d) => oggetto(d, d[6])).join('')}
+                ${punti.filter((p) => p.img[0]).map((p) => oggetto(p.img, p.id)).join('')}${gente.map(([id, posto]) => oggetto([...PERSONE[id], ...posto, 'v-oste'], id)).join('')}${PIANTA.decori.map((d) => oggetto(d, d[6])).join('')}
                 ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png)"></i>`; }).join('')}
                 <i class="v-meta" hidden></i><i class="v-cosa v-eroe" style="--w:16;--h:26"></i>
                 ${punti.map(({ id, nome, icona, img: [, w, h, x, y], lato = '', giu = 0, cartello }) => `<button class="v-punto${cartello ? ' v-cartello' : ''}" data-p="${id}" data-lato="${lato}" style="--w:${w};--h:${h};--x:${x};--y:${y};--giu:${giu}"><span><i aria-hidden="true">${icona}</i> ${esc(nome)}</span></button>`).join('')}
@@ -207,7 +268,7 @@ function vistaVillaggio(b) {
     }
 
     /* ── Dialogo con chi sta nel luogo; il pannello resta per borghi, passaporto e tabelloni ── */
-    const occupato = () => foglio.open || dialogo.open;
+    const occupato = () => foglio.open || dialogo.open || Boolean(Pesca.partita);
     /** In treno verso un altro borgo. */
     const parti = (id) => {
         dialogo.close();
@@ -217,7 +278,7 @@ function vistaVillaggio(b) {
         app.querySelector('.villaggio').insertAdjacentHTML('beforeend', `<div class="v-viaggio" role="status"><i aria-hidden="true">🚆</i><p>Prossima fermata<b>${esc(nomeLuogo(id))}</b></p></div>`);
         setTimeout(() => { if (gioco.isConnected) { inTreno = true; location.hash = `#/borgo/${id}`; } }, 1300);
     };
-    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome), suViaggio: parti });
+    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome), suViaggio: parti, suPesca: () => { dialogo.close(); Pesca.apri(b.id, { dove: app.querySelector('.villaggio'), chiusa: () => { if (gioco.isConnected) chiuso(); } }); } });
     const mostraFoglio = (html) => {
         foglio.innerHTML = `<div class="f-corpo"><button class="f-chiudi" aria-label="Chiudi">✕</button>${html}</div>`;
         if (!foglio.open) foglio.showModal();
@@ -397,7 +458,8 @@ function vistaVillaggio(b) {
     mondo.onclick = (e) => {
         chiudiNota();
         if (occupato()) return;
-        const p = punti.find((q) => q.el === e.target.closest('.v-punto'));
+        const toccato = e.target.closest('.v-punto')?.dataset.p ?? e.target.closest('.v-oste')?.dataset.o;
+        const p = punti.find((q) => q.id === toccato);
         if (p && p === attivo) return apriAttivo();
         if (p) return vaiAlPunto(p);
         scelto = null;

@@ -1,7 +1,7 @@
 'use strict';
 /* Google Analytics della demo dentro five2go.it. Lo carica solo tools/pubblica_demo.py, non l'app.
    Stesse regole del sito: parte solo se il visitatore ha accettato le statistiche nel banner LegalBlink.
-   Eventi: demo_luogo, demo_scheda, demo_limone, demo_completata, demo_tempo, link_esterno (content_id = quale). */
+   Eventi: demo_luogo, demo_scheda, demo_limone, demo_pesca, demo_completata, demo_tempo, link_esterno (content_id = quale). */
 window.dataLayer = window.dataLayer || [];
 function gtag() { dataLayer.push(arguments); }
 gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', wait_for_update: 500 });
