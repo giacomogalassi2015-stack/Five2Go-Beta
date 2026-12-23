@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="it" data-demo="riomaggiore">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<script>try { if (localStorage.getItem('f2g_demo_ok') !== '1') location.replace('../'); } catch { location.replace('../'); }</script>
+<title>Five2Go · Prova delle canne</title>
+<link rel="stylesheet" href="style.css?v=8fe27371">
+</head>
+<body>
+<header><a href="#/" class="logo"><img src="assets/chicco.png" alt="">Five2Go</a><nav><a href="#/">Gioca</a><a href="#/cerca">Cerca</a><a href="#/sapori">Sapori</a><a href="#/carte">Carte</a></nav></header>
+<main id="app" tabindex="-1"><p>Caricamento…</p></main>
+<noscript>Serve JavaScript per usare questa pagina.</noscript>
+<script>try {
+    for (const m of ['getItem', 'setItem', 'removeItem']) { const vero = Storage.prototype[m]; Storage.prototype[m] = function (k, ...x) { return vero.call(this, 'prova-' + k, ...x); }; }
+    if (!localStorage.getItem('five2go-squadra')) localStorage.setItem('five2go-squadra', JSON.stringify({ versione: 2, squadra: [], deposito: [], monete: 3000, borsa: { esca: 20, lustrino: 20 }, canne: ['galleggiante', 'spinning', 'surf', 'bolentino'], canna: 'spinning' }));
+} catch { /* memoria non disponibile */ }</script>
+<script src="trasporti.js?v=84d43b31"></script>
+<script src="alloggi.js?v=740d452a"></script>
+<script src="testi-gioco.js?v=b1175fa6"></script>
+<script src="dati-vivi.js?v=f94bdcee"></script>
+<script src="dialoghi.js?v=c0503c36"></script>
+<script src="momento.js?v=1257955e"></script>
+<script src="cielo.js?v=fe64a615"></script>
+<script src="pesciStore.js?v=2a660f20"></script>
+<script src="tecniche.js?v=23818203"></script>
+<script src="pesca.js?v=474777b2"></script>
+<script src="squadra.js?v=39ba01b9"></script>
+<script src="duello.js?v=79f09968"></script>
+<script src="lotta.js?v=b00abcf9"></script>
+<script src="tornei.js?v=81cb3703"></script>
+<script src="obiettivi.js?v=bb637b93"></script>
+<script src="mercato.js?v=5d13811c"></script>
+<script src="salvataggio.js?v=22c99e09"></script>
+<script src="villaggio.js?v=a200f342"></script>
+<script src="app.js?v=5ac69a11"></script>
+</body>
+</html>

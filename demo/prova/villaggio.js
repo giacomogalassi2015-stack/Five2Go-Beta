@@ -1,0 +1,564 @@
+'use strict';
+/* Villaggi: ogni borgo ha la sua pianta, stessi luoghi e stesse regole di gioco.
+   Disegni: tools/disegna.py, a due pixel per ogni unità della mappa. */
+
+/** Simbolo di ogni borgo: il custode lo presenta e racconta tutte le attrazioni. Senza `immagine` è già dipinto nello sfondo. */
+const SIMBOLI = {
+    riomaggiore: { nome: 'Il Castello', icona: '🏰', immagine: 'simbolo-castello', voce: /castello/i, presenta: 'Questo è il Castello, il simbolo di Riomaggiore.' },
+    manarola: { nome: 'Il Presepe luminoso', icona: '✨', voce: /presepe/i, presenta: 'Questo è il Presepe luminoso, il simbolo di Manarola.' },
+    corniglia: { nome: 'La scalinata Lardarina', icona: '🧱', presenta: 'Questa è la Lardarina, la lunga scalinata che sale dalla stazione a Corniglia.' },
+    vernazza: { nome: 'La Torre Doria', icona: '🗼', immagine: 'simbolo-torre', voce: /doria/i, presenta: 'Questa è la Torre dei Doria, il simbolo di Vernazza.' },
+    monterosso: { nome: 'Il Gigante', icona: '🔱', immagine: 'simbolo-gigante', voce: /gigante/i, presenta: 'Questo è il Gigante, il Nettuno di Monterosso.' }
+};
+/** Disegno della spiaggia: ciottoli se non si dice altro. */
+const SPIAGGE = { manarola: 'scogli', corniglia: 'scogli', vernazza: 'sabbia', monterosso: 'sabbia' };
+const SCOGLI = ['manarola', 'corniglia'];
+
+/** Lampioni e fioriere della passeggiata, subito sopra il mare che comincia alla riga `r`. */
+const lungomare = (r, ...fioriere) => [...fioriere.map((x) => ['fioriera', 18, 16, x, r * 16 - 2]), ['lampione', 12, 32, 72, r * 16 + 14], ['lampione', 12, 32, 136, r * 16 + 14]];
+
+/**
+ * Piante dei borghi. `griglia`: una lettera per cella di 16 pixel, '.' si cammina, '#' no; la legge anche tools/grafica/mappe.py
+ * per dipingere le strade. `punti` e `gente`: x e y dei piedi in pixel; per i punti anche la cella da cui si aprono e, se serve,
+ * cosa cambia rispetto a puntiVillaggio. `decori`: [file, larghezza, altezza, x, y, classe, luogo].
+ */
+const PIANTE = {
+    // Il castello in alto di lato, la via principale che scende dritta alla marina, la stazione a fianco.
+    riomaggiore: {
+        griglia: ['#############', '#############', '#############', '#####........', '#####..#...#.', '#####........', '.............',
+            '###.......###', '###.......###', '###...#...###', '###.......###', '###.......###', '####.....####', '.............',
+            '####.....####', '####.....####', '####.....####', '####....#####', '####....#####', '#####...#####', '.............',
+            '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####',
+            '#...........#', '#####...#####', '#####...#####', '###.....#####', '####....#####', '#############'],
+        limoni: [[12, 5], [3, 10], [12, 20], [1, 28], [6, 31]], partenza: [6, 13],
+        punti: {
+            simbolo: [44, 88, [4, 6]], bus: [120, 78, [6, 5]], sentieri: [190, 78, [11, 5]], info: [24, 206, [3, 13]], farmacia: [184, 206, [9, 13]],
+            ristoranti: [33, 318, [4, 20]], mercato: [173, 318, [8, 20]], stazione: [33, 430, [5, 26]], alloggi: [173, 446, [8, 28]],
+            molo: [24, 572, [3, 31], { lato: 'sinistra' }], spiaggia: [173, 526, [10, 28], { lato: 'destra', file: 'spiaggia-destra' }]
+        },
+        gente: { info: [57, 204], farmacia: [151, 204], ristoranti: [75, 316], mercato: [132, 316], stazione: [76, 428], molo: [57, 524], spiaggia: [184, 528] },
+        decori: [['gozzo-rosso', 31, 14, 66, 486, 'v-onda'], ['albero', 20, 24, 104, 158], ...lungomare(29, 10, 198)]
+    },
+    // La collina del presepe in alto, la stazione a destra, la strada che scende sullo sperone fino all'approdo.
+    manarola: {
+        griglia: ['#############', '#############', '#############', '#############', '#############', '.............', '###......####',
+            '###......####', '###...#..####', '###......####', '###......####', '####....#####', '###.....#####', '.............',
+            '####......###', '####......###', '####......###', '####......###', '####......###', '#####....####', '.............',
+            '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#........####', '#####...#####',
+            '#####...#####', '#####.....###', '#####....####', '#############'],
+        limoni: [[7, 5], [4, 10], [6, 17], [12, 20], [5, 30]], partenza: [6, 13],
+        punti: {
+            simbolo: [104, 82, [6, 5], { giu: 17 }], bus: [44, 80, [3, 5]], sentieri: [190, 80, [11, 5]], info: [24, 204, [3, 12]], stazione: [175, 190, [8, 13]],
+            ristoranti: [33, 318, [4, 20]], farmacia: [184, 318, [9, 20]], mercato: [37, 414, [4, 26]],
+            spiaggia: [33, 494, [2, 26]], molo: [184, 540, [9, 29]]
+        },
+        gente: { info: [57, 188], stazione: [132, 188], ristoranti: [75, 316], farmacia: [151, 316], mercato: [78, 412], spiaggia: [24, 496], molo: [151, 492] },
+        decori: [['gozzo-azzurro', 31, 14, 66, 510, 'v-onda'], ['albero', 20, 24, 104, 142], ...lungomare(27, 10)]
+    },
+    // Il borgo arroccato in alto, stazione e pulmino in basso; li unisce la Lardarina. Niente molo: oltre i binari ci sono solo gli scogli per pescare.
+    corniglia: {
+        griglia: ['#############', '#############', '#############', '#...#####...#', '....#####....', '....#####....', '###.......###',
+            '###.......###', '###.......###', '###...#...###', '###.......###', '####.....####', '.............', '#####........',
+            '#####........', '#####........', '#####.....#..', '#####........', '.............', '########.####', '####.....####',
+            '####.########', '####.....####', '########.####', '####.....####', '####.########', '........#####', '####....#####',
+            '####..#.#####', '........#####', '.............', '##..#########', '##..#########', '#############', '#############'],
+        limoni: [[1, 4], [11, 4], [12, 17], [8, 22], [1, 30]], partenza: [8, 30],
+        punti: {
+            ristoranti: [104, 88, [6, 6]], sentieri: [190, 66, [11, 5]], info: [24, 190, [3, 12]], farmacia: [184, 190, [9, 12]], mercato: [37, 286, [4, 18]],
+            simbolo: [33, 374, [4, 22], { lato: 'sinistra', giu: 14 }],
+            bus: [104, 462, [6, 29]], stazione: [172, 478, [10, 30]], spiaggia: [33, 558, [2, 32]]
+        },
+        gente: { ristoranti: [143, 86], info: [57, 188], farmacia: [151, 188], mercato: [78, 284], stazione: [130, 476], spiaggia: [16, 552] },
+        decori: [['gozzo-rosso', 31, 14, 112, 556, 'v-onda'], ['albero', 20, 24, 104, 158], ['autobus', 48, 28, 32, 460, '', 'bus'], ['fioriera', 18, 16, 168, 270]]
+    },
+    // La stazione in cima al paese, la via che scende in piazzetta, la Torre Doria sul promontorio in mare.
+    vernazza: {
+        griglia: ['#############', '#############', '#############', '#####........', '#####........', '#####..#...#.', '#####........',
+            '#####...#####', '.............', '###.......###', '###.......###', '###...#...###', '###.......###', '###.......###',
+            '####.....####', '.............', '####.....####', '####.....####', '####.....####', '####....#####', '####....#####',
+            '#####...#####', '.............', '#...........#', '#####...#####', '#####...#####', '#####...#####', '#####...#####',
+            '#####...#####', '###.....#####', '####....#####', '#############', '#############'],
+        limoni: [[9, 3], [3, 12], [12, 15], [1, 22], [7, 29]], partenza: [6, 15],
+        punti: {
+            stazione: [33, 110, [5, 6]], bus: [120, 94, [7, 6]], sentieri: [190, 94, [11, 6]], info: [24, 238, [3, 15]], farmacia: [184, 238, [9, 15]],
+            ristoranti: [33, 350, [4, 22]], mercato: [173, 350, [8, 22]], simbolo: [168, 462, [10, 23]],
+            spiaggia: [33, 434, [2, 23]], molo: [24, 540, [3, 29], { lato: 'sinistra' }]
+        },
+        gente: { stazione: [76, 108], info: [57, 236], farmacia: [151, 236], ristoranti: [75, 348], mercato: [132, 348], spiaggia: [24, 436], molo: [57, 492] },
+        decori: [['gozzo-azzurro', 31, 14, 62, 440, 'v-onda'], ['albero', 20, 24, 104, 190], ...lungomare(24, 10)]
+    },
+    // A sinistra Fegina con stazione, Gigante e spiaggia; a destra, oltre il colle, il borgo storico con il molo.
+    monterosso: {
+        griglia: ['#############', '#############', '#############', '..#........#.', '.............', '###..###..###', '###..###..###',
+            '###..###..###', '###..###..###', '###..###..###', '####.###.####', '.............', '#####....####', '#####....####',
+            '#####.#..####', '#####....####', '#####....####', '#####...#####', '#####........', '.............', '#####...#####',
+            '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#...........#', '#####...#####',
+            '#####...#####', '#####.....###', '#####....####', '#############'],
+        limoni: [[6, 3], [3, 8], [12, 19], [6, 15], [5, 30]], partenza: [6, 19],
+        punti: {
+            bus: [40, 64, [2, 4]], sentieri: [190, 64, [11, 4]], info: [24, 174, [3, 11]], farmacia: [184, 174, [9, 11]],
+            stazione: [33, 286, [5, 17]], ristoranti: [175, 286, [8, 18]], simbolo: [38, 414, [4, 26]], mercato: [173, 414, [8, 26]],
+            spiaggia: [33, 494, [2, 26]], molo: [184, 540, [9, 29]]
+        },
+        gente: { info: [57, 172], farmacia: [151, 172], stazione: [76, 284], ristoranti: [137, 284], mercato: [132, 412], spiaggia: [24, 496], molo: [151, 492] },
+        decori: [['gozzo-rosso', 31, 14, 66, 506, 'v-onda'], ['albero', 20, 24, 104, 238], ...lungomare(27, 10, 198)]
+    }
+};
+/** Chi sta in ogni luogo: [file, larghezza, altezza]. Toccarlo è come toccare il luogo. */
+const PERSONE = Object.fromEntries(Object.entries({ info: 'addetto-info', farmacia: 'farmacista', mercato: 'bottegaia', ristoranti: 'oste', stazione: 'capostazione', molo: 'marinaio', spiaggia: 'bambino' }).map(([id, file]) => [id, [file, 16, 26]]));
+/** A Riomaggiore in spiaggia c'è il pescatore, non il bambino. */
+const chiSta = (id, borgo) => (id === 'spiaggia' && borgo === 'riomaggiore' ? ['pescatore', 16, 26] : PERSONE[id]);
+let PIANTA = PIANTE.riomaggiore;
+let GRIGLIA = PIANTA.griglia;
+/** Limoni da raccogliere: ognuno svela una curiosità del borgo. */
+let LIMONI = PIANTA.limoni;
+let PARTENZA = PIANTA.partenza;
+/** Chi scende dal treno comincia davanti alla stazione. */
+let inTreno = false;
+
+const ICONE = { attrazioni: '🏛️', spiagge: '🏖️', ristoranti: '🍽️', farmacie: '💊', servizi: 'ℹ️', sentieri: '🥾' };
+
+const CELLA = 16;
+const VELOCITA = 92;
+/** Distanza in celle a cui un punto si attiva. */
+const VICINO = 1.4;
+const TASTI = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] };
+
+const piedi = ([x, y]) => [x * CELLA + CELLA / 2, y * CELLA + CELLA - 2];
+const cella = (x, y) => [Math.floor(x / CELLA), Math.floor(y / CELLA)];
+const libera = (x, y) => GRIGLIA[y]?.[x] === '.';
+
+const cerca = (b, regola) => b.servizi.filter((x) => regola.test(x.nome.it));
+const MEDICO = /guardia medica/i;
+
+/** Sentiero Riomaggiore - Manarola lungo il mare. */
+const VIA_AMORE = 'sentiero-P03';
+const LIVELLI = { T: 'Turistico', E: 'Escursionisti', EE: 'Esperti' };
+const durata = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ''}`);
+
+/**
+ * Punti attivi del villaggio. `img`: [file, larghezza, altezza]; dove stanno lo dice PIANTE.
+ * `lato`: bordo a cui si allinea l'etichetta; `giu`: pixel di cui l'etichetta scende sull'oggetto.
+ */
+function puntiVillaggio(b) {
+    const s = SIMBOLI[b.id];
+    const { punti } = PIANTE[b.id];
+    const haMolo = Object.values(D.trasporti_mappa).some((x) => x.partenza === b.id && x.battello.disponibile);
+    return [
+        b.sentieri.length && { id: 'sentieri', nome: 'Sentieri', icona: '🥾', img: ['cartello', 24, 30], lato: 'destra', cartello: true, parla: () => battutaSentieri(b) },
+        { id: 'simbolo', nome: 'Attrazioni', icona: s.icona, img: s.immagine ? [s.immagine, 72, 68] : [null, 60, 34], giu: -5, parla: () => battutaSimbolo(b, s) },
+        D.bus_lista.zone.some((z) => slug(z.zona) === b.id) && { id: 'bus', nome: 'Bus', icona: '🚌', img: ['fermata', 16, 34], parla: () => battutaBus(b) },
+        { id: 'info', nome: 'Info Point', icona: 'ℹ️', img: ['info', 46, 62], lato: 'sinistra', parla: () => battutaInfo(b) },
+        { id: 'mercato', nome: 'Mercato', icona: '🧺', img: ['mercato', 66, 48], parla: battutaMercato },
+        { id: 'farmacia', nome: 'Farmacia', icona: '💊', img: ['farmacia', 46, 62], lato: 'destra', parla: () => battutaFarmacia(b) },
+        { id: 'ristoranti', nome: 'Ristoranti', icona: '🍽️', img: [`ristoranti-${b.id}`, 60, 64], giu: 8, parla: () => battutaLista(b, 'ristoranti', 'oste', 'Fame? Ti dico io dove mangiare! Scegli un posto.') },
+        { id: 'stazione', nome: 'Stazione', icona: '🚆', img: ['stazione', 66, 65], giu: 12, parla: () => battutaTreno(b) },
+        ALLOGGI.some((x) => x.borgo === b.id) && { id: 'alloggi', nome: 'Dove dormire', icona: '🛏️', img: ['alloggi', 60, 64], giu: 8, extra: true, parla: () => battutaAlloggi(b) }, // niente timbro: non serve per completare il borgo
+        { id: 'spiaggia', nome: SCOGLI.includes(b.id) ? 'Scogli' : 'Spiaggia', icona: '🏖️', img: [SPIAGGE[b.id] ?? 'spiaggia', 66, 48], lato: 'sinistra', giu: 5, parla: () => battutaSpiaggia(b) },
+        haMolo && { id: 'molo', nome: 'Molo battelli', icona: '⛴️', img: ['traghetto', 42, 94, 'v-onda'], lato: 'destra', giu: 8, parla: () => battutaMolo(b) }
+    ].filter((p) => p && p.id in punti).map((p) => {
+        const [x, y, posto, { file, ...altro } = {}] = punti[p.id];
+        const [disegno, w, h, classe] = p.img;
+        return { ...p, img: [file ?? disegno, w, h, x, y, classe], posto, ...altro };
+    });
+}
+
+/** Curiosità dietro ai limoni: tutte prese dai dati. I prodotti ruotano, così ogni borgo ne racconta di diversi. */
+function curiosita(b) {
+    const prodotti = D.prodotti.map((p) => [t(p.nome), t(p.descrizione)]).sort(([a], [c]) => /limon/i.test(c) - /limon/i.test(a));
+    prodotti.push(...prodotti.splice(0, b.ordine - 1));
+    return [prodotti[0], ...b.attrazioni.filter((x) => t(x.curiosita)).map((x) => [t(x.nome), t(x.curiosita)]), ...prodotti.slice(1)].slice(0, LIMONI.length);
+}
+
+/* ── Meteo di Chicco: il cielo vero (cielo.js) e i pesci a cui piace ── */
+async function meteo() {
+    try {
+        const m = await Cielo.misure(), { temperature_2m: gradi, relative_humidity_2m: umido, wind_speed_10m: vento, weather_code: codice, wave_height: onda, sea_surface_temperature: acqua } = m;
+        const { clima, pesci } = await PesciStore.carica(), tempo = Cielo.adesso(), c = clima.cielo[tempo.cielo];
+        const ora = Momento.notte ? 'notte' : 'giorno', voglia = (p) => Cielo.gradito(p, tempo);
+        const ghiotti = pesci.filter((p) => !p.evoluta && voglia(p) && (p.momento ?? ora) === ora).sort((p, q) => voglia(q) - voglia(p)).slice(0, 3).map((p) => p.nome.toLowerCase());
+        const consiglio = vento > 25 || onda > 1.2 ? 'Prima di andare al molo controlla che i battelli partano.' : codice > 48 ? 'Meglio stare al coperto: passa dal mercato o dall\'oste.' : 'Bel momento per esplorare il borgo.';
+        return `${tempo.cielo === 'sereno' ? Momento.icona : c.icona} ${c.nome}, ${Math.round(gradi)}°C · 💧 ${Math.round(umido)}% · 💨 ${Math.round(vento)} km/h${Number.isFinite(onda) ? `<br>🌊 Onde ${onda.toFixed(1).replace('.', ',')} m${Number.isFinite(acqua) ? ` · acqua ${Math.round(acqua)}°C` : ''}` : ''}<br>${consiglio}${ghiotti.length ? `<br>🎣 Adesso abboccano di più: ${ghiotti.join(', ')}.` : ''}`;
+    } catch {
+        return 'Non riesco a vedere il cielo adesso. Riprova tra poco.';
+    }
+}
+
+/* ── Passaporto: timbri dei luoghi aperti e limoni raccolti, salvati solo su questo dispositivo ── */
+const CHIAVE = 'five2go-passaporto';
+function leggiPassaporto(id) {
+    let p = {};
+    try { p = JSON.parse(localStorage.getItem(CHIAVE))?.[id] ?? {}; } catch { /* memoria non disponibile o rovinata: si riparte da zero */ }
+    // I due cartelli di prima sono diventati uno solo.
+    return { timbri: new Set(p.timbri?.map((x) => (['avanti', 'indietro'].includes(x) ? 'sentieri' : x))), limoni: new Set(p.limoni) };
+}
+function salvaPassaporto(id, { timbri, limoni }) {
+    try { localStorage.setItem(CHIAVE, JSON.stringify({ ...JSON.parse(localStorage.getItem(CHIAVE)), [id]: { timbri: [...timbri], limoni: [...limoni] } })); } catch { /* si gioca lo stesso, senza salvare */ }
+}
+
+/** Quanto manca in un borgo: [raccolti, totale] fra timbri e limoni. */
+function progressi(b) {
+    const { timbri, limoni } = leggiPassaporto(b.id);
+    const punti = puntiVillaggio(b).filter((p) => !p.extra);
+    return [punti.filter((p) => timbri.has(p.id)).length + limoni.size, punti.length + PIANTE[b.id].limoni.length];
+}
+
+/** Scelta del borgo: una cartolina per ognuno, con il suo simbolo e quanto manca. */
+const sceltaBorghi = (qui) => `<h2 id="foglio-titolo">Dove andiamo?</h2><div class="v-borghi">${D.borghi.map((b) => {
+    const [fatti, tutti] = progressi(b);
+    const { immagine, nome } = SIMBOLI[b.id];
+    return `<button data-borgo="${b.id}"${b.id === qui ? ' aria-current="location"' : ''}><i class="v-cartolina" data-di="${b.id}" style="background-image:${immagine ? `url(assets/${immagine}.png?v=7462bf3b),` : ''}url(assets/villaggio-${b.id}.png?v=7462bf3b)" aria-hidden="true"></i>
+        <span><b>${esc(b.nome)}</b><small>${esc(nome)}</small><small class="v-fatti">${fatti === tutti ? '🎉 Completato' : `📖 ${fatti}/${tutti}`}</small></span><em>${b.id === qui ? 'Sei qui' : '🚆'}</em></button>`;
+}).join('')}</div>`;
+
+/** Celle da attraversare, partenza esclusa; null se non ci si arriva. */
+function percorso(da, a) {
+    const chiave = (c) => c.join();
+    const prima = new Map([[chiave(da), null]]);
+    for (const coda = [da]; coda.length;) {
+        const c = coda.shift();
+        if (chiave(c) === chiave(a)) {
+            const passi = [];
+            for (let p = c; prima.get(chiave(p)); p = prima.get(chiave(p))) passi.unshift(p);
+            return passi;
+        }
+        for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+            const n = [c[0] + dx, c[1] + dy];
+            if (!libera(...n) || prima.has(chiave(n))) continue;
+            prima.set(chiave(n), c);
+            coda.push(n);
+        }
+    }
+    return null;
+}
+
+function vistaVillaggio(b) {
+    PIANTA = PIANTE[b.id];
+    ({ griglia: GRIGLIA, limoni: LIMONI, partenza: PARTENZA } = PIANTA);
+    const punti = puntiVillaggio(b);
+    const gente = Object.entries(PIANTA.gente).filter(([id]) => punti.some((p) => p.id === id));
+    const fatti = curiosita(b);
+    const diario = leggiPassaporto(b.id), daTimbro = punti.filter((p) => !p.extra);
+    const finito = () => daTimbro.every((p) => diario.timbri.has(p.id)) && diario.limoni.size >= LIMONI.length;
+    const oggetto = ([file, w, h, x, y, classe = ''], id = '') => `<i class="v-cosa ${classe}" data-o="${id}" style="--w:${w};--h:${h};--x:${x};--y:${y};z-index:${y};background-image:url(assets/${file}.png?v=7462bf3b)"></i>`;
+
+    app.innerHTML = `<div class="villaggio">
+        <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png?v=7462bf3b" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''} <span class="v-ora"></span></small><h1>${esc(b.nome)}</h1></div>
+            <button class="v-passaporto"><span aria-hidden="true">📖</span> <span class="v-conto"></span></button>
+        </div>
+        <div class="v-gioco" tabindex="0" role="application" aria-label="Villaggio di ${esc(b.nome)}. Frecce per camminare, Invio per aprire il punto vicino.">
+            <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png?v=7462bf3b)">
+                ${punti.filter((p) => p.img[0]).map((p) => oggetto(p.img, p.id)).join('')}${gente.map(([id, posto]) => oggetto([...chiSta(id, b.id), ...posto, 'v-oste'], id)).join('')}${PIANTA.decori.map((d) => oggetto(d, d[6])).join('')}
+                ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png?v=7462bf3b)"></i>`; }).join('')}
+                <canvas class="v-notte" aria-hidden="true" hidden></canvas><i class="v-meta" hidden></i><i class="v-cosa v-eroe" style="--w:16;--h:26"></i>
+                ${punti.map(({ id, nome, icona, img: [, w, h, x, y], lato = '', giu = 0, cartello }) => `<button class="v-punto${cartello ? ' v-cartello' : ''}" data-p="${id}" data-lato="${lato}" style="--w:${w};--h:${h};--x:${x};--y:${y};--giu:${giu}"><span><i aria-hidden="true">${icona}</i> ${esc(nome)}</span></button>`).join('')}
+            </div>
+            <p class="v-nota" role="status" hidden></p>
+        </div>
+        <div class="v-azioni"><button class="v-tasto v-zaino"><i aria-hidden="true">🎒</i>Zaino</button><button class="v-tasto v-lista"><i aria-hidden="true">🗺️</i>Borghi</button><button class="btn v-apri" disabled></button></div>
+        <dialog class="dialogo" aria-labelledby="dialogo-nome"></dialog>
+        <dialog class="foglio" aria-labelledby="foglio-titolo"></dialog>
+    </div>`;
+    const el = (s) => app.querySelector(s);
+    const [gioco, mondo, eroe, foglio, dialogo, bottone, nota, meta] = ['.v-gioco', '.v-mondo', '.v-eroe', '.foglio', '.dialogo', '.v-apri', '.v-nota', '.v-meta'].map(el);
+    for (const p of punti) {
+        p.el = el(`[data-p="${p.id}"]`);
+        p.cose = [p.el, ...app.querySelectorAll(`[data-o="${p.id}"]`)];
+    }
+
+    /* ── Luce del momento: velo sul borgo, con porte e lampioni accesi quando fa buio ── */
+    const BUI = ['simbolo', 'sentieri', 'spiaggia', 'molo']; // qui non c'è una vetrina
+    const luce = () => {
+        const buio = Momento.buio(), tela = el('.v-notte');
+        el('.v-ora').textContent = Momento.icona;
+        tela.hidden = !buio;
+        if (!buio) return;
+        const [w, h] = [GRIGLIA[0].length * CELLA, GRIGLIA.length * CELLA], c = Object.assign(tela, { width: w, height: h }).getContext('2d');
+        c.fillStyle = Momento.velo(buio, 0.62);
+        c.fillRect(0, 0, w, h);
+        if (buio < 0.4) return;
+        const lumi = [...punti.filter((p) => !BUI.includes(p.id)).map(({ img: [, , , x, y] }) => [x, y - 12, 40]), ...PIANTA.decori.filter(([f]) => f === 'lampione').map(([, , , x, y]) => [x, y - 24, 36])];
+        const alone = (colore, modo) => { c.globalCompositeOperation = modo; for (const [x, y, r] of lumi) { const g = c.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, colore); g.addColorStop(1, `${colore.slice(0, 7)}00`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); } };
+        alone('#000000d0', 'destination-out');
+        alone('#ffb84a50', 'source-over');
+    };
+    luce();
+    const orologio = setInterval(() => (gioco.isConnected ? luce() : clearInterval(orologio)), 60000);
+
+    /* ── Dialogo con chi sta nel luogo; il pannello resta per borghi, passaporto e tabelloni ── */
+    const occupato = () => foglio.open || dialogo.open || Boolean(Pesca.partita) || Squadra.aperta || Lotta.aperta || Tornei.aperto || Mercato.aperto;
+    /** In treno verso un altro borgo. */
+    const parti = (id) => {
+        dialogo.close();
+        foglio.close();
+        if (id === b.id || el('.v-viaggio')) return;
+        app.querySelector('.villaggio').insertAdjacentHTML('beforeend', `<div class="v-viaggio" role="status"><i aria-hidden="true">🚆</i><p>Prossima fermata<b>${esc(nomeLuogo(id))}</b></p></div>`);
+        setTimeout(() => { if (gioco.isConnected) { inTreno = true; location.hash = `#/borgo/${id}`; } }, 1300);
+    };
+    /** Finestre a tutto schermo: dove aprirle e cosa fare quando si chiudono. */
+    const sopra = { dove: app.querySelector('.villaggio'), chiusa: () => { if (gioco.isConnected) chiuso(); } };
+    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome), suViaggio: parti, suLotta: () => { dialogo.close(); Lotta.apri(b.id, { ...sopra, suSpiaggia: () => vaiAlPunto(punti.find((p) => p.id === 'spiaggia')) }); }, suTornei: () => { dialogo.close(); Tornei.apri(b.id, { ...sopra, suSpiaggia: () => vaiAlPunto(punti.find((p) => p.id === 'spiaggia')) }); }, suPesca: () => { dialogo.close(); Pesca.apri(b.id, sopra); }, suMercato: (scheda) => { dialogo.close(); Mercato.apri(scheda, sopra); } });
+    const mostraFoglio = (html) => {
+        foglio.innerHTML = `<div class="f-corpo"><button class="f-chiudi" aria-label="Chiudi">✕</button>${html}</div>`;
+        if (!foglio.open) foglio.showModal();
+        foglio.scrollTop = 0;
+        (foglio.querySelector('[autofocus]') ?? foglio.querySelector('.f-chiudi')).focus();
+    };
+    foglio.onclick = ({ target }) => {
+        const { borgo: meta, vai, linguetta, tesoro, salva } = target.closest('[data-borgo], [data-vai], [data-linguetta], [data-tesoro], [data-salva]')?.dataset ?? {};
+        // Tocco fuori dal pannello: il bersaglio è il dialog stesso, non il suo contenuto.
+        if (target === foglio || target.closest('.f-chiudi')) foglio.close();
+        else if (target.closest('[data-azzera]')) { diario.timbri.clear(); diario.limoni.clear(); salvaPassaporto(b.id, diario); aggiornaPassaporto(); mostraFoglio(passaporto()); }
+        else if (linguetta) { mostraFoglio(passaporto(linguetta)); foglio.querySelector('[aria-selected=true]').focus(); }
+        else if (tesoro) Obiettivi.scegli(tesoro).then((ok) => { if (ok && foglio.open) { mostraFoglio(passaporto('oggi')); aggiornaPassaporto(); foglio.querySelector('.o-lista').insertAdjacentHTML('beforebegin', `<p class="o-fatto" role="status">${Obiettivi.TESORI[tesoro].icona} È nello zaino: apri la scheda di un pesce per usarla.</p>`); } });
+        else if (salva) Salvataggio.premi(salva, foglio);
+        else if (meta) parti(meta);
+        else if (vai) { foglio.close(); vaiAlPunto(punti.find((p) => p.id === vai)); }
+    };
+
+    foglio.onchange = () => aggiornaViaggio(foglio, b.id);
+    const chiuso = () => { aggiornaPassaporto(); if (!occupato()) { gioco.focus({ preventScroll: true }); if (nota.hidden) festeggia(); } };
+    foglio.onclose = () => { foglio.innerHTML = ''; chiuso(); };
+    dialogo.addEventListener('close', chiuso);
+
+    /* ── Passaporto ── */
+    /** Tre linguette: oggi (obiettivi e pass), timbri del borgo, salva (codice). */
+    const passaporto = (quale = 'timbri') => `<div class="o-linguette" role="tablist">${[['oggi', '🎯 Oggi'], ['timbri', '📖 Timbri'], ['salva', '💾 Salva']].map(([k, n]) => `<button role="tab" data-linguetta="${k}" aria-selected="${k === quale}">${n}</button>`).join('')}</div>${{ oggi: () => `<h2 id="foglio-titolo">Obiettivi di oggi</h2>${Obiettivi.pagina()}`, timbri, salva: () => `<h2 id="foglio-titolo">Salva i progressi</h2>${Salvataggio.pagina()}` }[quale]()}`;
+    const timbri = () => {
+        const dopo = D.borghi.find((x) => x.ordine === b.ordine + 1);
+        return `<h2 id="foglio-titolo">${finito() ? `${esc(b.nome)} esplorata! 🎉` : `Passaporto di ${esc(b.nome)}`}</h2>
+            <p>${finito() ? 'Hai tutti i timbri e tutti i limoni.' : 'Apri i luoghi del borgo per avere il timbro e raccogli i limoni: ognuno svela una curiosità.'}</p>
+            ${finito() && dopo ? `<button class="btn" data-borgo="${dopo.id}">Prossima tappa: ${esc(dopo.nome)}</button>` : ''}
+            <h3 class="v-titoletto">Timbri · ${diario.timbri.size} su ${daTimbro.length}</h3>
+            <div class="v-timbri">${daTimbro.map((p) => `<button data-vai="${p.id}" class="${diario.timbri.has(p.id) ? 'preso' : ''}" aria-label="${esc(p.nome)}, ${diario.timbri.has(p.id) ? 'timbro preso' : 'da visitare'}: vai"><i aria-hidden="true">${p.icona}</i><span>${esc(p.nome.replace(/[←→]/g, '').trim())}</span></button>`).join('')}</div>
+            <h3 class="v-titoletto">Limoni · ${diario.limoni.size} su ${LIMONI.length}</h3>
+            <ul class="v-curiosi">${fatti.map(([titolo, testo], n) => (diario.limoni.has(n) ? `<li>🍋 <span><b>${esc(titolo)}</b> ${esc(testo)}</span></li>` : '<li class="soft">❔ <span>Limone ancora da trovare</span></li>')).join('')}</ul>
+            ${diario.timbri.size + diario.limoni.size ? '<button class="btn alt" data-azzera>Ricomincia da capo</button>' : ''}`;
+    };
+    const aggiornaPassaporto = () => {
+        el('.v-conto').textContent = `${diario.timbri.size + diario.limoni.size}/${daTimbro.length + LIMONI.length}`;
+        el('.v-passaporto').toggleAttribute('data-premio', Obiettivi.daScegliere); // pallino: c'è un premio da scegliere
+        el('.v-passaporto').setAttribute('aria-label', `Passaporto: ${diario.timbri.size} timbri su ${daTimbro.length}, ${diario.limoni.size} limoni su ${LIMONI.length}`);
+        app.querySelectorAll('[data-l]').forEach((x) => { x.hidden = diario.limoni.has(Number(x.dataset.l)); });
+    };
+    let festa = false; // passaporto appena completato: si festeggia alla prima occasione
+    const festeggia = () => { if (festa && !occupato()) { festa = false; fermati(); mostraFoglio(passaporto()); } };
+    // Chi vuole contare l'uso ascolta questo evento (demo-analitica.js); l'app da sola non invia nulla.
+    const racconta = (...cosa) => document.dispatchEvent(new CustomEvent('villaggio', { detail: cosa }));
+    const segna = (insieme, valore) => {
+        insieme.add(valore);
+        festa = finito();
+        if (festa) racconta('completata', b.nome);
+        salvaPassaporto(b.id, diario);
+        aggiornaPassaporto();
+    };
+    let spegni;
+    const annuncia = (html, inAlto = false) => {
+        nota.innerHTML = html;
+        nota.classList.toggle('alto', inAlto);
+        nota.hidden = false;
+        clearTimeout(spegni);
+        spegni = setTimeout(chiudiNota, 8000);
+    };
+    el('.v-chicco').onclick = async () => {
+        annuncia('<b>Chicco</b> Guardo il cielo…', true);
+        const frase = await meteo();
+        if (gioco.isConnected && !occupato()) annuncia(`<b>Chicco dice</b> ${frase}`, true);
+    };
+    const chiudiNota = () => { clearTimeout(spegni); nota.hidden = true; festeggia(); };
+    const raccogli = () => LIMONI.forEach((posto, n) => {
+        const [x, y] = piedi(posto);
+        if (diario.limoni.has(n) || Math.hypot(x - io.x, y - io.y) > 12) return;
+        segna(diario.limoni, n);
+        racconta('limone', `${diario.limoni.size} su ${LIMONI.length}`);
+        annuncia(`<b>🍋 Lo sapevi? ${esc(fatti[n][0])}</b> ${esc(fatti[n][1])}`);
+    });
+
+    /* ── Personaggio ── */
+    const [x0, y0] = piedi(inTreno ? punti.find((p) => p.id === 'stazione').posto : PARTENZA);
+    inTreno = false;
+    const io = { x: x0, y: y0, strada: [], verso: 0, specchio: false, passo: 0 };
+    const premuti = new Set();
+    let scelto = null; // punto toccato, anche se lontano
+    let attivo; // punto che il pulsante apre adesso; null se non ce n'è, undefined prima del primo disegno
+    let zoom = 1;
+
+    const gira = (dx, dy) => {
+        const lato = Math.abs(dx) > Math.abs(dy);
+        io.verso = lato ? 3 : dy < 0 ? 6 : 0;
+        io.specchio = lato && dx < 0;
+    };
+    const ok = (x, y) => [-4, 4].every((lato) => libera(...cella(x + lato, y)));
+    /** Dal percorso a celle toglie i passaggi inutili, così si cammina dritto e non a scalini. */
+    const raddrizza = (tappe) => {
+        const vista = ([x, y], [u, w]) => {
+            const n = Math.ceil(Math.hypot(u - x, w - y) / 2);
+            return Array.from({ length: n + 1 }, (_, i) => i / (n || 1)).every((q) => ok(x + (u - x) * q, y + (w - y) * q));
+        };
+        const strada = [];
+        for (let da = [io.x, io.y], i = 0; i < tappe.length; i++) {
+            if (i + 1 < tappe.length && vista(da, tappe[i + 1])) continue;
+            strada.push(da = tappe[i]);
+        }
+        return strada;
+    };
+    const vaiA = (cellaMeta) => {
+        io.strada = raddrizza((percorso(cella(io.x, io.y), cellaMeta) ?? []).map(piedi));
+        const [x, y] = piedi(cellaMeta);
+        meta.style.cssText = `--x:${x};--y:${y}`;
+    };
+    const fermati = () => { premuti.clear(); io.strada = []; scelto = null; };
+    const muovi = (sec) => {
+        const somma = [...premuti].reduce(([x, y], k) => [x + TASTI[k][0], y + TASTI[k][1]], [0, 0]).map(Math.sign);
+        let resta = VELOCITA * sec;
+        if (somma[0] || somma[1]) {
+            // Libero, un asse alla volta: così scivola lungo i muri.
+            io.strada = [];
+            scelto = null;
+            const passo = resta / Math.hypot(...somma);
+            if (ok(io.x + somma[0] * passo, io.y)) io.x += somma[0] * passo;
+            if (ok(io.x, io.y + somma[1] * passo)) io.y += somma[1] * passo;
+            gira(...somma);
+            return true;
+        }
+        if (!io.strada.length) return false;
+        while (resta > 0 && io.strada.length) {
+            const [mx, my] = io.strada[0];
+            const dx = mx - io.x, dy = my - io.y, d = Math.hypot(dx, dy);
+            if (d > 0.01) gira(dx, dy);
+            const q = d > resta ? resta / d : 1;
+            io.x += dx * q; io.y += dy * q;
+            if (q === 1) io.strada.shift();
+            resta -= d;
+        }
+        return true;
+    };
+
+    const disegna = (cammina, sec) => {
+        io.passo = cammina ? io.passo + sec : 0;
+        const quadro = io.verso + (cammina ? 1 + Math.floor(io.passo / 0.16) % 2 : 0);
+        eroe.style.cssText = `--w:16;--h:26;--x:${io.x.toFixed(2)};--y:${io.y.toFixed(2)};--q:${quadro};--lato:${io.specchio ? -1 : 1};z-index:${Math.round(io.y)}`;
+        const centra = (p, vista, tutto) => Math.round(Math.max(Math.min(0, vista - tutto), Math.min(0, vista / 2 - p)));
+        mondo.style.transform = `translate(${centra(io.x * zoom, gioco.clientWidth, mondo.offsetWidth)}px,${centra(io.y * zoom, gioco.clientHeight, mondo.offsetHeight)}px)`;
+
+        const distanza = (p) => { const [x, y] = piedi(p.posto); return Math.hypot(x - io.x, y - io.y) / CELLA; };
+        const vicino = punti.filter((p) => distanza(p) <= VICINO).sort((p, q) => distanza(p) - distanza(q))[0] ?? null;
+        const nuovo = scelto ?? vicino;
+        if (nuovo === attivo) return;
+        attivo?.cose.forEach((c) => c.classList.remove('attivo'));
+        attivo = nuovo;
+        attivo?.cose.forEach((c) => c.classList.add('attivo'));
+        bottone.disabled = !attivo;
+        bottone.textContent = attivo ? `Apri: ${attivo.nome.replace(/[←→]/g, '').trim()}` : 'Avvicinati a un luogo';
+    };
+
+    const apriAttivo = () => {
+        if (!attivo) return;
+        const p = attivo;
+        fermati();
+        const nuovo = !p.extra && !diario.timbri.has(p.id);
+        if (nuovo) segna(diario.timbri, p.id);
+        Obiettivi.segna('luogo', { id: p.id });
+        racconta('luogo', p.nome.replace(/[←→]/g, '').trim());
+        parlaCon(p.parla(), nuovo ? `<p class="f-timbro">Nuovo timbro ${p.icona} ${diario.timbri.size}/${daTimbro.length}</p>` : '');
+    };
+    const vaiAlPunto = (p) => { scelto = p; vaiA(p.posto); };
+    el('.v-passaporto').onclick = () => { fermati(); mostraFoglio(passaporto('oggi')); };
+    bottone.onclick = apriAttivo;
+    el('.v-zaino').onclick = () => { fermati(); Squadra.apri(sopra); };
+    el('.v-lista').onclick = () => { fermati(); mostraFoglio(sceltaBorghi(b.id)); };
+
+    mondo.onclick = (e) => {
+        chiudiNota();
+        if (occupato()) return;
+        const toccato = e.target.closest('.v-punto')?.dataset.p ?? e.target.closest('.v-oste')?.dataset.o;
+        const p = punti.find((q) => q.id === toccato);
+        if (p && p === attivo) return apriAttivo();
+        if (p) return vaiAlPunto(p);
+        scelto = null;
+        // Terra: la cella toccata o, se non si cammina, la più vicina.
+        const r = mondo.getBoundingClientRect();
+        const [cx, cy] = [(e.clientX - r.left) / zoom, (e.clientY - r.top) / zoom];
+        let meglio = null, minima = Infinity;
+        GRIGLIA.forEach((riga, y) => [...riga].forEach((c, x) => {
+            const d = Math.hypot(x * CELLA + 8 - cx, y * CELLA + 8 - cy);
+            if (c === '.' && d < minima) { minima = d; meglio = [x, y]; }
+        }));
+        vaiA(meglio);
+    };
+
+    /* ── Tastiera e ciclo: si fermano da soli quando si cambia pagina ── */
+    const fine = new AbortController();
+    const ascolta = (nome, f) => addEventListener(nome, f, { signal: fine.signal });
+    ascolta('keydown', (e) => {
+        if (occupato() || e.ctrlKey || e.metaKey || e.altKey) return;
+        const k = e.key.toLowerCase();
+        if (TASTI[k]) {
+            e.preventDefault();
+            premuti.add(k);
+            gioco.focus({ preventScroll: true });
+        } else if (k === 'e' || (['enter', ' '].includes(k) && !document.activeElement.closest('button, a'))) {
+            e.preventDefault();
+            apriAttivo();
+        }
+    });
+    ascolta('keyup', (e) => premuti.delete(e.key.toLowerCase()));
+    ascolta('blur', () => premuti.clear());
+
+    const misura = () => {
+        zoom = Math.max(gioco.clientWidth / (GRIGLIA[0].length * CELLA), gioco.clientHeight / (GRIGLIA.length * CELLA));
+        mondo.style.setProperty('--s', `${zoom}px`);
+        disegna(false, 0);
+    };
+    mondo.style.width = `calc(var(--s) * ${GRIGLIA[0].length * CELLA})`;
+    mondo.style.height = `calc(var(--s) * ${GRIGLIA.length * CELLA})`;
+    new ResizeObserver(misura).observe(gioco);
+    aggiornaPassaporto();
+    misura();
+    racconta('borgo', b.nome);
+    Obiettivi.segna('borgo', { id: b.id });
+    if (Obiettivi.daAnnunciare()) annuncia('<b>🎯 Tre obiettivi per oggi</b> Li trovi nel passaporto 📖: monete e premi per tutta la settimana.');
+    let prima = performance.now();
+    requestAnimationFrame(function ciclo(ora) {
+        if (!gioco.isConnected) return fine.abort();
+        const sec = Math.min(0.1, Math.max(0, (ora - prima) / 1000));
+        prima = ora;
+        if (!occupato()) {
+            disegna(muovi(sec), sec);
+            meta.hidden = !io.strada.length;
+            raccogli();
+            // Luogo toccato e raggiunto: si apre da solo.
+            if (scelto && !io.strada.length) apriAttivo();
+        }
+        requestAnimationFrame(ciclo);
+    });
+}
+
+/* ── Schede dei trasporti: ogni mezzo ha la sua ── */
+
+const sceltaMeta = (mete, scelta) => `<label>Dove vuoi andare?<select name="a">${mete.map((l) => `<option value="${l.id}"${l.id === scelta ? ' selected' : ''}>${esc(l.nome)}</option>`).join('')}</select></label>`;
+const sceltaGiorno = () => `<label>Giorno <input type="date" value="${oggi()}"></label>`;
+const altriLuoghi = (da) => [...D.borghi, ...D.destinazioni_esterne].filter((l) => l.id !== da);
+
+const conLink = (testo) => esc(testo).replace(/https:\/\/[^\s<]*[^\s<.,]/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u.split('/')[2]}</a>`);
+const infoMezzo = (mezzo) => `<details class="card"><summary><b>🎟️ Biglietti e avvisi</b></summary><p>${conLink(t(D.trasporti_info[mezzo].info))}</p><p>${conLink(t(D.trasporti_info[mezzo].biglietti))}</p></details>`;
+
+function schedaBattello(da, meta) {
+    const mete = altriLuoghi(da).filter((l) => cercaTrasporti(da, l.id, 'battello').stato !== 'non_disponibile');
+    return `<h2 id="foglio-titolo">Molo di ${esc(nomeLuogo(da))}</h2>${mete.length ? `${sceltaMeta(mete, meta)}${sceltaGiorno()}
+        <section class="card"><h3>⛴️ Battello</h3><div data-battello aria-live="polite">${htmlRisultato(cercaTrasporti(da, meta ?? mete[0].id, 'battello'))}</div></section>${infoMezzo('battello')}` : '<p>Nei dati non ci sono battelli da questo borgo.</p>'}`;
+}
+
+function schedaBus(da) {
+    return `<h2 id="foglio-titolo">Bus a ${esc(nomeLuogo(da))}</h2>${sceltaGiorno()}<section class="card"><h3>🚌 Bus</h3><div data-bus aria-live="polite">${htmlRisultato(cercaTrasporti(da, null, 'bus'))}</div></section>${infoMezzo('bus')}`;
+}
+
+/** Dopo un cambio di meta o di giorno: aggiorna solo i mezzi presenti nella scheda. */
+function aggiornaViaggio(foglio, da) {
+    const a = foglio.querySelector('[name=a]')?.value ?? null;
+    const giorno = foglio.querySelector('[type=date]')?.value;
+    const [battello, bus] = ['battello', 'bus'].map((m) => foglio.querySelector(`[data-${m}]`));
+    if (!isData(giorno)) return;
+    if (battello) battello.innerHTML = htmlRisultato(cercaTrasporti(da, a, 'battello', giorno));
+    if (bus) bus.innerHTML = htmlRisultato(cercaTrasporti(da, a, 'bus', giorno));
+}
