@@ -21,14 +21,14 @@ const GRIGLIA = [
     '#############', '#############', '#############',                    // terrazze
     '#...#####...#', '..#.#####....', '....#####....',                    // strada alta: cartelli, bus, simbolo
     '###.......###', '###.#####.###', '###.#####.###', '###.#####.###',   // info point, mercato, farmacia
-    '.............', '####.....####', '####.....####', '#####....####', '.............', // ristoranti con l'oste, stazione
+    '.............', '####.....####', '####.....####', '#####...#####', '.............', // ristoranti con l'oste, stazione con il capostazione
     '#####...#####', '#...........#',                                     // binari con il passaggio, passeggiata
-    '#####...#####', '#####...#####', '#####.....###', '#####.....###', '#############']; // molo e mare
+    '#####...#####', '#####...#####', '#####.....###', '#####....####', '#############']; // molo e mare
 const PARTENZA = [6, 12];
 /** Limoni da raccogliere: ognuno svela una curiosità del borgo. */
 const LIMONI = [[1, 4], [11, 4], [1, 14], [11, 16], [5, 20]];
 /** Decorazioni: [file, larghezza, altezza, x e y dei piedi, classe]. */
-const DECORI = [['oste', 12, 27, 76, 226, 'v-oste'], ['fioriera', 18, 16, 10, 270], ['fioriera', 18, 16, 198, 270],
+const DECORI = [['oste', 12, 27, 76, 226, 'v-oste'], ['capostazione', 16, 23, 131, 226, 'v-oste'], ['marinaio', 12, 24, 151, 332, 'v-oste'], ['bambino', 12, 22, 24, 336, 'v-oste'], ['fioriera', 18, 16, 10, 270], ['fioriera', 18, 16, 198, 270],
     ['lampione', 12, 32, 72, 282], ['lampione', 12, 32, 136, 282]];
 
 const ICONE = { attrazioni: '🏛️', spiagge: '🏖️', ristoranti: '🍽️', gelaterie: '🍦', farmacie: '💊', servizi: 'ℹ️', acqua_bagni: '🚰', sentieri: '🥾' };
@@ -44,25 +44,8 @@ const cella = (x, y) => [Math.floor(x / CELLA), Math.floor(y / CELLA)];
 const libera = (x, y) => GRIGLIA[y]?.[x] === '.';
 const iconaVoce = (k, x) => (x.tipo === 'bagno' ? '🚻' : ICONE[k]);
 
-/** Scheda con un numero da chiamare. */
-const numero = (x, classe = '') => `<article class="card v-numero ${classe}"><div><h3>${esc(t(x.nome))}</h3>${[x.indirizzo, x.orari, t(x.descrizione)].filter(Boolean).map((r) => `<p>${esc(r)}</p>`).join('')}</div>
-    ${x.telefono ? `<a class="btn" href="tel:${esc(x.telefono)}" aria-label="Chiama ${esc(t(x.nome))}: ${esc(x.telefono)}">📞 ${esc(x.telefono)}</a>` : ''}</article>`;
 const cerca = (b, regola) => b.servizi.filter((x) => regola.test(x.nome.it));
-const EMERGENZA = /emergenza/i, MEDICO = /guardia medica/i, SPORTELLO = /info ?point/i;
-
-function schedaInfo(b) {
-    const urgenti = cerca(b, EMERGENZA);
-    return `<h2 id="foglio-titolo">Info Point</h2><p class="soft">Prezzi 2026: verifica sul sito ufficiale prima di acquistare.</p>
-        <nav class="v-salti" aria-label="Vai a"><button data-salta="trekking">🥾 Trekking Card</button><button data-salta="treno">🚆 Card Treno</button><button data-salta="amore">💕 Via dell'Amore</button></nav>
-        ${D.carte.map((x) => `<div data-sezione="${x.id}">${schedaCarta(x, true)}</div>`).join('')}
-        <section class="card v-amore" data-sezione="amore"><h2>💕 Via dell'Amore</h2>${prenotaAmore()}</section>
-        <details class="card"><summary><b>📞 Numeri utili</b></summary>${[...urgenti, ...b.servizi.filter((x) => !urgenti.includes(x))].map((x) => numero(x, urgenti.includes(x) ? 'v-urgente' : '')).join('')}</details>`;
-}
-
-/** Regole e testi di five2go.it: due strade, per non comprare la Card due volte. */
-const prenotaAmore = () => `<p>Servono la Cinque Terre Card (Trekking o Treno) e la prenotazione. Senso unico da Riomaggiore a Manarola.</p>
-    <div class="v-strada"><h3>Non ho la Card</h3><p>Ingresso e Card si comprano insieme. Scegli la versione Trekking o Treno.</p><a class="btn" href="https://www.viadellamore.info/biglietti" target="_blank" rel="noopener">Prenota e acquista</a></div>
-    <div class="v-strada"><h3>Ho già la Card</h3><p>Non ricomprarla. Se sul biglietto c'è un codice voucher, prenota online. Altrimenti chiedi il supplemento a un Info Point del Parco, tra La Spezia e Levanto.</p>${esterno('https://card.parconazionale5terre.it/it/usavaucher', 'Usa il voucher')}</div>`;
+const EMERGENZA = /emergenza/i, MEDICO = /guardia medica/i;
 
 /** Sentiero Riomaggiore - Manarola lungo il mare. */
 const VIA_AMORE = 'sentiero-P03';
@@ -71,56 +54,28 @@ const STESSA_DIREZIONE = { portovenere: ['sentiero-P11'] };
 const LIVELLI = { T: 'Turistico', E: 'Escursionisti', EE: 'Esperti' };
 const durata = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ''}`);
 
-function schedaSentiero(s, da) {
-    const amore = s.id === VIA_AMORE;
-    const accesso = amore ? (da === 'manarola' ? '<p class="avviso">Senso unico da Riomaggiore a Manarola: da qui non si entra.</p>' : prenotaAmore())
-        : s.accesso === 'Gratuito' ? '<p>✅ Accesso gratuito, senza Card.</p>' : '<p>🎫 Serve la Cinque Terre Card (Trekking o Treno). Nessuna prenotazione.</p>';
-    return `<section class="card"><h3>${amore ? "💕 Via dell'Amore" : `🥾 ${esc(t(s.nome))}`}</h3>
-        <ul class="v-dati"><li><b>${String(s.km).replace('.', ',')} km</b>lunghezza</li><li><b>${durata(s.minuti)}</b>a piedi</li><li><b>${s.dislivello} m</b>dislivello</li><li><b>${esc(s.difficolta_cai)}</b>${LIVELLI[s.difficolta_cai] ?? 'difficoltà'}</li></ul>
-        ${accesso}${s.gpx ? esterno(s.gpx, 'Traccia GPX') : ''}</section>`;
-}
-
-/** Cartello di uscita: solo i sentieri in quella direzione. */
-function schedaCartello(da, meta) {
-    const ids = [...(D.trasporti_mappa[`${da}->${meta.id}`] ?? meta).sentieri, ...(STESSA_DIREZIONE[meta.id] ?? [])];
-    return `<h2 id="foglio-titolo">A piedi verso ${esc(meta.nome)}</h2><p class="avviso">Prima di partire controlla che il sentiero sia aperto: <a href="https://www.parconazionale5terre.it/rete-sentieristica.php" target="_blank" rel="noopener">stato ufficiale del Parco</a>.</p>
-        ${ids.map(sentiero).map((s) => schedaSentiero(s, da)).join('') || '<p>Nessun sentiero nei dati per questa direzione.</p>'}`;
-}
-
-function schedaFarmacia(b) {
-    const medico = cerca(b, MEDICO);
-    return `<h2 id="foglio-titolo">Farmacia</h2>${b.farmacie.map((x) => numero(x, 'v-primo')).join('') || '<p>Nessuna farmacia nei dati.</p>'}
-        ${medico.length ? `<h3 class="v-titoletto">🩺 Farmacia chiusa o serve un medico?</h3>${medico.map((x) => numero(x, 'v-medico')).join('')}` : ''}
-        ${cerca(b, EMERGENZA).map((x) => numero(x, 'v-urgente')).join('')}`;
-}
-
-const schedaMercato = () => `<h2 id="foglio-titolo">Mercato</h2>
-    <nav class="v-salti" aria-label="Vai a"><button data-salta="prodotti">🫒 Prodotti tipici</button><button data-salta="vini">🍷 Vini</button></nav>
-    <h3 class="v-titoletto" data-sezione="prodotti">Prodotti tipici</h3><div>${D.prodotti.map(schedaProdotto).join('')}</div>
-    <h3 class="v-titoletto" data-sezione="vini">Vini</h3><div>${D.vini.map(schedaVino).join('')}</div>`;
-
 /**
  * Punti attivi del villaggio. `img`: [file, larghezza, altezza, x e y dei piedi in pixel, classe]; `posto`: cella da cui si apre;
  * `lato`: bordo a cui si allinea l'etichetta; `giu`: pixel di cui l'etichetta scende sull'oggetto; `frase`: cosa si legge avvicinandosi.
  */
-function puntiVillaggio(b, elenco) {
+function puntiVillaggio(b) {
     const s = SIMBOLI[b.id];
     const vicino = (passo) => D.borghi.find((x) => x.ordine === b.ordine + passo) ?? D.destinazioni_esterne.find((x) => x.id === OLTRE[b.id]);
     const prima = vicino(-1), dopo = vicino(1);
     const unito = (nome) => nome.replaceAll(' ', '\u00a0'); // il cartello va a capo solo dopo "Verso"
-    const cartello = (id, meta, nome, x, posto, lato) => ({ id, nome, icona: '🧭', img: ['cartello', 24, 30, x, 62], posto, lato, giu: -1, cartello: true, frase: `I sentieri verso ${meta.nome}.`, html: () => schedaCartello(b.id, meta) });
+    const cartello = (id, meta, nome, x, posto, lato) => ({ id, nome, icona: '🧭', img: ['cartello', 24, 30, x, 62], posto, lato, giu: -1, cartello: true, frase: `I sentieri verso ${meta.nome}.`, parla: () => battutaCartello(b, meta) });
     return [
         cartello('indietro', prima, `←\u00a0Verso ${unito(prima.nome)}`, 14, [0, 4], 'sinistra'),
         cartello('avanti', dopo, `Verso ${unito(dopo.nome)}\u00a0→`, 194, [12, 4], 'destra'),
-        { id: 'simbolo', nome: 'Attrazioni', icona: s.icona, img: [s.immagine, 72, 68, 104, 88], posto: [6, 6], frase: `${s.nome} e gli altri luoghi da vedere.`, html: () => elenco(['attrazioni'], 'Attrazioni') },
-        D.bus_lista.zone.some((z) => slug(z.zona) === b.id) && { id: 'bus', nome: 'Bus', icona: '🚌', img: ['fermata', 16, 34, 44, 84], posto: [3, 5], frase: 'Guarda le corse del giorno.', html: () => schedaBus(b.id) },
-        { id: 'info', nome: 'Info Point', icona: 'ℹ️', img: ['info', 46, 62, 24, 156], posto: [3, 9], lato: 'sinistra', frase: 'Card, prenotazione Via dell\'Amore e numeri utili.', html: () => schedaInfo(b) },
-        { id: 'mercato', nome: 'Mercato', icona: '🧺', img: ['mercato', 66, 48, 104, 156], posto: [6, 10], frase: 'Prodotti tipici e vini delle 5 Terre.', html: schedaMercato },
-        { id: 'farmacia', nome: 'Farmacia', icona: '💊', img: ['farmacia', 46, 62, 184, 156], posto: [9, 9], lato: 'destra', frase: 'Farmacia e Guardia Medica, con i numeri da chiamare.', html: () => schedaFarmacia(b) },
-        { id: 'ristoranti', nome: 'Ristoranti', icona: '🍽️', img: ['ristoranti', 60, 64, 33, 230], posto: [5, 13], giu: 8, frase: 'L\'oste: «Fame? Ti dico io dove mangiare!»', html: () => elenco(['ristoranti'], 'Ristoranti') },
-        { id: 'stazione', nome: 'Stazione', icona: '🚆', img: ['stazione', 66, 65, 172, 230], posto: [10, 14], giu: 12, frase: 'Orari e biglietti dei treni.', html: () => schedaTreno(b.id) },
-        b.spiagge.length && { id: 'spiaggia', nome: 'Spiaggia', icona: '🏖️', img: ['spiaggia', 66, 48, 33, 334], posto: [2, 16], lato: 'sinistra', giu: 5, frase: 'Un tuffo? Guarda com\'è la spiaggia.', html: () => (b.spiagge.length === 1 ? scheda(b.spiagge[0], 'foglio-titolo') : elenco(['spiagge'], 'Spiagge')) },
-        { id: 'molo', nome: 'Molo battelli', icona: '⛴️', img: ['traghetto', 42, 94, 184, 380, 'v-onda'], posto: [9, 19], lato: 'destra', giu: 8, frase: 'Oggi si salpa? Controlla i battelli.', html: () => schedaBattello(b.id) }
+        { id: 'simbolo', nome: 'Attrazioni', icona: s.icona, img: [s.immagine, 72, 68, 104, 88], posto: [6, 6], frase: `${s.nome} e gli altri luoghi da vedere.`, parla: () => battutaLista(b, 'attrazioni', 'custode', `Sono il custode. A ${b.nome} ci sono posti da non perdere: quale ti racconto?`) },
+        D.bus_lista.zone.some((z) => slug(z.zona) === b.id) && { id: 'bus', nome: 'Bus', icona: '🚌', img: ['fermata', 16, 34, 44, 84], posto: [3, 5], frase: 'Guarda le corse del giorno.', parla: () => battutaBus(b) },
+        { id: 'info', nome: 'Info Point', icona: 'ℹ️', img: ['info', 46, 62, 24, 156], posto: [3, 9], lato: 'sinistra', frase: 'Card, prenotazione Via dell\'Amore e numeri utili.', parla: () => battutaInfo(b) },
+        { id: 'mercato', nome: 'Mercato', icona: '🧺', img: ['mercato', 66, 48, 104, 156], posto: [6, 10], frase: 'Prodotti tipici e vini delle 5 Terre.', parla: battutaMercato },
+        { id: 'farmacia', nome: 'Farmacia', icona: '💊', img: ['farmacia', 46, 62, 184, 156], posto: [9, 9], lato: 'destra', frase: 'Farmacia e Guardia Medica, con i numeri da chiamare.', parla: () => battutaFarmacia(b) },
+        { id: 'ristoranti', nome: 'Ristoranti', icona: '🍽️', img: ['ristoranti', 60, 64, 33, 230], posto: [5, 13], giu: 8, frase: 'L\'oste: «Fame? Ti dico io dove mangiare!»', parla: () => battutaLista(b, 'ristoranti', 'oste', 'Fame? Ti dico io dove mangiare! Scegli un posto.') },
+        { id: 'stazione', nome: 'Stazione', icona: '🚆', img: ['stazione', 66, 65, 172, 230], posto: [10, 14], giu: 12, frase: 'Orari e biglietti dei treni.', parla: () => battutaTreno(b) },
+        b.spiagge.length && { id: 'spiaggia', nome: 'Spiaggia', icona: '🏖️', img: ['spiaggia', 66, 48, 33, 334], posto: [2, 16], lato: 'sinistra', giu: 5, frase: 'Un tuffo? Guarda com\'è la spiaggia.', parla: () => (b.spiagge.length === 1 ? battutaVoce(b, 'spiagge', b.spiagge[0], 'bambino', CIAO) : battutaLista(b, 'spiagge', 'bambino', 'Un tuffo? Scegli la spiaggia!')) },
+        { id: 'molo', nome: 'Molo battelli', icona: '⛴️', img: ['traghetto', 42, 94, 184, 380, 'v-onda'], posto: [9, 19], lato: 'destra', giu: 8, frase: 'Oggi si salpa? Controlla i battelli.', parla: () => battutaMolo(b) }
     ].filter(Boolean);
 }
 
@@ -194,7 +149,7 @@ function vistaVillaggio(b, filtro) {
             ${b[k].map((x) => `<button data-id="${esc(x.id)}"><span aria-hidden="true">${iconaVoce(k, x)}</span><span><b>${esc(t(x.nome))}</b><small>${esc((x.km && `${String(x.km).replace('.', ',')} km, circa ${durata(x.minuti)}`) || t(x.descrizione) || t(x.categoria) || x.indirizzo || x.orari)}</small></span></button>`).join('')}
             ${['gelaterie', 'acqua_bagni'].includes(k) ? '<p class="soft">Dati © OpenStreetMap</p>' : ''}`).join('') || '<p>Nessuna voce nei dati.</p>'}</div>`;
     };
-    const punti = puntiVillaggio(b, elenco);
+    const punti = puntiVillaggio(b);
     const fatti = curiosita(b);
     const diario = leggiPassaporto(b.id);
     const finito = () => punti.every((p) => diario.timbri.has(p.id)) && diario.limoni.size >= LIMONI.length;
@@ -205,7 +160,7 @@ function vistaVillaggio(b, filtro) {
             <button class="v-passaporto"><span aria-hidden="true">📖</span> <span class="v-conto"></span></button></div>
         <div class="v-gioco" tabindex="0" role="application" aria-label="Villaggio di ${esc(b.nome)}. Frecce per camminare, Invio per aprire il punto vicino.">
             <div class="v-mondo" style="background-image:url(assets/villaggio.png)">
-                ${punti.map((p) => oggetto(p.img, p.id)).join('')}${DECORI.map((d) => oggetto(d, d[0] === 'oste' ? 'ristoranti' : '')).join('')}
+                ${punti.map((p) => oggetto(p.img, p.id)).join('')}${DECORI.map((d) => oggetto(d, { oste: 'ristoranti', capostazione: 'stazione', marinaio: 'molo', bambino: 'spiaggia' }[d[0]])).join('')}
                 ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png)"></i>`; }).join('')}
                 <i class="v-meta" hidden></i><i class="v-cosa v-eroe" style="--w:16;--h:26"></i>
                 ${punti.map(({ id, nome, icona, img: [, w, h, x, y], lato = '', giu = 0, cartello }) => `<button class="v-punto${cartello ? ' v-cartello' : ''}" data-p="${id}" data-lato="${lato}" style="--w:${w};--h:${h};--x:${x};--y:${y};--giu:${giu}"><span>${cartello ? '' : `<i aria-hidden="true">${icona}</i> `}${esc(nome)}</span></button>`).join('')}
@@ -213,16 +168,19 @@ function vistaVillaggio(b, filtro) {
             <p class="v-nota" role="status" hidden></p>
         </div>
         <div class="v-azioni"><p class="v-parla" aria-live="polite"></p><button class="btn v-lista">☰ Elenco</button><button class="btn v-apri" disabled></button></div>
+        <dialog class="dialogo" aria-labelledby="dialogo-nome"></dialog>
         <dialog class="foglio" aria-labelledby="foglio-titolo"></dialog>
     </div>`;
     const el = (s) => app.querySelector(s);
-    const [gioco, mondo, eroe, foglio, bottone, parla, nota, meta] = ['.v-gioco', '.v-mondo', '.v-eroe', '.foglio', '.v-apri', '.v-parla', '.v-nota', '.v-meta'].map(el);
+    const [gioco, mondo, eroe, foglio, dialogo, bottone, parla, nota, meta] = ['.v-gioco', '.v-mondo', '.v-eroe', '.foglio', '.dialogo', '.v-apri', '.v-parla', '.v-nota', '.v-meta'].map(el);
     for (const p of punti) {
         p.el = el(`[data-p="${p.id}"]`);
         p.cose = [p.el, ...app.querySelectorAll(`[data-o="${p.id}"]`)];
     }
 
-    /* ── Pannello: le stesse schede del resto dell'app ── */
+    /* ── Dialogo con chi sta nel luogo; il pannello resta per elenco, passaporto e tabelloni ── */
+    const occupato = () => foglio.open || dialogo.open;
+    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome) });
     const mostraFoglio = (html, indietro = false) => {
         foglio.innerHTML = `<div class="f-corpo"><button class="f-chiudi" aria-label="Chiudi">✕</button>${indietro ? '<button class="btn alt f-indietro">← Elenco</button>' : ''}${html}</div>`;
         if (!foglio.open) foglio.showModal();
@@ -238,10 +196,18 @@ function vistaVillaggio(b, filtro) {
         else if (target.closest('[data-azzera]')) { diario.timbri.clear(); diario.limoni.clear(); salvaPassaporto(b.id, diario); aggiornaPassaporto(); mostraFoglio(passaporto()); }
         else if (salta) foglio.querySelector(`[data-sezione="${salta}"]`).scrollIntoView();
         else if (vai) { foglio.close(); vaiAlPunto(punti.find((p) => p.id === vai)); }
-        else if (id) mostraFoglio(scheda(piene.flatMap(([k]) => b[k]).find((x) => x.id === id), 'foglio-titolo'), true);
+        else if (id) {
+            const [k] = piene.find(([c]) => b[c].some((x) => x.id === id));
+            const voce = b[k].find((x) => x.id === id);
+            foglio.close();
+            racconta('scheda', t(voce.nome));
+            parlaCon(battutaVoce(b, k, voce, 'chicco', { i: '☰', t: 'Torna all\'elenco', foglio: () => elenco(...ultimoElenco) }));
+        }
     };
     foglio.onchange = () => aggiornaViaggio(foglio, b.id);
-    foglio.onclose = () => { foglio.innerHTML = ''; gioco.focus({ preventScroll: true }); if (nota.hidden) festeggia(); };
+    const chiuso = () => { if (!occupato()) { gioco.focus({ preventScroll: true }); if (nota.hidden) festeggia(); } };
+    foglio.onclose = () => { foglio.innerHTML = ''; chiuso(); };
+    dialogo.addEventListener('close', chiuso);
 
     /* ── Passaporto ── */
     const passaporto = () => {
@@ -261,10 +227,13 @@ function vistaVillaggio(b, filtro) {
         app.querySelectorAll('[data-l]').forEach((x) => { x.hidden = diario.limoni.has(Number(x.dataset.l)); });
     };
     let festa = false; // passaporto appena completato: si festeggia alla prima occasione
-    const festeggia = () => { if (festa && !foglio.open) { festa = false; fermati(); mostraFoglio(passaporto()); } };
+    const festeggia = () => { if (festa && !occupato()) { festa = false; fermati(); mostraFoglio(passaporto()); } };
+    // Chi vuole contare l'uso ascolta questo evento (demo-analitica.js); l'app da sola non invia nulla.
+    const racconta = (...cosa) => document.dispatchEvent(new CustomEvent('villaggio', { detail: cosa }));
     const segna = (insieme, valore) => {
         insieme.add(valore);
         festa = finito();
+        if (festa) racconta('completata', b.nome);
         salvaPassaporto(b.id, diario);
         aggiornaPassaporto();
     };
@@ -279,13 +248,14 @@ function vistaVillaggio(b, filtro) {
     el('.v-chicco').onclick = async () => {
         annuncia('<b>Chicco</b> Guardo il cielo…', true);
         const frase = await meteo();
-        if (gioco.isConnected && !foglio.open) annuncia(`<b>Chicco dice</b> ${frase}`, true);
+        if (gioco.isConnected && !occupato()) annuncia(`<b>Chicco dice</b> ${frase}`, true);
     };
     const chiudiNota = () => { clearTimeout(spegni); nota.hidden = true; festeggia(); };
     const raccogli = () => LIMONI.forEach((posto, n) => {
         const [x, y] = piedi(posto);
         if (diario.limoni.has(n) || Math.hypot(x - io.x, y - io.y) > 12) return;
         segna(diario.limoni, n);
+        racconta('limone', `${diario.limoni.size} su ${LIMONI.length}`);
         annuncia(`<b>🍋 Lo sapevi? ${esc(fatti[n][0])}</b> ${esc(fatti[n][1])}`);
     });
 
@@ -373,7 +343,8 @@ function vistaVillaggio(b, filtro) {
         fermati();
         const nuovo = !diario.timbri.has(p.id);
         if (nuovo) segna(diario.timbri, p.id);
-        mostraFoglio(`${nuovo ? `<p class="f-timbro">Nuovo timbro ${p.icona} ${diario.timbri.size}/${punti.length}</p>` : ''}${p.html()}`);
+        racconta('luogo', p.nome.replace(/[←→]/g, '').trim());
+        parlaCon(p.parla(), nuovo ? `<p class="f-timbro">Nuovo timbro ${p.icona} ${diario.timbri.size}/${punti.length}</p>` : '');
     };
     const vaiAlPunto = (p) => { scelto = p; vaiA(p.posto); };
     el('.v-passaporto').onclick = () => { fermati(); mostraFoglio(passaporto()); };
@@ -382,7 +353,7 @@ function vistaVillaggio(b, filtro) {
 
     mondo.onclick = (e) => {
         chiudiNota();
-        if (foglio.open) return;
+        if (occupato()) return;
         const p = punti.find((q) => q.el === e.target.closest('.v-punto'));
         if (p && p === attivo) return apriAttivo();
         if (p) return vaiAlPunto(p);
@@ -402,7 +373,7 @@ function vistaVillaggio(b, filtro) {
     const fine = new AbortController();
     const ascolta = (nome, f) => addEventListener(nome, f, { signal: fine.signal });
     ascolta('keydown', (e) => {
-        if (foglio.open || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (occupato() || e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase();
         if (TASTI[k]) {
             e.preventDefault();
@@ -432,7 +403,7 @@ function vistaVillaggio(b, filtro) {
         if (!gioco.isConnected) return fine.abort();
         const sec = Math.min(0.1, Math.max(0, (ora - prima) / 1000));
         prima = ora;
-        if (!foglio.open) {
+        if (!occupato()) {
             disegna(muovi(sec), sec);
             meta.hidden = !io.strada.length;
             raccogli();
@@ -445,24 +416,17 @@ function vistaVillaggio(b, filtro) {
 
 /* ── Schede dei trasporti: ogni mezzo ha la sua ── */
 
-const sceltaMeta = (mete) => `<label>Dove vuoi andare?<select name="a">${mete.map((l) => `<option value="${l.id}">${esc(l.nome)}</option>`).join('')}</select></label>`;
+const sceltaMeta = (mete, scelta) => `<label>Dove vuoi andare?<select name="a">${mete.map((l) => `<option value="${l.id}"${l.id === scelta ? ' selected' : ''}>${esc(l.nome)}</option>`).join('')}</select></label>`;
 const sceltaGiorno = () => `<label>Giorno <input type="date" value="${oggi()}"></label>`;
 const altriLuoghi = (da) => [...D.borghi, ...D.destinazioni_esterne].filter((l) => l.id !== da);
 
 const conLink = (testo) => esc(testo).replace(/https:\/\/[^\s<]*[^\s<.,]/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u.split('/')[2]}</a>`);
 const infoMezzo = (mezzo) => `<details class="card"><summary><b>🎟️ Biglietti e avvisi</b></summary><p>${conLink(t(D.trasporti_info[mezzo].info))}</p><p>${conLink(t(D.trasporti_info[mezzo].biglietti))}</p></details>`;
 
-function schedaTreno(da) {
-    const { treno } = Object.values(D.trasporti_mappa)[0];
-    return `<h2 id="foglio-titolo">Stazione di ${esc(nomeLuogo(da))}</h2>
-        <section class="card"><h3>🚆 Treno</h3><p>I treni collegano tutti e cinque i borghi, La Spezia e Levanto. Orari e biglietti sono sul sito ufficiale.</p>${esterno(treno.link, 'Orari su Trenitalia')}</section>
-        <section class="card"><h3>🎫 Card Treno</h3><p>Viaggi illimitati tra La Spezia, le Cinque Terre e Levanto. Prezzi e acquisto sono all'Info Point.</p><button class="btn alt" data-vai="info">Vai all'Info Point</button></section>`;
-}
-
-function schedaBattello(da) {
+function schedaBattello(da, meta) {
     const mete = altriLuoghi(da).filter((l) => cercaTrasporti(da, l.id, 'battello').stato !== 'non_disponibile');
-    return `<h2 id="foglio-titolo">Molo di ${esc(nomeLuogo(da))}</h2>${mete.length ? `${sceltaMeta(mete)}${sceltaGiorno()}
-        <section class="card"><h3>⛴️ Battello</h3><div data-battello aria-live="polite">${htmlRisultato(cercaTrasporti(da, mete[0].id, 'battello'))}</div></section>${infoMezzo('battello')}` : '<p>Nei dati non ci sono battelli da questo borgo.</p>'}`;
+    return `<h2 id="foglio-titolo">Molo di ${esc(nomeLuogo(da))}</h2>${mete.length ? `${sceltaMeta(mete, meta)}${sceltaGiorno()}
+        <section class="card"><h3>⛴️ Battello</h3><div data-battello aria-live="polite">${htmlRisultato(cercaTrasporti(da, meta ?? mete[0].id, 'battello'))}</div></section>${infoMezzo('battello')}` : '<p>Nei dati non ci sono battelli da questo borgo.</p>'}`;
 }
 
 function schedaBus(da) {

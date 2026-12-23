@@ -177,6 +177,7 @@ fetch('data/five2go.json').then((r) => { if (!r.ok) throw Error(r.status); retur
     D = d;
     addEventListener('hashchange', () => { naviga(); app.focus({ preventScroll: true }); });
     naviga();
+    aggiornaDati().catch(console.warn); // dal database, senza far aspettare chi gioca
 }).catch((e) => {
     console.error(e);
     app.innerHTML = '<p class="card warn">Dati non caricati. Apri la pagina da un server locale, non con doppio clic sul file.</p>';
