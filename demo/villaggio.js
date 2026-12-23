@@ -1,37 +1,64 @@
 'use strict';
-/* Villaggio standard, uguale per tutti i borghi: cambiano solo il simbolo in piazza e i dati.
-   Per attivare un altro borgo: disegnare il suo simbolo (tools/disegna_villaggio.py) e aggiungerlo ad ATTIVI. */
+/* Villaggio standard: stessa pianta per tutti i borghi, cambiano il simbolo in piazza, i colori e i dati.
+   Disegni: tools/disegna_villaggio.py. */
 
-const ATTIVI = ['riomaggiore'];
-/** Simbolo del borgo: apre l'elenco di tutte le attrazioni. */
+/** Simbolo di ogni borgo: il custode lo presenta e racconta tutte le attrazioni. Senza `immagine` è già dipinto nello sfondo. */
 const SIMBOLI = {
-    riomaggiore: { nome: 'Il Castello', icona: '🏰', immagine: 'simbolo-castello' },
-    manarola: { nome: 'Il Presepe', icona: '✨', immagine: 'simbolo-presepe' },
-    corniglia: { nome: 'La Scalinata Lardarina', icona: '🪜', immagine: 'simbolo-lardarina' },
-    vernazza: { nome: 'La Torre Doria', icona: '🗼', immagine: 'simbolo-torre' },
-    monterosso: { nome: 'Il Gigante', icona: '🗿', immagine: 'simbolo-gigante' }
+    riomaggiore: { nome: 'Il Castello', icona: '🏰', immagine: 'simbolo-castello', voce: /castello/i, presenta: 'Questo è il Castello, il simbolo di Riomaggiore.' },
+    manarola: { nome: 'Il Presepe luminoso', icona: '✨', voce: /presepe/i, presenta: 'Questo è il Presepe luminoso, il simbolo di Manarola.' },
+    corniglia: { nome: 'La scalinata Lardarina', icona: '🧱', presenta: 'Questa è la Lardarina, la lunga scalinata che sale dalla stazione a Corniglia.' },
+    vernazza: { nome: 'La Torre Doria', icona: '🗼', immagine: 'simbolo-torre', voce: /doria/i, presenta: 'Questa è la Torre dei Doria, il simbolo di Vernazza.' },
+    monterosso: { nome: 'Il Gigante', icona: '🔱', immagine: 'simbolo-gigante', voce: /gigante/i, presenta: 'Questo è il Gigante, il Nettuno di Monterosso.' }
 };
-/** Ai due capi delle 5 Terre il cartello porta fuori. */
-const OLTRE = { riomaggiore: 'portovenere', monterosso: 'levanto' };
-/** Usato da app.js per sapere quali borghi hanno il villaggio. */
-const VILLAGGI = Object.fromEntries(ATTIVI.map((id) => [id, SIMBOLI[id]]));
+/** Disegno della spiaggia: ciottoli se non si dice altro. */
+const SPIAGGE = { manarola: 'scogli', vernazza: 'sabbia', monterosso: 'sabbia' };
 
 // Una lettera per cella di 16 pixel: '.' si cammina, '#' no.
-const GRIGLIA = [
+const BORGO = [
     '#############', '#############', '#############',                    // terrazze
-    '#...#####...#', '..#.#####....', '....#####....',                    // strada alta: cartelli, bus, simbolo
+    '#...#####...#', '..#.#####....', '....#####....',                    // strada alta: bus, simbolo, cartello dei sentieri
     '###.......###', '###.#####.###', '###.#####.###', '###.#####.###',   // info point, mercato, farmacia
     '.............', '####.....####', '####.....####', '#####...#####', '.............', // ristoranti con l'oste, stazione con il capostazione
-    '#####...#####', '#...........#',                                     // binari con il passaggio, passeggiata
-    '#####...#####', '#####...#####', '#####.....###', '#####....####', '#############']; // molo e mare
-const PARTENZA = [6, 12];
+    '#####...#####', '#...........#'];                                    // binari con il passaggio, passeggiata
+const GENTE = [['oste', 12, 27, 76, 226, 'v-oste', 'ristoranti'], ['capostazione', 16, 23, 131, 226, 'v-oste', 'stazione'], ['marinaio', 12, 24, 151, 332, 'v-oste', 'molo'], ['bambino', 12, 22, 24, 336, 'v-oste', 'spiaggia'],
+    ['fioriera', 18, 16, 10, 270], ['fioriera', 18, 16, 198, 270], ['lampione', 12, 32, 72, 282], ['lampione', 12, 32, 136, 282]];
+const MARE = [...BORGO, '#####...#####', '#####...#####', '#####.....###', '#####....####', '#############'];
+/**
+ * Piante dei borghi. `decori`: [file, larghezza, altezza, x e y dei piedi, classe, luogo a cui appartengono];
+ * `punti`: cosa cambia rispetto ai punti di puntiVillaggio.
+ */
+const PIANTE = {
+    mare: { griglia: MARE, limoni: [[1, 4], [11, 4], [1, 14], [11, 16], [5, 20]], partenza: [6, 12], decori: GENTE },
+    // Manarola: in alto c'è la collina del presepe, la strada le passa sotto.
+    manarola: {
+        griglia: [...MARE.slice(0, 3), '#############', '#############', '.............', ...MARE.slice(6)],
+        limoni: [[1, 5], [9, 5], [1, 14], [11, 16], [5, 20]], partenza: [6, 12], decori: GENTE,
+        punti: { simbolo: { img: [null, 90, 30, 104, 82], posto: [6, 5], giu: 17 }, bus: { img: ['fermata', 16, 34, 44, 80] }, sentieri: { img: ['cartello', 24, 30, 190, 80] } }
+    },
+    // Corniglia: il borgo sta in alto, stazione e bus in basso; li unisce la Lardarina. Niente molo né spiaggia.
+    corniglia: {
+        griglia: [...MARE.slice(0, 3), '#...#####...#', '....#####....', '....#####....', ...MARE.slice(6, 10), '.............', '.............',
+            '########.####', '####.....####', '####.########', '####.....####', '########.####', '####.....####', '####.########',
+            '........#####', '####....#####', '####..#.#####', '........#####', '.............', ...Array(4).fill('#############')],
+        limoni: [[1, 4], [11, 4], [11, 11], [8, 15], [1, 23]], partenza: [8, 23],
+        decori: [['oste', 12, 27, 141, 86, 'v-oste', 'ristoranti'], ['capostazione', 16, 23, 130, 364, 'v-oste', 'stazione'], ['autobus', 48, 28, 32, 348, '', 'bus']],
+        punti: {
+            simbolo: { img: [null, 50, 44, 33, 262], posto: [4, 15], lato: 'sinistra', giu: 14, frase: 'La Lardarina: su per i gradini si arriva in paese!' },
+            ristoranti: { img: ['ristoranti-corniglia', 60, 64, 104, 88], posto: [6, 6] },
+            bus: { img: ['fermata', 16, 34, 104, 350], posto: [6, 22] },
+            stazione: { img: ['stazione', 66, 65, 172, 366], posto: [10, 23] }
+        }
+    }
+};
+let PIANTA = PIANTE.mare;
+let GRIGLIA = PIANTA.griglia;
 /** Limoni da raccogliere: ognuno svela una curiosità del borgo. */
-const LIMONI = [[1, 4], [11, 4], [1, 14], [11, 16], [5, 20]];
-/** Decorazioni: [file, larghezza, altezza, x e y dei piedi, classe]. */
-const DECORI = [['oste', 12, 27, 76, 226, 'v-oste'], ['capostazione', 16, 23, 131, 226, 'v-oste'], ['marinaio', 12, 24, 151, 332, 'v-oste'], ['bambino', 12, 22, 24, 336, 'v-oste'], ['fioriera', 18, 16, 10, 270], ['fioriera', 18, 16, 198, 270],
-    ['lampione', 12, 32, 72, 282], ['lampione', 12, 32, 136, 282]];
+let LIMONI = PIANTA.limoni;
+let PARTENZA = PIANTA.partenza;
+/** Chi scende dal treno comincia davanti alla stazione. */
+let inTreno = false;
 
-const ICONE = { attrazioni: '🏛️', spiagge: '🏖️', ristoranti: '🍽️', gelaterie: '🍦', farmacie: '💊', servizi: 'ℹ️', acqua_bagni: '🚰', sentieri: '🥾' };
+const ICONE = { attrazioni: '🏛️', spiagge: '🏖️', ristoranti: '🍽️', farmacie: '💊', servizi: 'ℹ️', sentieri: '🥾' };
 
 const CELLA = 16;
 const VELOCITA = 92;
@@ -42,15 +69,12 @@ const TASTI = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arro
 const piedi = ([x, y]) => [x * CELLA + CELLA / 2, y * CELLA + CELLA - 2];
 const cella = (x, y) => [Math.floor(x / CELLA), Math.floor(y / CELLA)];
 const libera = (x, y) => GRIGLIA[y]?.[x] === '.';
-const iconaVoce = (k, x) => (x.tipo === 'bagno' ? '🚻' : ICONE[k]);
 
 const cerca = (b, regola) => b.servizi.filter((x) => regola.test(x.nome.it));
 const EMERGENZA = /emergenza/i, MEDICO = /guardia medica/i;
 
 /** Sentiero Riomaggiore - Manarola lungo il mare. */
 const VIA_AMORE = 'sentiero-P03';
-/** Sentieri che vanno nella direzione di un cartello, oltre a quelli che ci arrivano. */
-const STESSA_DIREZIONE = { portovenere: ['sentiero-P11'] };
 const LIVELLI = { T: 'Turistico', E: 'Escursionisti', EE: 'Esperti' };
 const durata = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ''}`);
 
@@ -60,28 +84,25 @@ const durata = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${m
  */
 function puntiVillaggio(b) {
     const s = SIMBOLI[b.id];
-    const vicino = (passo) => D.borghi.find((x) => x.ordine === b.ordine + passo) ?? D.destinazioni_esterne.find((x) => x.id === OLTRE[b.id]);
-    const prima = vicino(-1), dopo = vicino(1);
-    const unito = (nome) => nome.replaceAll(' ', '\u00a0'); // il cartello va a capo solo dopo "Verso"
-    const cartello = (id, meta, nome, x, posto, lato) => ({ id, nome, icona: '🧭', img: ['cartello', 24, 30, x, 62], posto, lato, giu: -1, cartello: true, frase: `I sentieri verso ${meta.nome}.`, parla: () => battutaCartello(b, meta) });
+    const haMolo = Object.values(D.trasporti_mappa).some((x) => x.partenza === b.id && x.battello.disponibile);
     return [
-        cartello('indietro', prima, `←\u00a0Verso ${unito(prima.nome)}`, 14, [0, 4], 'sinistra'),
-        cartello('avanti', dopo, `Verso ${unito(dopo.nome)}\u00a0→`, 194, [12, 4], 'destra'),
-        { id: 'simbolo', nome: 'Attrazioni', icona: s.icona, img: [s.immagine, 72, 68, 104, 88], posto: [6, 6], frase: `${s.nome} e gli altri luoghi da vedere.`, parla: () => battutaLista(b, 'attrazioni', 'custode', `Sono il custode. A ${b.nome} ci sono posti da non perdere: quale ti racconto?`) },
+        b.sentieri.length && { id: 'sentieri', nome: 'Sentieri', icona: '🥾', img: ['cartello', 24, 30, 190, 66], posto: [11, 5], lato: 'destra', cartello: true, frase: 'Tutti i sentieri che partono da qui.', parla: () => battutaSentieri(b) },
+        { id: 'simbolo', nome: 'Attrazioni', icona: s.icona, img: [s.immagine, 72, 68, 104, 88], posto: [6, 6], giu: -5, frase: `${s.nome} e gli altri luoghi da vedere.`, parla: () => battutaSimbolo(b, s) },
         D.bus_lista.zone.some((z) => slug(z.zona) === b.id) && { id: 'bus', nome: 'Bus', icona: '🚌', img: ['fermata', 16, 34, 44, 84], posto: [3, 5], frase: 'Guarda le corse del giorno.', parla: () => battutaBus(b) },
         { id: 'info', nome: 'Info Point', icona: 'ℹ️', img: ['info', 46, 62, 24, 156], posto: [3, 9], lato: 'sinistra', frase: 'Card, prenotazione Via dell\'Amore e numeri utili.', parla: () => battutaInfo(b) },
         { id: 'mercato', nome: 'Mercato', icona: '🧺', img: ['mercato', 66, 48, 104, 156], posto: [6, 10], frase: 'Prodotti tipici e vini delle 5 Terre.', parla: battutaMercato },
         { id: 'farmacia', nome: 'Farmacia', icona: '💊', img: ['farmacia', 46, 62, 184, 156], posto: [9, 9], lato: 'destra', frase: 'Farmacia e Guardia Medica, con i numeri da chiamare.', parla: () => battutaFarmacia(b) },
-        { id: 'ristoranti', nome: 'Ristoranti', icona: '🍽️', img: ['ristoranti', 60, 64, 33, 230], posto: [5, 13], giu: 8, frase: 'L\'oste: «Fame? Ti dico io dove mangiare!»', parla: () => battutaLista(b, 'ristoranti', 'oste', 'Fame? Ti dico io dove mangiare! Scegli un posto.') },
+        { id: 'ristoranti', nome: 'Ristoranti', icona: '🍽️', img: [`ristoranti-${b.id}`, 60, 64, 33, 230], posto: [5, 13], giu: 8, frase: 'L\'oste: «Fame? Ti dico io dove mangiare!»', parla: () => battutaLista(b, 'ristoranti', 'oste', 'Fame? Ti dico io dove mangiare! Scegli un posto.') },
         { id: 'stazione', nome: 'Stazione', icona: '🚆', img: ['stazione', 66, 65, 172, 230], posto: [10, 14], giu: 12, frase: 'Orari e biglietti dei treni.', parla: () => battutaTreno(b) },
-        b.spiagge.length && { id: 'spiaggia', nome: 'Spiaggia', icona: '🏖️', img: ['spiaggia', 66, 48, 33, 334], posto: [2, 16], lato: 'sinistra', giu: 5, frase: 'Un tuffo? Guarda com\'è la spiaggia.', parla: () => (b.spiagge.length === 1 ? battutaVoce(b, 'spiagge', b.spiagge[0], 'bambino', CIAO) : battutaLista(b, 'spiagge', 'bambino', 'Un tuffo? Scegli la spiaggia!')) },
-        { id: 'molo', nome: 'Molo battelli', icona: '⛴️', img: ['traghetto', 42, 94, 184, 380, 'v-onda'], posto: [9, 19], lato: 'destra', giu: 8, frase: 'Oggi si salpa? Controlla i battelli.', parla: () => battutaMolo(b) }
-    ].filter(Boolean);
+        b.spiagge.length && { id: 'spiaggia', nome: b.id === 'manarola' ? 'Scogli' : 'Spiaggia', icona: '🏖️', img: [SPIAGGE[b.id] ?? 'spiaggia', 66, 48, 33, 334], posto: [2, 16], lato: 'sinistra', giu: 5, frase: 'Un tuffo? Guarda com\'è la spiaggia.', parla: () => (b.spiagge.length === 1 ? battutaVoce(b, 'spiagge', b.spiagge[0], 'bambino', CIAO) : battutaLista(b, 'spiagge', 'bambino', 'Un tuffo? Scegli la spiaggia!')) },
+        haMolo && { id: 'molo', nome: 'Molo battelli', icona: '⛴️', img: ['traghetto', 42, 94, 184, 380, 'v-onda'], posto: [9, 19], lato: 'destra', giu: 8, frase: 'Oggi si salpa? Controlla i battelli.', parla: () => battutaMolo(b) }
+    ].filter(Boolean).map((p) => ({ ...p, ...PIANTE[b.id]?.punti?.[p.id] }));
 }
 
-/** Curiosità dietro ai limoni: tutte prese dai dati. */
+/** Curiosità dietro ai limoni: tutte prese dai dati. I prodotti ruotano, così ogni borgo ne racconta di diversi. */
 function curiosita(b) {
     const prodotti = D.prodotti.map((p) => [t(p.nome), t(p.descrizione)]).sort(([a], [c]) => /limon/i.test(c) - /limon/i.test(a));
+    prodotti.push(...prodotti.splice(0, b.ordine - 1));
     return [prodotti[0], ...b.attrazioni.filter((x) => t(x.curiosita)).map((x) => [t(x.nome), t(x.curiosita)]), ...prodotti.slice(1)].slice(0, LIMONI.length);
 }
 
@@ -108,11 +129,27 @@ const CHIAVE = 'five2go-passaporto';
 function leggiPassaporto(id) {
     let p = {};
     try { p = JSON.parse(localStorage.getItem(CHIAVE))?.[id] ?? {}; } catch { /* memoria non disponibile o rovinata: si riparte da zero */ }
-    return { timbri: new Set(p.timbri), limoni: new Set(p.limoni) };
+    // I due cartelli di prima sono diventati uno solo.
+    return { timbri: new Set(p.timbri?.map((x) => (['avanti', 'indietro'].includes(x) ? 'sentieri' : x))), limoni: new Set(p.limoni) };
 }
 function salvaPassaporto(id, { timbri, limoni }) {
     try { localStorage.setItem(CHIAVE, JSON.stringify({ ...JSON.parse(localStorage.getItem(CHIAVE)), [id]: { timbri: [...timbri], limoni: [...limoni] } })); } catch { /* si gioca lo stesso, senza salvare */ }
 }
+
+/** Quanto manca in un borgo: [raccolti, totale] fra timbri e limoni. */
+function progressi(b) {
+    const { timbri, limoni } = leggiPassaporto(b.id);
+    const punti = puntiVillaggio(b);
+    return [punti.filter((p) => timbri.has(p.id)).length + limoni.size, punti.length + (PIANTE[b.id] ?? PIANTE.mare).limoni.length];
+}
+
+/** Scelta del borgo: una cartolina per ognuno, con il suo simbolo e quanto manca. */
+const sceltaBorghi = (qui) => `<h2 id="foglio-titolo">Dove andiamo?</h2><div class="v-borghi">${D.borghi.map((b) => {
+    const [fatti, tutti] = progressi(b);
+    const { immagine, nome } = SIMBOLI[b.id];
+    return `<button data-borgo="${b.id}"${b.id === qui ? ' aria-current="location"' : ''}><i class="v-cartolina" data-di="${b.id}" style="background-image:${immagine ? `url(assets/${immagine}.png),` : ''}url(assets/villaggio-${b.id}.png)" aria-hidden="true"></i>
+        <span><b>${esc(b.nome)}</b><small>${esc(nome)}</small><small class="v-fatti">${fatti === tutti ? '🎉 Completato' : `📖 ${fatti}/${tutti}`}</small></span><em>${b.id === qui ? 'Sei qui' : '🚆'}</em></button>`;
+}).join('')}</div>`;
 
 /** Celle da attraversare, partenza esclusa; null se non ci si arriva. */
 function percorso(da, a) {
@@ -135,20 +172,9 @@ function percorso(da, a) {
     return null;
 }
 
-function vistaVillaggio(b, filtro) {
-    const piene = CATEGORIE.filter(([k]) => b[k].length);
-    let ultimoElenco = null; // [categorie, titolo] a cui torna il pulsante "← Elenco"
-
-    const elenco = (categorie = piene.map(([k]) => k), titolo = `Tutto a ${b.nome}`) => {
-        const dormire = categorie.length > 1 && ALLOGGI.some((a) => a.borgo === b.id);
-        ultimoElenco = [categorie, titolo];
-        const mostrate = piene.filter(([k]) => categorie.includes(k));
-        return `<h2 id="foglio-titolo">${esc(titolo)}</h2>
-            ${mostrate.length > 3 ? `<nav class="v-salti" aria-label="Vai alla categoria">${mostrate.map(([k, n]) => `<button data-salta="${k}">${ICONE[k]} ${n}</button>`).join('')}${dormire ? '<button data-alloggi>🛏️ Alloggi</button>' : ''}</nav>` : ''}
-            <div class="v-elenco">${mostrate.map(([k, n]) => `${mostrate.length > 1 ? `<h3 data-sezione="${k}">${n}</h3>` : ''}${k === 'sentieri' ? avvisoSentieri() : ''}
-            ${b[k].map((x) => `<button data-id="${esc(x.id)}"><span aria-hidden="true">${iconaVoce(k, x)}</span><span><b>${esc(t(x.nome))}</b><small>${esc((x.km && `${String(x.km).replace('.', ',')} km, circa ${durata(x.minuti)}`) || t(x.descrizione) || t(x.categoria) || x.indirizzo || x.orari)}</small></span></button>`).join('')}
-            ${['gelaterie', 'acqua_bagni'].includes(k) ? '<p class="soft">Dati © OpenStreetMap</p>' : ''}`).join('') || '<p>Nessuna voce nei dati.</p>'}</div>`;
-    };
+function vistaVillaggio(b) {
+    PIANTA = PIANTE[b.id] ?? PIANTE.mare;
+    ({ griglia: GRIGLIA, limoni: LIMONI, partenza: PARTENZA } = PIANTA);
     const punti = puntiVillaggio(b);
     const fatti = curiosita(b);
     const diario = leggiPassaporto(b.id);
@@ -156,18 +182,20 @@ function vistaVillaggio(b, filtro) {
     const oggetto = ([file, w, h, x, y, classe = ''], id = '') => `<i class="v-cosa ${classe}" data-o="${id}" style="--w:${w};--h:${h};--x:${x};--y:${y};z-index:${y};background-image:url(assets/${file}.png)"></i>`;
 
     app.innerHTML = `<div class="villaggio">
-        <div class="v-barra"><a href="${DEMO ? '../' : `#/da/${b.id}`}" aria-label="${DEMO ? 'Esci dalla demo' : 'Torna alla mappa dei 5 borghi'}">‹</a><button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''}</small><h1>${esc(b.nome)}</h1></div>
-            <button class="v-passaporto"><span aria-hidden="true">📖</span> <span class="v-conto"></span></button></div>
+        <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''}</small><h1>${esc(b.nome)}</h1></div>
+            <button class="v-passaporto"><span aria-hidden="true">📖</span> <span class="v-conto"></span></button>
+            <button class="v-puntini" aria-label="Cambia borgo" aria-expanded="false" aria-controls="v-menu">⋮</button>
+            <nav class="v-menu" id="v-menu" aria-label="Borghi" hidden>${D.borghi.map((x) => `<button data-borgo="${x.id}"${x.id === b.id ? ' aria-current="location"' : ''}><i aria-hidden="true">${SIMBOLI[x.id].icona}</i>${esc(x.nome)}</button>`).join('')}</nav></div>
         <div class="v-gioco" tabindex="0" role="application" aria-label="Villaggio di ${esc(b.nome)}. Frecce per camminare, Invio per aprire il punto vicino.">
-            <div class="v-mondo" style="background-image:url(assets/villaggio.png)">
-                ${punti.map((p) => oggetto(p.img, p.id)).join('')}${DECORI.map((d) => oggetto(d, { oste: 'ristoranti', capostazione: 'stazione', marinaio: 'molo', bambino: 'spiaggia' }[d[0]])).join('')}
+            <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png)">
+                ${punti.filter((p) => p.img[0]).map((p) => oggetto(p.img, p.id)).join('')}${PIANTA.decori.filter(([,,,,,, luogo]) => !luogo || punti.some((p) => p.id === luogo)).map((d) => oggetto(d, d[6])).join('')}
                 ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png)"></i>`; }).join('')}
                 <i class="v-meta" hidden></i><i class="v-cosa v-eroe" style="--w:16;--h:26"></i>
-                ${punti.map(({ id, nome, icona, img: [, w, h, x, y], lato = '', giu = 0, cartello }) => `<button class="v-punto${cartello ? ' v-cartello' : ''}" data-p="${id}" data-lato="${lato}" style="--w:${w};--h:${h};--x:${x};--y:${y};--giu:${giu}"><span>${cartello ? '' : `<i aria-hidden="true">${icona}</i> `}${esc(nome)}</span></button>`).join('')}
+                ${punti.map(({ id, nome, icona, img: [, w, h, x, y], lato = '', giu = 0, cartello }) => `<button class="v-punto${cartello ? ' v-cartello' : ''}" data-p="${id}" data-lato="${lato}" style="--w:${w};--h:${h};--x:${x};--y:${y};--giu:${giu}"><span><i aria-hidden="true">${icona}</i> ${esc(nome)}</span></button>`).join('')}
             </div>
             <p class="v-nota" role="status" hidden></p>
         </div>
-        <div class="v-azioni"><p class="v-parla" aria-live="polite"></p><button class="btn v-lista">☰ Elenco</button><button class="btn v-apri" disabled></button></div>
+        <div class="v-azioni"><p class="v-parla" aria-live="polite"></p><button class="btn v-lista">🗺️ Borghi</button><button class="btn v-apri" disabled></button></div>
         <dialog class="dialogo" aria-labelledby="dialogo-nome"></dialog>
         <dialog class="foglio" aria-labelledby="foglio-titolo"></dialog>
     </div>`;
@@ -178,32 +206,46 @@ function vistaVillaggio(b, filtro) {
         p.cose = [p.el, ...app.querySelectorAll(`[data-o="${p.id}"]`)];
     }
 
-    /* ── Dialogo con chi sta nel luogo; il pannello resta per elenco, passaporto e tabelloni ── */
+    /* ── Dialogo con chi sta nel luogo; il pannello resta per borghi, passaporto e tabelloni ── */
     const occupato = () => foglio.open || dialogo.open;
-    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome) });
-    const mostraFoglio = (html, indietro = false) => {
-        foglio.innerHTML = `<div class="f-corpo"><button class="f-chiudi" aria-label="Chiudi">✕</button>${indietro ? '<button class="btn alt f-indietro">← Elenco</button>' : ''}${html}</div>`;
+    /** In treno verso un altro borgo. */
+    const parti = (id) => {
+        dialogo.close();
+        foglio.close();
+        chiudiMenu();
+        if (id === b.id || el('.v-viaggio')) return;
+        app.querySelector('.villaggio').insertAdjacentHTML('beforeend', `<div class="v-viaggio" role="status"><i aria-hidden="true">🚆</i><p>Prossima fermata<b>${esc(nomeLuogo(id))}</b></p></div>`);
+        setTimeout(() => { if (gioco.isConnected) { inTreno = true; location.hash = `#/borgo/${id}`; } }, 1300);
+    };
+    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome), suViaggio: parti });
+    const mostraFoglio = (html) => {
+        foglio.innerHTML = `<div class="f-corpo"><button class="f-chiudi" aria-label="Chiudi">✕</button>${html}</div>`;
         if (!foglio.open) foglio.showModal();
         foglio.scrollTop = 0;
         (foglio.querySelector('[autofocus]') ?? foglio.querySelector('.f-chiudi')).focus();
     };
     foglio.onclick = ({ target }) => {
-        if (target.closest('[data-alloggi]')) return mostraFoglio(schedaAlloggi(b.id), true);
-        const { id, salta, vai } = target.closest('[data-id], [data-salta], [data-vai]')?.dataset ?? {};
+        const { borgo: meta, vai } = target.closest('[data-borgo], [data-vai]')?.dataset ?? {};
         // Tocco fuori dal pannello: il bersaglio è il dialog stesso, non il suo contenuto.
         if (target === foglio || target.closest('.f-chiudi')) foglio.close();
-        else if (target.closest('.f-indietro')) mostraFoglio(elenco(...ultimoElenco));
         else if (target.closest('[data-azzera]')) { diario.timbri.clear(); diario.limoni.clear(); salvaPassaporto(b.id, diario); aggiornaPassaporto(); mostraFoglio(passaporto()); }
-        else if (salta) foglio.querySelector(`[data-sezione="${salta}"]`).scrollIntoView();
+        else if (meta) parti(meta);
         else if (vai) { foglio.close(); vaiAlPunto(punti.find((p) => p.id === vai)); }
-        else if (id) {
-            const [k] = piene.find(([c]) => b[c].some((x) => x.id === id));
-            const voce = b[k].find((x) => x.id === id);
-            foglio.close();
-            racconta('scheda', t(voce.nome));
-            parlaCon(battutaVoce(b, k, voce, 'chicco', { i: '☰', t: 'Torna all\'elenco', foglio: () => elenco(...ultimoElenco) }));
-        }
     };
+
+    /* ── Tre puntini: cambio veloce di borgo ── */
+    const [puntini, menu] = ['.v-puntini', '.v-menu'].map(el);
+    const chiudiMenu = () => { menu.hidden = true; puntini.setAttribute('aria-expanded', 'false'); };
+    puntini.onclick = () => {
+        const apri = menu.hidden;
+        chiudiMenu();
+        if (!apri) return;
+        fermati();
+        menu.hidden = false;
+        puntini.setAttribute('aria-expanded', 'true');
+        menu.querySelector('button').focus();
+    };
+    menu.onclick = ({ target }) => { const meta = target.closest('[data-borgo]')?.dataset.borgo; if (meta) parti(meta); };
     foglio.onchange = () => aggiornaViaggio(foglio, b.id);
     const chiuso = () => { if (!occupato()) { gioco.focus({ preventScroll: true }); if (nota.hidden) festeggia(); } };
     foglio.onclose = () => { foglio.innerHTML = ''; chiuso(); };
@@ -214,7 +256,7 @@ function vistaVillaggio(b, filtro) {
         const dopo = D.borghi.find((x) => x.ordine === b.ordine + 1);
         return `<h2 id="foglio-titolo">${finito() ? `${esc(b.nome)} esplorata! 🎉` : `Passaporto di ${esc(b.nome)}`}</h2>
             <p>${finito() ? 'Hai tutti i timbri e tutti i limoni.' : 'Apri i luoghi del borgo per avere il timbro e raccogli i limoni: ognuno svela una curiosità.'}</p>
-            ${finito() && dopo && !DEMO ? `<a class="btn" href="#/borgo/${dopo.id}">Prossima tappa: ${esc(dopo.nome)}</a>` : ''}
+            ${finito() && dopo ? `<button class="btn" data-borgo="${dopo.id}">Prossima tappa: ${esc(dopo.nome)}</button>` : ''}
             <h3 class="v-titoletto">Timbri · ${diario.timbri.size} su ${punti.length}</h3>
             <div class="v-timbri">${punti.map((p) => `<button data-vai="${p.id}" class="${diario.timbri.has(p.id) ? 'preso' : ''}" aria-label="${esc(p.nome)}, ${diario.timbri.has(p.id) ? 'timbro preso' : 'da visitare'}: vai"><i aria-hidden="true">${p.icona}</i><span>${esc(p.nome.replace(/[←→]/g, '').trim())}</span></button>`).join('')}</div>
             <h3 class="v-titoletto">Limoni · ${diario.limoni.size} su ${LIMONI.length}</h3>
@@ -260,7 +302,8 @@ function vistaVillaggio(b, filtro) {
     });
 
     /* ── Personaggio ── */
-    const [x0, y0] = piedi(PARTENZA);
+    const [x0, y0] = piedi(inTreno ? punti.find((p) => p.id === 'stazione').posto : PARTENZA);
+    inTreno = false;
     const io = { x: x0, y: y0, strada: [], verso: 0, specchio: false, passo: 0 };
     const premuti = new Set();
     let scelto = null; // punto toccato, anche se lontano
@@ -349,7 +392,7 @@ function vistaVillaggio(b, filtro) {
     const vaiAlPunto = (p) => { scelto = p; vaiA(p.posto); };
     el('.v-passaporto').onclick = () => { fermati(); mostraFoglio(passaporto()); };
     bottone.onclick = apriAttivo;
-    el('.v-lista').onclick = () => { fermati(); mostraFoglio(elenco()); };
+    el('.v-lista').onclick = () => { fermati(); mostraFoglio(sceltaBorghi(b.id)); };
 
     mondo.onclick = (e) => {
         chiudiNota();
@@ -372,7 +415,9 @@ function vistaVillaggio(b, filtro) {
     /* ── Tastiera e ciclo: si fermano da soli quando si cambia pagina ── */
     const fine = new AbortController();
     const ascolta = (nome, f) => addEventListener(nome, f, { signal: fine.signal });
+    ascolta('pointerdown', (e) => { if (!e.target.closest('.v-menu, .v-puntini')) chiudiMenu(); });
     ascolta('keydown', (e) => {
+        if (e.key === 'Escape' && !menu.hidden) { chiudiMenu(); puntini.focus(); return; }
         if (occupato() || e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase();
         if (TASTI[k]) {
@@ -397,7 +442,7 @@ function vistaVillaggio(b, filtro) {
     new ResizeObserver(misura).observe(gioco);
     aggiornaPassaporto();
     misura();
-    if (piene.some(([k]) => k === filtro)) mostraFoglio(elenco([filtro], piene.find(([k]) => k === filtro)[1]));
+    racconta('borgo', b.nome);
     let prima = performance.now();
     requestAnimationFrame(function ciclo(ora) {
         if (!gioco.isConnected) return fine.abort();

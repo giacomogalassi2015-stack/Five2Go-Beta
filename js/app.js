@@ -2259,7 +2259,7 @@ function _injectChiccoFAB() {
     }
 }
 
-// Demo segreta: tenendo premuto Chicco 5 secondi si apre l'invito a demo/ (solo Riomaggiore).
+// Demo segreta: tenendo premuto Chicco 5 secondi si apre l'invito a demo/.
 // Il tocco breve resta il meteo. demo/ si genera da five2go-app con tools/pubblica_demo.py.
 function _chiccoPressioneLunga(fab) {
     const btn = fab.querySelector('#chicco-fab-btn');
@@ -2300,7 +2300,7 @@ function _apriInvitoDemo() {
     d.innerHTML = `
         <img src="${CHICCO_STATIC_URL}" alt="">
         <h2 id="chicco-demo-titolo">Hai trovato la demo segreta!</h2>
-        <p>Esplora Riomaggiore a piedi: tocca i luoghi, raccogli i timbri e trova i 5 limoni.</p>
+        <p>Esplora i cinque borghi: parla con chi incontri, raccogli i timbri e trova i 5 limoni di ogni borgo.</p>
         <p>È una versione di prova: può avere errori. Controlla orari e prezzi sui siti ufficiali. I tuoi progressi restano solo su questo dispositivo.</p>
         <button class="demo-si">Accetto, fammi entrare</button>
         <button class="demo-no">No, torno al sito</button>`;

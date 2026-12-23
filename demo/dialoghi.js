@@ -3,7 +3,7 @@
    Una battuta è { volto, testo, carta?, scelte } dove:
      testo   una stringa o più fumetti da leggere uno alla volta
      carta   l'oggetto mostrato sopra le parole { icona, nome, sotto, dati: [[valore, etichetta]] }
-     scelte  { i: icona, t: testo, s: seconda riga } più una azione: vai (battuta successiva), href (link o telefono), foglio (tabellone), ciao (chiude) */
+     scelte  { i: icona, t: testo, s: seconda riga } più una azione: vai (battuta successiva), href (link o telefono), foglio (tabellone), viaggio (altro borgo), ciao (chiude) */
 
 /** Personaggi: [posizione in assets/volti.png, nome]. */
 const VOLTI = { bottegaia: [0, 'La bottegaia'], info: [1, 'Info Point'], farmacista: [2, 'La farmacista'], capostazione: [3, 'Il capostazione'], marinaio: [4, 'Il marinaio'],
@@ -27,7 +27,7 @@ function battutaBiglietti(mezzo, volto, indietro) {
 }
 
 /* ── Voci: attrazioni, ristoranti, spiagge, numeri… ── */
-const FRASE_VUOTA = { gelaterie: 'Un gelato? Qui lo trovi.', acqua_bagni: 'Segnato sulla mappa!', farmacie: 'Ecco la farmacia del borgo.', servizi: 'Ecco il numero da chiamare.' };
+const FRASE_VUOTA = { farmacie: 'Ecco la farmacia del borgo.', servizi: 'Ecco il numero da chiamare.' };
 const breve = (testo) => String(testo).replace(/^Tempo visita\s*/i, '');
 
 function battutaVoce(b, k, x, volto, indietro) {
@@ -36,13 +36,13 @@ function battutaVoce(b, k, x, volto, indietro) {
     const dati = [[breve(t(x.tempo_visita) || ''), 'visita'], [t(x.difficolta), 'difficoltà'], [x.a_pagamento && 'Sì', 'a pagamento'], [x.orari, 'orari']].filter(([v]) => v);
     const qui = () => battutaVoce(b, k, x, volto, indietro);
     return { volto, testo: pagine(t(x.descrizione) || FRASE_VUOTA[k] || 'Eccolo qui!'),
-        carta: { icona: iconaVoce(k, x), nome: t(x.nome), sotto: [t(x.categoria), x.indirizzo].filter(Boolean).join(' · '), dati },
+        carta: { icona: ICONE[k], nome: t(x.nome), sotto: [t(x.categoria), x.indirizzo].filter(Boolean).join(' · '), dati },
         scelte: [segreto && { i: '🤫', t: 'Dimmi un segreto', vai: () => ({ volto, testo: pagine(segreto), scelte: [portami(x), torna(qui)] }) }, chiama(x), portami(x), torna(indietro)] };
 }
 
 function battutaLista(b, k, volto, testo, fine = CIAO) {
     const qui = () => battutaLista(b, k, volto, testo, fine);
-    return { volto, testo, scelte: [...b[k].map((x) => ({ i: iconaVoce(k, x), t: t(x.nome), scheda: t(x.nome), vai: () => battutaVoce(b, k, x, volto, qui) })), fine] };
+    return { volto, testo, scelte: [...b[k].map((x) => ({ i: ICONE[k], t: t(x.nome), scheda: t(x.nome), vai: () => battutaVoce(b, k, x, volto, qui) })), fine] };
 }
 
 /* ── Mercato ── */
@@ -77,7 +77,8 @@ function battutaVino(v) {
 const battutaInfo = (b) => ({ volto: 'info', testo: 'Ciao! Card, Via dell\'Amore, numeri utili: da dove cominciamo?',
     scelte: [...D.carte.map((c) => ({ i: c.id === 'treno' ? '🚆' : '🥾', t: c.id === 'treno' ? 'Card Treno' : 'Trekking Card', scheda: c.testi.it.title, vai: () => battutaCarta(c, () => battutaInfo(b)) })),
         { i: '💕', t: 'Prenota la Via dell\'Amore', scheda: 'Via dell\'Amore', vai: () => battutaAmore(() => battutaInfo(b), 'info') },
-        { i: '📞', t: 'Numeri utili', vai: () => battutaNumeri(b) }, CIAO] });
+        { i: '📞', t: 'Numeri utili', vai: () => battutaNumeri(b) },
+        ALLOGGI.some((a) => a.borgo === b.id) && { i: '🛏️', t: 'Dove dormire', scheda: 'Alloggi', foglio: () => schedaAlloggi(b.id) }, CIAO] });
 
 function battutaNumeri(b) {
     const urgenti = cerca(b, EMERGENZA);
@@ -88,10 +89,15 @@ function battutaNumeri(b) {
 function battutaCarta(carta, indietro, volto = 'info') {
     const c = carta.testi[LINGUA] ?? carta.testi.it;
     const primo = c.prices[0];
-    const colonne = [['standard', c.col_standard], ['peak', c.col_peak], ['low', c.col_low], ['med', c.col_med], ['high', c.col_high]].filter(([k, n]) => n && primo[k]);
+    const etichette = [['standard', c.col_standard], ['peak', c.col_peak], ['low', c.col_low], ['med', c.col_med], ['high', c.col_high]].filter(([k, n]) => n && primo[k]);
+    // Tariffa valida oggi (dal database); senza database vale il listino della copia.
+    const oggiVale = carta.prezzi?.find((p) => p.VALIDO_DAL <= oggi() && p.VALIDO_AL >= oggi());
+    const inverno = oggiVale?.Stagione === 'inverno';
+    const dati = inverno ? [[euro(oggiVale.Prezzo_base), 'tariffa invernale']] : etichette.map(([k, n]) => [primo[k], n]);
+    const daConfermare = carta.prezzi && !oggiVale ? ' Per oggi il prezzo è da confermare: questo è l\'ultimo che conosco.' : '';
     const qui = () => battutaCarta(carta, indietro, volto);
-    return { volto, testo: carta.id === 'treno' ? 'Con questa sali sui treni tra La Spezia, le Cinque Terre e Levanto tutte le volte che vuoi. Sotto c\'è il prezzo per un adulto, un giorno.' : 'È la tessera del Parco per i sentieri a pagamento. Sotto c\'è il prezzo per un adulto, un giorno.',
-        carta: { icona: carta.id === 'treno' ? '🚆' : '🥾', nome: c.title, sotto: `${c.prices_title} · verifica sul sito ufficiale`, dati: colonne.map(([k, n]) => [primo[k], n]) },
+    return { volto, testo: `${carta.id === 'treno' ? 'Con questa sali sui treni tra La Spezia, le Cinque Terre e Levanto tutte le volte che vuoi. Sopra c\'è il prezzo per un adulto, un giorno.' : 'È la tessera del Parco per i sentieri a pagamento. Sopra c\'è il prezzo per un adulto, un giorno.'}${daConfermare}`,
+        carta: { icona: carta.id === 'treno' ? '🚆' : '🥾', nome: c.title, sotto: `${inverno ? c.winter_title : c.prices_title} · verifica sul sito ufficiale`, dati },
         scelte: [{ i: '🎁', t: 'Cosa comprende?', vai: () => ({ volto, testo: c.included.map((x) => `${x.replace(/\.$/, '')}.`), scelte: [torna(qui)] }) },
             { i: '💶', t: 'Tutti i prezzi e il calendario', foglio: () => `<h2 id="foglio-titolo">Listino</h2>${schedaCarta(carta)}` },
             { i: '📍', t: 'Dove la compro?', vai: () => ({ volto, testo: `Qui: ${c.where.map((x) => x.replace(/\.$/, '')).join('; ')}.`, scelte: [link('🛒', 'Comprala online', linkCarta(carta), 'Sito ufficiale'), torna(qui)] }) },
@@ -120,13 +126,19 @@ function battutaFarmacia(b) {
             emergenza && { ...chiama(emergenza, 'È un\'emergenza!'), i: '🚨' }, CIAO] };
 }
 
-/* ── Sentieri: ogni cartello mostra solo quelli nella sua direzione ── */
-function battutaCartello(b, meta) {
-    const ids = [...(D.trasporti_mappa[`${b.id}->${meta.id}`] ?? meta).sentieri, ...(STESSA_DIREZIONE[meta.id] ?? [])];
-    const qui = () => battutaCartello(b, meta);
+/* ── Simbolo del borgo e attrazioni: per prima quella del simbolo, se c'è nei dati ── */
+function battutaSimbolo(b, s) {
+    const prima = b.attrazioni.filter((x) => s.voce?.test(t(x.nome)));
+    const ordinate = { ...b, attrazioni: [...prima, ...b.attrazioni.filter((x) => !prima.includes(x))] };
+    return battutaLista(ordinate, 'attrazioni', 'custode', `${s.presenta} ${b.attrazioni.length > 1 ? 'Di quale posto vuoi sapere di più?' : 'Vuoi scoprire un altro posto?'}`);
+}
+
+/* ── Sentieri: un cartello solo, con tutti quelli del borgo ── */
+function battutaSentieri(b) {
+    const qui = () => battutaSentieri(b);
     const nome = (s) => (s.id === VIA_AMORE ? 'Via dell\'Amore' : t(s.nome));
-    return { volto: 'chicco', testo: `Di qua si va a piedi verso ${meta.nome}. Prima di partire controlla sempre che il sentiero sia aperto!`,
-        scelte: [...ids.map(sentiero).filter(Boolean).map((s) => ({ i: s.id === VIA_AMORE ? '💕' : '🥾', t: nome(s), s: `${String(s.km).replace('.', ',')} km · ${durata(s.minuti)}`, scheda: nome(s), vai: () => battutaSentiero(b, s, 'chicco', qui) })),
+    return { volto: 'chicco', testo: `${b.sentieri.length > 1 ? `Da ${b.nome} si cammina su ${b.sentieri.length} sentieri` : `Da ${b.nome} parte questo sentiero`}. Prima di andare controlla sempre che sia tutto aperto!`,
+        scelte: [...[...b.sentieri].sort((x, y) => (y.id === VIA_AMORE) - (x.id === VIA_AMORE)).map((s) => ({ i: s.id === VIA_AMORE ? '💕' : '🥾', t: nome(s), s: `${String(s.km).replace('.', ',')} km · ${durata(s.minuti)}`, scheda: nome(s), vai: () => battutaSentiero(b, s, 'chicco', qui) })),
             link('🚧', 'È aperto?', PARCO, 'Stato ufficiale del Parco'), CIAO] };
 }
 function battutaSentiero(b, s, volto, indietro) {
@@ -147,7 +159,8 @@ function battutaTreno(b) {
     const { treno } = Object.values(D.trasporti_mappa)[0];
     const card = D.carte.find((c) => c.id === 'treno');
     return { volto: 'capostazione', testo: 'In carrozza! Il treno collega i cinque borghi, La Spezia e Levanto. Gli orari di oggi sono su Trenitalia.',
-        scelte: [link('🕐', 'Orari e biglietti', treno.link, 'trenitalia.com'), card && { i: '🎫', t: 'Viaggi illimitati?', s: 'Card Treno', scheda: card.testi.it.title, vai: () => battutaCarta(card, () => battutaTreno(b), 'capostazione') }, CIAO] };
+        scelte: [link('🕐', 'Orari e biglietti', treno.link, 'trenitalia.com'), card && { i: '🎫', t: 'Viaggi illimitati?', s: 'Card Treno', scheda: card.testi.it.title, vai: () => battutaCarta(card, () => battutaTreno(b), 'capostazione') },
+            { i: '🚆', t: 'Sali a bordo!', s: 'Gioca in un altro borgo', vai: () => ({ volto: 'capostazione', testo: 'Tutti in carrozza! Dove scendi?', scelte: [...D.borghi.filter((x) => x.id !== b.id).map((x) => ({ i: SIMBOLI[x.id].icona, t: x.nome, viaggio: x.id })), torna(() => battutaTreno(b))] }) }, CIAO] };
 }
 
 function battutaMolo(b) {
@@ -184,10 +197,10 @@ const bello = (f) => (f === f.toUpperCase() ? f.toLowerCase().replace(/(^|[\s.(]
 
 /* ── Finestra del dialogo ── */
 /**
- * Apre i dialoghi dentro `el` (un <dialog>). `suFoglio(html)` apre il tabellone, `suScheda(nome)` viene chiamata per ogni voce scelta.
+ * Apre i dialoghi dentro `el` (un <dialog>). `suFoglio(html)` apre il tabellone, `suScheda(nome)` viene chiamata per ogni voce scelta, `suViaggio(id)` porta a un altro borgo.
  * Risponde con { mostra(battuta, distintivo) }.
  */
-function creaDialogo(el, { suFoglio, suScheda }) {
+function creaDialogo(el, { suFoglio, suScheda, suViaggio }) {
     let scelte = [], fumetti = [], n = 0, scrivi = 0, finito = true;
     const q = (s) => el.querySelector(s);
     const lento = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -241,7 +254,7 @@ function creaDialogo(el, { suFoglio, suScheda }) {
         const s = scelte[target.closest('[data-n]')?.dataset.n];
         if (s) {
             if (s.scheda) suScheda(s.scheda);
-            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else mostra(s.vai());
+            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else if (s.viaggio) suViaggio(s.viaggio); else mostra(s.vai());
         } else if (target.closest('.d-fumetto')) avanti();
     };
     el.addEventListener('close', () => { clearInterval(scrivi); el.innerHTML = ''; });

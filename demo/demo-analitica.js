@@ -8,7 +8,8 @@ gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', 
 gtag('js', new Date());
 
 (() => {
-    const PAGINA = { page_location: `${location.origin}/demo/riomaggiore`, page_title: 'Demo Riomaggiore' };
+    const pagina = (nome) => ({ page_location: `${location.origin}/demo/${nome.toLowerCase()}`, page_title: `Demo ${nome}` });
+    let PAGINA = pagina('Riomaggiore');
     let consenso = false, avviato = false;
     let coda = []; // in attesa della risposta del banner; senza consenso si butta via
     const invia = (nome, quale) => {
@@ -24,7 +25,13 @@ gtag('js', new Date());
         coda = null;
     });
 
-    document.addEventListener('villaggio', ({ detail: [nome, quale] }) => invia(`demo_${nome}`, quale));
+    document.addEventListener('villaggio', ({ detail: [nome, quale] }) => {
+        if (nome !== 'borgo') return invia(`demo_${nome}`, quale);
+        const nuova = pagina(quale); // ogni borgo è una pagina
+        if (nuova.page_location === PAGINA.page_location) return;
+        PAGINA = nuova;
+        if (avviato && consenso) { gtag('set', PAGINA); gtag('event', 'page_view', PAGINA); }
+    });
     document.addEventListener('click', ({ target }) => {
         const a = target.closest?.('a[href^="http"], a[href^="tel:"]');
         if (a) invia(a.protocol === 'tel:' ? 'chiama' : 'link_esterno', a.protocol === 'tel:' ? a.href.slice(4) : a.hostname);

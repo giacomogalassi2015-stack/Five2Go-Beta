@@ -3,7 +3,7 @@ const app = document.getElementById('app');
 let D; // data/five2go.json
 
 const LINGUA = 'it';
-const DEMO = document.documentElement.dataset.demo; // copia dentro five2go.it: si apre solo questo borgo
+const DEMO = document.documentElement.dataset.demo; // copia dentro five2go.it: si aprono solo i villaggi, a partire da questo
 const t = (v) => (typeof v === 'string' ? v : v?.[LINGUA] ?? v?.it ?? '');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const borgo = (id) => D.borghi.find((b) => b.id === id);
@@ -50,7 +50,7 @@ function tratta(da, a) {
         ${bloccoSentieri(r.sentieri)}</section>`;
 }
 
-/* ── Vista 1: mappa generale ── */
+/* ── Mappa generale: nascosta, vedi naviga() ── */
 function vistaMappa(da, a) {
     const link = (b) => (!da ? `#/da/${b.id}` : b.id === da ? `#/borgo/${b.id}` : `#/da/${da}/a/${b.id}`);
     app.innerHTML = `<h1>${da ? `Sei a ${esc(nomeLuogo(da))}` : 'Dove sei?'}</h1>
@@ -104,31 +104,7 @@ function vistaCerca(mezzo, ...parti) {
     cerca();
 }
 
-/* ── Vista 2: borgo ── */
-const CATEGORIE = [['attrazioni', 'Attrazioni'], ['spiagge', 'Spiagge'], ['ristoranti', 'Ristoranti'], ['gelaterie', 'Gelaterie'], ['farmacie', 'Farmacie'], ['servizi', 'Servizi'], ['acqua_bagni', 'Acqua e bagni'], ['sentieri', 'Sentieri']];
 
-function scheda(x, idTitolo = '') {
-    const righe = [t(x.categoria), t(x.tempo_visita), t(x.difficolta) && `Difficoltà di accesso: ${t(x.difficolta)}`, x.km && `${x.km} km`, x.minuti && `circa ${x.minuti} min`, x.difficolta_cai && `CAI ${x.difficolta_cai}`,
-        x.dislivello && `dislivello ${x.dislivello} m`, x.accesso, x.indirizzo, x.orari, x.a_pagamento && 'A pagamento', x.fuori_borgo && 'Fuori dal borgo'].filter(Boolean);
-    return `<article class="card"><h3${idTitolo && ` id="${idTitolo}"`}>${esc(t(x.nome))}</h3>${righe.length ? `<p class="soft">${righe.map(esc).join(' · ')}</p>` : ''}
-        ${t(x.descrizione) ? `<p>${esc(t(x.descrizione))}</p>` : ''}${t(x.curiosita) ? `<p class="soft">${esc(t(x.curiosita))}</p>` : ''}
-        ${x.telefono ? `<a class="btn" href="tel:${esc(x.telefono)}">Chiama ${esc(x.telefono)}</a>` : ''}${x.lat ? esterno(`https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lon}`, 'Apri in Maps') : ''}${x.gpx ? esterno(x.gpx, 'Traccia GPX') : ''}</article>`;
-}
-
-function vistaBorgo(b, filtro) {
-    const piene = CATEGORIE.filter(([k]) => b[k].length);
-    const scelta = piene.some(([k]) => k === filtro) ? filtro : null;
-    app.innerHTML = `<h1>${esc(b.nome)}</h1><a class="btn" href="#/da/${b.id}">Battello / Spostati</a><a class="btn alt" href="#/">Mappa</a>
-        <div class="filtri" role="group" aria-label="Filtra per categoria"><button data-f="" aria-pressed="${!scelta}">Tutto</button>${piene.map(([k, n]) => `<button data-f="${k}" aria-pressed="${k === scelta}">${n} ${b[k].length}</button>`).join('')}</div>
-        ${piene.map(([k, n]) => `<section data-c="${k}"${scelta && scelta !== k ? ' hidden' : ''}><h2>${n}</h2>${k === 'sentieri' ? avvisoSentieri() : ''}${b[k].map(scheda).join('')}${['gelaterie', 'acqua_bagni'].includes(k) ? '<p class="soft">Dati © OpenStreetMap</p>' : ''}</section>`).join('')}`;
-    app.querySelector('.filtri').onclick = ({ target }) => {
-        const f = target.closest('button')?.dataset.f;
-        if (f === undefined) return;
-        app.querySelectorAll('[data-f]').forEach((el) => el.setAttribute('aria-pressed', el.dataset.f === f));
-        app.querySelectorAll('[data-c]').forEach((el) => { el.hidden = Boolean(f) && el.dataset.c !== f; });
-        history.replaceState(null, '', `#/borgo/${b.id}${f && `/${f}`}`);
-    };
-}
 
 /* ── Sapori e carte ── */
 const schedaProdotto = (p) => `<article class="card"><h3>${esc(t(p.nome))}</h3><p>${esc(t(p.descrizione))}</p><p class="soft">Ideale per: ${esc(t(p.ideale_per))}</p></article>`;
@@ -157,19 +133,17 @@ function vistaCarte() {
     app.innerHTML = `<h1>Carte</h1><p class="soft">Prezzi 2026: verifica sul sito ufficiale prima di acquistare.</p>${D.carte.map((x) => schedaCarta(x)).join('')}`;
 }
 
-/* ── Indirizzi: #/  #/da/x  #/da/x/a/y  #/borgo/x/categoria  #/cerca/...  #/sapori  #/carte ── */
+/* ── Indirizzi: il gioco è la pagina iniziale. La vecchia mappa ("Sei a…", vistaMappa) è nascosta: nessun indirizzo la apre.
+   #/borgo/x  #/cerca/...  #/sapori  #/carte ── */
 function naviga() {
     const [vista, x, k, y, z] = location.hash.replace(/^#\/?/, '').split('/');
-    if (DEMO && (vista !== 'borgo' || x !== DEMO)) return location.replace(`#/borgo/${DEMO}`);
-    const isVillaggio = vista === 'borgo' && x in VILLAGGI;
+    const isVillaggio = vista === 'borgo' && x in SIMBOLI;
+    if (!isVillaggio && (DEMO || !['cerca', 'sapori', 'carte'].includes(vista))) return location.replace(`#/borgo/${DEMO ?? (vista === 'da' && x in SIMBOLI ? x : 'riomaggiore')}`);
     document.body.classList.toggle('in-villaggio', isVillaggio);
-    if (isVillaggio) vistaVillaggio(borgo(x), k);
-    else if (vista === 'borgo' && borgo(x)) vistaBorgo(borgo(x), k);
+    if (isVillaggio) vistaVillaggio(borgo(x));
     else if (vista === 'cerca') vistaCerca(x === 'bus' ? 'bus' : 'battello', k, y, z);
     else if (vista === 'sapori') vistaSapori();
-    else if (vista === 'carte') vistaCarte();
-    else if (vista === 'da' && borgo(x)) vistaMappa(x, k === 'a' && y !== x && borgo(y) ? y : null);
-    else vistaMappa();
+    else vistaCarte();
     scrollTo(0, 0);
 }
 
