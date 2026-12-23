@@ -1,6 +1,6 @@
 'use strict';
 /* Banco del pesce, dentro il Mercato: Mercato.apri('vendi') oppure Mercato.apri('compra').
-   Si vendono i pesci pescati per monete di gioco e si comprano aiutini per la pesca. Prezzi in pesci.json ("mercato"),
+   Si vendono i pesci pescati per monete di gioco e si comprano attrezzatura (si consuma) ed esche speciali (un lancio). Prezzi in pesci.json ("mercato"),
    regole e salvataggio in pesciStore.js. Gli aiutini si accendono nella pesca, prima del lancio. */
 const Mercato = (() => {
     const e = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -59,9 +59,16 @@ const Mercato = (() => {
             Pesca.riempiFigure(corpo);
         };
         const vediCompra = () => {
-            const { monete, borsa } = PesciStore.leggi();
-            corpo.innerHTML = `<ul class="m-banco">${Object.entries(dati.mercato.aiuti).map(([id, x]) => `<li><i aria-hidden="true">${x.icona}</i><div><b>${e(x.nome)}</b><small>${e(x.testo)}</small><small>Ne hai: <strong>${borsa[id]}</strong></small></div><button data-compra="${id}" aria-disabled="${monete < x.prezzo}" aria-label="Compra ${e(x.nome)} per ${x.prezzo} monete">🪙 ${x.prezzo}</button></li>`).join('')}</ul>
-                <p class="m-nota">Ogni aiutino vale per un lancio: accendilo prima di lanciare la lenza.</p>`;
+            const { monete, borsa, attrezzi } = PesciStore.leggi();
+            const attrezzo = ([id, x]) => {
+                const { livello, resta } = attrezzi[id], ora = x.livelli[livello - 1], poi = x.livelli[livello];
+                return `<li><i aria-hidden="true">${x.icona}</i><div><b>${e(ora?.nome ?? `${x.nome} di partenza`)}</b><small>${e(x.testo)}</small>${ora ? `<span class="m-vita" style="--v:${resta / ora.durata * 100}%"><i></i>${resta === 1 ? '1 pesce' : `${resta} pesci`}</span>` : ''}${poi ? `<small>➜ <strong>${e(poi.nome)}</strong>, ${poi.durata} pesci</small>` : ''}</div>
+                    ${poi ? `<button data-attrezzo="${id}" aria-disabled="${monete < poi.prezzo}" aria-label="Compra ${e(poi.nome)} per ${poi.prezzo} monete">🪙 ${poi.prezzo}</button>` : `<button data-attrezzo="${id}" aria-disabled="true">Top</button>`}</li>`;
+            };
+            corpo.innerHTML = `<h3 class="m-titolo">Attrezzatura</h3><ul class="m-banco">${Object.entries(dati.mercato.attrezzi).map(attrezzo).join('')}</ul>
+                <p class="m-nota">Ogni pesce agganciato la consuma un po'. Quando finisce, si riparte dal primo livello.</p>
+                <h3 class="m-titolo">Esche speciali</h3><ul class="m-banco">${Object.entries(dati.mercato.aiuti).map(([id, x]) => `<li><i aria-hidden="true">${x.icona}</i><div><b>${e(x.nome)}</b><small>${e(x.testo)}</small><small>Ne hai: <strong>${borsa[id]}</strong></small></div><button data-compra="${id}" aria-disabled="${monete < x.prezzo}" aria-label="Compra ${e(x.nome)} per ${x.prezzo} monete">🪙 ${x.prezzo}</button></li>`).join('')}</ul>
+                <p class="m-nota">Ogni esca vale un lancio: accendila prima di lanciare la lenza.</p>`;
         };
         const vedi = (quale, testo = '') => {
             vista = quale;
@@ -74,7 +81,7 @@ const Mercato = (() => {
         el.onclick = ({ target }) => {
             const b = target.closest('button');
             if (!b) return;
-            const { tab, compra, pesceUid } = b.dataset;
+            const { tab, compra, attrezzo, pesceUid } = b.dataset;
             if (b.matches('.p-chiudi')) chiudi();
             else if (tab) { vedi(tab); corpo.scrollTop = 0; }
             else if (pesceUid) {
@@ -91,10 +98,18 @@ const Mercato = (() => {
                 racconta('venduti');
                 vedi('vendi', `Affare fatto! +${r.incasso} monete.`);
                 corpo.focus({ preventScroll: true });
+            } else if (attrezzo) {
+                const r = PesciStore.potenzia(attrezzo), su = corpo.scrollTop;
+                if (r.ok) { Pesca.suoni.sveglia(); Pesca.suoni.abbocca(); racconta(r.nome); }
+                vedi('compra', r.ok ? `${r.nome}: pronto all'uso!` : r.motivo);
+                corpo.scrollTop = su;
+                q(`[data-attrezzo=${attrezzo}]`).focus({ preventScroll: true });
             } else if (compra) {
+                const su = corpo.scrollTop;
                 const r = PesciStore.compra(compra);
                 if (r.ok) { Pesca.suoni.sveglia(); Pesca.suoni.abbocca(); racconta(dati.mercato.aiuti[compra].nome); }
                 vedi('compra', r.ok ? `${dati.mercato.aiuti[compra].nome}: è nello zaino!` : r.motivo);
+                corpo.scrollTop = su;
                 q(`[data-compra=${compra}]`).focus({ preventScroll: true });
             }
         };

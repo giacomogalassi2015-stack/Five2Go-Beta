@@ -29,7 +29,7 @@ function battutaBiglietti(mezzo, volto, indietro) {
 }
 
 /* ── Voci: attrazioni, ristoranti, spiagge, numeri… ── */
-const FRASE_VUOTA = { farmacie: 'Ecco la farmacia del borgo.', servizi: 'Ecco il numero da chiamare.' };
+const FRASE_VUOTA = { farmacie: 'Ecco la farmacia del borgo.' };
 const breve = (testo) => String(testo).replace(/^Tempo visita\s*/i, '');
 
 function battutaVoce(b, k, x, volto, indietro) {
@@ -39,7 +39,7 @@ function battutaVoce(b, k, x, volto, indietro) {
     const qui = () => battutaVoce(b, k, x, volto, indietro);
     return { volto, testo: pagine(t(x.descrizione) || FRASE_VUOTA[k] || 'Eccolo qui!'),
         carta: { icona: ICONE[k], nome: t(x.nome), sotto: [t(x.categoria), x.indirizzo].filter(Boolean).join(' · '), dati },
-        scelte: [segreto && { i: '🤫', t: 'Dimmi un segreto', vai: () => ({ volto, testo: pagine(segreto), scelte: [portami(x), torna(qui)] }) }, k === 'servizi' ? sulSito('numeri', 'Trovi il numero su Five2Go') : chiama(x), portami(x), torna(indietro)] };
+        scelte: [segreto && { i: '🤫', t: 'Dimmi un segreto', vai: () => ({ volto, testo: pagine(segreto), scelte: [portami(x), torna(qui)] }) }, chiama(x), portami(x), torna(indietro)] };
 }
 
 function battutaLista(b, k, volto, testo, fine = CIAO, prima = []) {
@@ -61,7 +61,7 @@ const ICONE_PRODOTTI = [[/olio/i, '🫒'], [/sciacchetr/i, '🍯'], [/muscol|coz
 const iconaProdotto = (p) => ICONE_PRODOTTI.find(([r]) => r.test(p.nome.it))?.[1] ?? '🧺';
 
 const battutaMercato = () => ({ volto: 'bottegaia', testo: 'Ciao! Sul mio banco c\'è il meglio delle 5 Terre. Cosa ti faccio vedere?',
-    scelte: [{ i: '🪙', t: 'Vendi i tuoi pesci', mercato: 'vendi' }, { i: '🎣', t: 'Aiutini per la pesca', mercato: 'compra' }, { i: '🫒', t: 'I prodotti tipici', vai: battutaProdotti }, { i: '🍷', t: 'I vini', vai: battutaVini }, CIAO] });
+    scelte: [{ i: '🎣', t: 'Negozio di pesca', s: 'Vendi pesci, compra attrezzi ed esche', mercato: 'vendi' }, { i: '🫒', t: 'I prodotti tipici', vai: battutaProdotti }, { i: '🍷', t: 'I vini', vai: battutaVini }, CIAO] });
 const battutaProdotti = () => ({ volto: 'bottegaia', testo: 'Tutta roba nostra. Scegli!',
     scelte: [...D.prodotti.map((p) => ({ i: iconaProdotto(p), t: t(p.nome), scheda: t(p.nome), vai: () => battutaProdotto(p) })), torna(battutaMercato)] });
 const battutaProdotto = (p) => ({ volto: 'bottegaia', testo: pagine(t(p.descrizione)), carta: { icona: iconaProdotto(p), nome: t(p.nome), sotto: 'Prodotto tipico' },
@@ -84,11 +84,11 @@ function battutaVino(v) {
         carta: { icona: '🍾', nome: t(v.nome), sotto: `${v.produttore} · ${t(v.uve)}`, dati: [[t(v.tipo), 'tipo'], [v.gradi, 'gradi']].filter(([x]) => x) } };
 }
 
-/* ── Info Point: Trekking Card, Card Treno, Via dell'Amore; i numeri utili stanno chiusi in fondo ── */
+/* ── Info Point: Trekking Card, Card Treno, Via dell'Amore; i numeri utili si leggono sul sito ── */
 const battutaInfo = (b) => ({ volto: 'info', testo: 'Ciao! Card, Via dell\'Amore, numeri utili: da dove cominciamo?',
     scelte: [...D.carte.map((c) => ({ i: c.id === 'treno' ? '🚆' : '🥾', t: c.id === 'treno' ? 'Card Treno' : 'Trekking Card', scheda: c.testi.it.title, vai: () => battutaCarta(c, () => battutaInfo(b)) })),
         { i: '💕', t: 'Prenota la Via dell\'Amore', scheda: 'Via dell\'Amore', vai: () => battutaAmore(() => battutaInfo(b), 'info') },
-        { i: '📞', t: 'Numeri utili', vai: () => battutaNumeri(b) },
+        sulSito('numeri', 'Numeri utili su Five2Go'),
         ALLOGGI.some((a) => a.borgo === b.id) && { i: '🛏️', t: 'Dove dormire', s: 'Le nostre camere', vai: () => battutaAlloggi(b) }, CIAO] });
 
 /** Le nostre camere: è un invito in prima persona, quindi si capisce da sé di chi sono. Il CIN va sempre mostrato. */
@@ -96,12 +96,6 @@ const battutaAlloggi = (b) => ({ volto: 'chicco', testo: `Vuoi dormire a ${b.nom
     scelte: [...ALLOGGI.filter((a) => a.borgo === b.id).map((a) => ({ i: '🛏️', t: a.nome, s: a.indirizzo, scheda: a.nome, vai: () => battutaAlloggio(b, a) })), sulSito('alloggi', 'Tutte le nostre camere'), CIAO] });
 const battutaAlloggio = (b, a) => ({ volto: 'chicco', testo: pagine(a.testo), carta: { foto: a.foto, icona: '🛏️', nome: a.nome, sotto: `${a.indirizzo} · CIN\u00a0${a.cin}` },
     scelte: [a.whatsapp && link('💬', 'Scrivici su WhatsApp', `https://wa.me/${a.whatsapp}`), a.sito && link('🌐', 'Foto e camere', a.sito, new URL(a.sito).hostname.replace('www.', '')), portami(a), torna(() => battutaAlloggi(b))] });
-
-function battutaNumeri(b) {
-    const urgenti = cerca(b, EMERGENZA);
-    const voce = (x) => ({ i: urgenti.includes(x) ? '🚨' : 'ℹ️', t: t(x.nome), scheda: t(x.nome), vai: () => battutaVoce(b, 'servizi', x, 'info', () => battutaNumeri(b)) });
-    return { volto: 'info', testo: 'Tocca un nome e ti dico a cosa serve. I numeri aggiornati sono sul sito.', scelte: [sulSito('numeri', 'Numeri utili su Five2Go'), ...[...urgenti, ...b.servizi.filter((x) => !urgenti.includes(x))].map(voce), torna(() => battutaInfo(b))] };
-}
 
 function battutaCarta(carta, indietro, volto = 'info') {
     const c = carta.testi[LINGUA] ?? carta.testi.it;

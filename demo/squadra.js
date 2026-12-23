@@ -67,9 +67,9 @@ const Squadra = (() => {
         /* ── Squadra ── */
         const vediSquadra = () => {
             vista = 'squadra';
-            const { squadra, deposito, monete, borsa } = PesciStore.leggi();
+            const { squadra, deposito, monete, borsa, attrezzi } = PesciStore.leggi();
             const vuoti = PesciStore.MAX_SQUADRA - squadra.length;
-            mostra(`<p class="z-borsa"><b>🪙 ${monete}</b>${Object.entries(dati.mercato.aiuti).filter(([k]) => borsa[k]).map(([k, x]) => `<span title="${e(x.nome)}">${x.icona} ${borsa[k]}</span>`).join('')}</p>${squadra.length ? '' : '<p class="z-niente">🎣 Non hai ancora pesci.<br>Vai alla Spiaggia e pesca il primo!</p>'}<ol class="z-squadra">${squadra.map((p, i) => {
+            mostra(`<p class="z-borsa"><b>🪙 ${monete}</b>${Object.entries(dati.mercato.aiuti).filter(([k]) => borsa[k]).map(([k, x]) => `<span title="${e(x.nome)}">${x.icona} ${borsa[k]}</span>`).join('')}${Object.entries(dati.mercato.attrezzi).filter(([k]) => attrezzi[k].livello).map(([k, x]) => `<span title="${e(x.livelli[attrezzi[k].livello - 1].nome)}">${x.icona} ${attrezzi[k].resta}</span>`).join('')}</p>${squadra.length ? '' : '<p class="z-niente">🎣 Non hai ancora pesci.<br>Vai alla Spiaggia e pesca il primo!</p>'}<ol class="z-squadra">${squadra.map((p, i) => {
                 const s = specie(p);
                 return `<li class="z-pesce${i ? '' : ' capo'}"><button class="z-foto" data-scheda="${e(p.uid)}" aria-label="Scheda di ${e(s.nome)}">${Pesca.figura(s, false, p.borgoCattura)}</button>
                     <div class="z-dati">${i ? '' : '<b class="z-capo">👑 Caposquadra</b>'}<h2>${e(s.nome)} <small>Liv. ${p.livello}</small></h2>${Pesca.badge(p.borgoCattura)} ${tipo(s.tipo)}${barraPs(p)}${barraXp(p)}</div>

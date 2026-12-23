@@ -51,7 +51,7 @@ const Pesca = (() => {
         marea: { mosse: { ondeggia: 4, risale: 2, affonda: 2, trema: 1 }, come: 'Lento e pesantissimo, come la marea.' }
     };
 
-    /** Nuovo duello. taglia 0-1: un esemplare grosso tira di più. luogo: { corrente, risacca, fondale } da pesci.json. aiuti: { zona, tensione } dagli aiutini del mercato. */
+    /** Nuovo duello. taglia 0-1: un esemplare grosso tira di più. luogo: { corrente, risacca, fondale } da pesci.json. aiuti: { zona, tensione, recupero } dall'attrezzatura (pesciStore.js). */
     const nuovaSfida = (p, taglia, luogo = {}, aiuti = {}) => ({
         p, luogo, aiuti, r: RARITA[p.rarita], stile: COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo,
         forza: (0.75 + p.stats_base.att / 300) * (0.86 + 0.36 * taglia) * RARITA[p.rarita].foga, agile: 0.8 + p.stats_base.vel / 320 - 0.15 * taglia,
@@ -105,7 +105,7 @@ const Pesca = (() => {
 
         d.vigore = stringi(d.vigore - s * r.stanca * (d.buona ? 0.4 + 1.3 * Math.max(0, d.contro) : 0.1) * (d.fase === 'riposo' ? 0.6 : 1));
         const cede = stringi(1.2 - d.tira * 0.7 - d.vigore * 0.7, 0.04, 1.2) * (d.fase === 'riposo' ? 1.35 : 1);
-        if (tenuto && !f.aria) d.dist -= s * r.recupero * cede;
+        if (tenuto && !f.aria) d.dist -= s * r.recupero * (d.aiuti.recupero ?? 1) * cede;
         d.dist += s * (f.fuga ?? 0) * d.forza * fiato * (tenuto ? 0.6 : 1.1) * (1 - 0.45 * Math.max(0, d.contro)) + (tenuto ? 0 : s * d.tira * 0.035);
 
         d.molle = d.tensione < 0.14 ? d.molle + s : Math.max(0, d.molle - s * 2);
@@ -147,11 +147,11 @@ const Pesca = (() => {
     /** Le specie che si trovano in mare: le evoluzioni si ottengono solo in lotta. */
     const pescabili = () => dati.pesci.filter((p) => !p.evoluta);
 
-    /** Probabilità di ogni specie in un borgo; `potenza` del lancio 0-1: lontano c'è acqua profonda, vicino il fondale. */
-    const probabilita = (borgo, potenza = 0.5, rari = 1) => {
+    /** Probabilità di ogni specie in un borgo; `potenza` del lancio 0-1: lontano c'è acqua profonda, vicino il fondale. Certe specie ci sono solo di giorno o solo di notte. */
+    const probabilita = (borgo, potenza = 0.5, rari = 1, ora = Momento.notte ? 'notte' : 'giorno') => {
         const posto = dati.borghi[borgo]?.habitat ?? {};
         const distanza = { Profondo: 0.4 + 1.4 * potenza, Acqua: 0.7 + 0.6 * potenza, Scoglio: 1.3 - 0.6 * potenza, Sabbia: 1.3 - 0.6 * potenza };
-        const pesi = dati.pesci.map((p) => p.rate * (posto[p.tipo] ?? 1) * (distanza[p.tipo] ?? 1) * (p.borghiBonus.includes(borgo) ? dati.moltiplicatoreBonus : 1)
+        const pesi = dati.pesci.map((p) => (p.momento && p.momento !== ora ? 0 : p.rate) * (posto[p.tipo] ?? 1) * (distanza[p.tipo] ?? 1) * (p.borghiBonus.includes(borgo) ? dati.moltiplicatoreBonus : 1)
             * (RARITA[p.rarita].stelle > 2 ? rari * (potenza > 0.9 ? 1.6 : 1) : 1));
         const somma = pesi.reduce((a, b) => a + b, 0);
         return dati.pesci.map((p, i) => [p, pesi[i] / somma]);
@@ -171,7 +171,7 @@ const Pesca = (() => {
         return `#${da.map((v, i) => Math.round(v + (verso[i] - v) * quanto).toString(16).padStart(2, '0')).join('')}`;
     };
     const pronti = new Map();
-    /** `regione`: il borgo di cattura, che dà i colori alla variante. */
+    /** `sagoma`: true oppure un colore, per la sola ombra. `regione`: il borgo di cattura, che dà i colori alla variante. */
     function sprite(p, sagoma = false, regione = '') {
         const nome = [p.id, sagoma, regione].join();
         if (pronti.has(nome)) return pronti.get(nome);
@@ -253,7 +253,7 @@ const Pesca = (() => {
         for (let y = -1; y <= H; y++) for (let x = -1; x <= L; x++) {
             const qui = g[y]?.[x], bordo = !qui && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => g[y + b]?.[x + a]);
             if (!qui && !bordo) continue;
-            c.fillStyle = sagoma ? '#3a4652' : qui ? volume(x, y, qui) : SCURO;
+            c.fillStyle = sagoma ? (sagoma === true ? '#3a4652' : sagoma) : qui ? volume(x, y, qui) : SCURO;
             c.fillRect(x + 1, y + 1, 1, 1);
         }
         pronti.set(nome, tela);
@@ -347,6 +347,7 @@ const Pesca = (() => {
         const q = (s) => el.querySelector(s);
         const [mare, tela, msg, azione, carta, albo] = ['.p-mare', '.p-tela', '.p-msg', '.p-azione', '.p-preso', '.p-albo'].map(q);
         const c = tela.getContext('2d');
+        let buio = Momento.buio(); // si aggiorna a ogni lancio
         const [eroe, fondo, terra] = ['personaggio', `pesca-${borgo}`, SABBIA.includes(borgo) ? 'riva-sabbia' : 'riva-scogli'].map((nome) => Object.assign(new Image(), { src: `assets/${nome}.png?v=db478fd7` }));
         const pronta = (img) => img.complete && img.naturalWidth;
 
@@ -373,12 +374,13 @@ const Pesca = (() => {
         };
         const passa = (stato, testo) => {
             Object.assign(io, { stato, t: 0 });
+            buio = Momento.buio();
             const [frase, comando] = TESTI[stato] ?? ['', ''];
             msg.textContent = testo ?? frase;
             msg.hidden = stato === 'preso';
             msg.setAttribute('aria-live', stato === 'cattura' ? 'off' : 'polite'); // in lotta cambia di continuo
             delete mare.dataset.allarme;
-            q('.p-luogo').innerHTML = `<b>${e(mio.nome)}</b> · ${e(tempo.nome)}`;
+            q('.p-luogo').innerHTML = `${Momento.icona} <b>${Momento.nome}</b> · ${e(mio.nome)} · ${e(tempo.nome)}`;
             q('.p-aiuti').hidden = !['pronto', 'fuga'].includes(stato);
             if (!q('.p-aiuti').hidden) mostraAiuti();
             azione.innerHTML = stato === 'cattura' ? '<i class="p-rocchetto"></i>' : comando;
@@ -388,11 +390,14 @@ const Pesca = (() => {
         };
         /* ── Aiutini comprati al mercato: si accendono prima del lancio e valgono per quel lancio ── */
         const AIUTI = dati.mercato.aiuti, accesi = new Set();
-        let inUso = {}; // effetti del lancio in corso
+        let inUso = {}; // effetti di attrezzatura e aiutini nel lancio in corso
+        /** Avviso quando un attrezzo ha finito la sua vita. */
+        const consumati = () => (io.finiti?.length ? `${io.finiti.join(', ')}: ${io.finiti.length > 1 ? 'consumati' : 'da cambiare'}! Il ricambio è al Mercato.` : '');
         const mostraAiuti = () => {
-            const { borsa } = PesciStore.leggi();
+            const { borsa, attrezzi } = PesciStore.leggi();
             for (const id of accesi) if (!borsa[id]) accesi.delete(id);
-            q('.p-aiuti').innerHTML = Object.entries(AIUTI).filter(([id]) => borsa[id]).map(([id, x]) => `<button data-aiuto="${id}" aria-pressed="${accesi.has(id)}" aria-label="${e(x.nome)}, ne hai ${borsa[id]}. ${e(x.testo)}"><i aria-hidden="true">${x.icona}</i><b>${borsa[id]}</b></button>`).join('');
+            q('.p-aiuti').innerHTML = Object.entries(AIUTI).filter(([id]) => borsa[id]).map(([id, x]) => `<button data-aiuto="${id}" aria-pressed="${accesi.has(id)}" aria-label="${e(x.nome)}, ne hai ${borsa[id]}. ${e(x.testo)}"><i aria-hidden="true">${x.icona}</i><b>${borsa[id]}</b></button>`).join('')
+                + Object.entries(dati.mercato.attrezzi).filter(([id]) => attrezzi[id].livello).map(([id, x]) => `<span class="p-attrezzo" role="img" aria-label="${e(x.livelli[attrezzi[id].livello - 1].nome)}, regge ancora ${attrezzi[id].resta} pesci"><i>${x.icona}</i><b>${attrezzi[id].resta}</b></span>`).join('');
         };
         const usaAiuto = (id) => {
             if (!['pronto', 'fuga'].includes(io.stato)) return;
@@ -413,6 +418,7 @@ const Pesca = (() => {
             else if (io.stato === 'attesa') { passa('fuga', io.t < io.finta ? 'Troppo presto! Il pesce si è spaventato.' : 'Era solo un assaggio! Aspetta il segnale !'); suoni.perso(); }
             else if (io.stato === 'abbocca') {
                 io.sfida = nuovaSfida(io.pesce, io.taglia, luogo, inUso);
+                io.finiti = PesciStore.usaAttrezzi(); // questo pesce lo reggono ancora
                 io.piega = io.giro = 0;
                 io.tic = io.sos = 0;
                 suoni.strappo(io.sfida.forza);
@@ -423,7 +429,7 @@ const Pesca = (() => {
             if (!io.tenuto) return;
             io.tenuto = false;
             if (io.stato !== 'carica') return;
-            inUso = Object.assign({}, ...PesciStore.consuma([...accesi]).map((id) => AIUTI[id]));
+            inUso = Object.assign(PesciStore.effettiAttrezzi(), ...PesciStore.consuma([...accesi]).map((id) => AIUTI[id]));
             passa('lancio', io.potenza > 0.9 ? 'Lancio perfetto! I pesci rari sono più vicini.' : undefined);
         };
         const ascolta = (chi, nome, f) => chi.addEventListener(nome, f, { signal: fine.signal });
@@ -467,7 +473,7 @@ const Pesca = (() => {
         };
         const griglia = () => {
             const presi = collezione(), caselle = (lista) => `<div class="p-griglia">${lista.map((p) => `<button data-id="${e(p.id)}" class="${presi[p.id] ? 'preso' : ''}"><small>N. ${String(dati.pesci.indexOf(p) + 1).padStart(2, '0')}</small>${figura(p, !presi[p.id])}<b>${presi[p.id] ? e(p.nome) : '???'}</b></button>`).join('')}</div>`;
-            albo.innerHTML = `<p>Pesca in tutti e cinque i borghi: ogni mare ha i suoi pesci.</p>${caselle(pescabili())}<h3>✨ Evoluzioni</h3><p>Non si pescano: crescono vincendo le sfide.</p>${caselle(dati.pesci.filter((p) => p.evoluta))}`;
+            albo.innerHTML = `<p>Pesca in tutti e cinque i borghi: ogni mare ha i suoi pesci, e di notte ne escono altri.</p>${caselle(pescabili())}<h3>✨ Evoluzioni</h3><p>Non si pescano: crescono vincendo le sfide.</p>${caselle(dati.pesci.filter((p) => p.evoluta))}`;
             riempiFigure(albo);
             albo.scrollTop = 0;
         };
@@ -481,7 +487,7 @@ const Pesca = (() => {
                     ${p.evoluta ? '' : `<p>🥊 ${e((COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo).come)}</p>`}
                     <h3>Mosse</h3><p class="p-mosse">${p.mosse.map((m) => `<span>${e(m.nome)}</span>`).join('')}</p>` : '<p>Non l\'hai ancora scoperto.</p>'}
                 <h3>Varianti</h3><div class="r-varianti">${Object.keys(dati.regioni).map((b) => { const presa = mio?.borghi?.includes(b); return `<div>${figura(p, !presa, presa ? b : '')}${badge(b)}</div>`; }).join('')}</div>
-                <p>${p.evoluta ? `✨ Evoluzione di <b>${e(PesciStore.specie(p.evoluta).nome)}</b>` : `📍 Più facile a: <b>${p.borghiBonus.length === 5 ? 'tutti i borghi' : e(posti)}</b>`}</p></article>`;
+                <p>${p.evoluta ? `✨ Evoluzione di <b>${e(PesciStore.specie(p.evoluta).nome)}</b>` : `📍 Più facile a: <b>${p.borghiBonus.length === 5 ? 'tutti i borghi' : e(posti)}</b><br>${{ notte: '🌙 Solo di notte', giorno: '☀️ Solo di giorno' }[p.momento] ?? '🌗 Giorno e notte'}`}</p></article>`;
             riempiFigure(albo);
             albo.scrollTop = 0;
             q('.p-torna').focus({ preventScroll: true });
@@ -498,7 +504,7 @@ const Pesca = (() => {
             q('.p-cartellino').hidden = true;
             conta();
             document.dispatchEvent(new CustomEvent('villaggio', { detail: ['pesca', p.nome] }));
-            carta.innerHTML = `<div class="p-scheda">${nuovo ? '<b class="p-nuovo">Nuova specie!</b>' : primato ? '<b class="p-nuovo">Nuovo record!</b>' : ''}${figura(p, false, borgo)}<h2>${e(p.nome)}</h2><p>${badge(borgo)}</p><p>${stelle(p)} <span class="p-tipo">${e(p.tipo)}</span></p><p class="p-peso">${peso(kg)}${io.taglia > 0.6 ? ' <small>Che bestione!</small>' : ''}</p><p>${e(p.nota)}</p><p class="p-dove">${messo.ok ? `Liv. ${livello} · ${messo.dove === 'squadra' ? '🎒 è in squadra!' : '📦 è nel deposito'}` : `Torna in mare. ${e(messo.motivo)}`}</p>${messo.primo ? '<p><b>Il tuo primo pesce!</b> Ora puoi sfidare gli allenatori: li trovi nelle Attrazioni.</p>' : ''}<button class="btn p-ancora">🎣 Pesca ancora</button><button class="btn alt p-vedi">Vedi la scheda</button></div>`;
+            carta.innerHTML = `<div class="p-scheda">${nuovo ? '<b class="p-nuovo">Nuova specie!</b>' : primato ? '<b class="p-nuovo">Nuovo record!</b>' : ''}${figura(p, false, borgo)}<h2>${e(p.nome)}</h2><p>${badge(borgo)}</p><p>${stelle(p)} <span class="p-tipo">${e(p.tipo)}</span></p><p class="p-peso">${peso(kg)}${io.taglia > 0.6 ? ' <small>Che bestione!</small>' : ''}</p><p>${e(p.nota)}</p><p class="p-dove">${messo.ok ? `Liv. ${livello} · ${messo.dove === 'squadra' ? '🎒 è in squadra!' : '📦 è nel deposito'}` : `Torna in mare. ${e(messo.motivo)}`}</p>${messo.primo ? '<p><b>Il tuo primo pesce!</b> Ora puoi sfidare gli allenatori: li trovi nelle Attrazioni.</p>' : ''}${consumati() ? `<p class="p-dove">🔧 ${e(consumati())}</p>` : ''}<button class="btn p-ancora">🎣 Pesca ancora</button><button class="btn alt p-vedi">Vedi la scheda</button></div>`;
             riempiFigure(carta);
         };
         const mostraPreso = () => {
@@ -578,7 +584,7 @@ const Pesca = (() => {
                 tag.hidden = true;
                 if (d.esito === 'spezzata') { suoni.spezzata(); vibra([90, 40, 90]); } else suoni.perso();
                 const come = { spezzata: 'Crac! La lenza si è spezzata: canna dalla parte opposta, e lascia quando tira.', slamato: 'Lenza troppo molle: si è slamato!', fuggito: 'Si è portato via tutta la lenza!' }[d.esito];
-                passa('fuga', io.taglia > 0.6 ? `${come} Ed era enorme…` : come);
+                passa('fuga', [io.taglia > 0.6 ? `${come} Ed era enorme…` : come, consumati()].filter(Boolean).join(' '));
             }
         };
 
@@ -611,6 +617,7 @@ const Pesca = (() => {
             riquadro(0, riva + 7, L, H - riva, SABBIA.includes(borgo) ? '#f0d9a2' : '#8f8278');
             if (pronta(terra)) c.drawImage(terra, 0, riva - 1, L, 100);
 
+            if (buio) notturno(orizzonte, riva, o);
             for (const w of onde) { const r = 3 + w[2] * 26; c.globalAlpha = stringi(1 - w[2]); anello(w[0], w[1], r, r * 0.36, '#ffffff'); if (r > 9) anello(w[0], w[1], r - 6, (r - 6) * 0.36, '#d9f7f4'); c.globalAlpha = 1; }
 
             const d = io.stato === 'cattura' ? io.sfida : null;
@@ -704,6 +711,21 @@ const Pesca = (() => {
                 nuota({ x, y, k: (0.9 + 0.5 * v) * (0.75 + 0.35 * io.taglia), verso: -1, china: (1 - v) * 6.28, fuori: 1, guizzo: 1.6 }, o);
             }
         };
+        /** Tramonto e notte: velo sulla scena, luna con la sua scia, stelle e la lampara del pescatore. */
+        const notturno = (orizzonte, riva, o) => {
+            riquadro(0, 0, L, H, Momento.velo(buio, 0.66));
+            const luce = stringi((buio - 0.5) * 2);
+            if (!luce) return;
+            c.globalAlpha = luce;
+            const x = 146, y = Math.max(46, orizzonte - 74);
+            c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill();
+            for (let i = 0; i < 22; i++) if (Math.sin(o * 1.3 + i * 2.1) > -0.7) riquadro((i * 53) % L, 4 + (i * 29) % Math.max(20, orizzonte - 62), 1, 1, '#fffbe6');
+            for (let i = 0; i < 12; i++) riquadro(x - 5 + Math.sin(o * 1.6 + i * 1.9) * 4, orizzonte + 4 + i * i * 0.9, 10 - i * 0.4, 1, '#ffeeb0aa');
+            const g = c.createRadialGradient(44, riva + 4, 4, 44, riva + 4, 52);
+            g.addColorStop(0, '#ffc861aa'); g.addColorStop(1, '#ffc86100');
+            c.fillStyle = g; c.fillRect(0, riva - 52, 104, 118);
+            c.globalAlpha = 1;
+        };
         /** Ellisse vuota, per cerchi e bersagli. */
         const anello = (x, y, rx, ry, col) => { c.strokeStyle = col; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, 7); c.stroke(); };
         /** Lenza: `molle` è di quanto fa la pancia. */
@@ -711,7 +733,7 @@ const Pesca = (() => {
         /** Pesce che nuota: la sagoma si vede sempre, i colori solo quando è vicino o fuori dall'acqua. Il corpo ondeggia dalla testa alla coda. */
         const vasca = Object.assign(document.createElement('canvas'), { width: 46, height: 44 }), v2 = vasca.getContext('2d');
         const nuota = (p, o) => {
-            const strati = [[sprite(io.pesce, true), p.fuori < 1 ? 0.62 : 0], [sprite(io.pesce, false, borgo), p.fuori]];
+            const strati = [[sprite(io.pesce, buio > 0.6 ? '#a9cde2' : true), /* di notte luccica sotto la luna */ p.fuori < 1 ? 0.62 : 0], [sprite(io.pesce, false, borgo), p.fuori]];
             c.save();
             c.translate(p.x, p.y);
             c.scale(p.verso < 0 ? 1 : -1, 1); // il disegno guarda a sinistra

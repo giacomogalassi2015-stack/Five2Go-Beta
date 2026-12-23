@@ -72,6 +72,8 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .v-gioco { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #1f4f8a; outline: none; }
 .v-gioco:focus-visible { box-shadow: inset 0 0 0 3px #f0a93b; }
 /* --s: pixel dello schermo per ogni pixel del disegno */
+.v-notte { position: absolute; z-index: 1000; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.v-ora { font-style: normal; }
 .v-mondo { position: absolute; left: 0; top: 0; background-size: 100% 100%; image-rendering: pixelated; touch-action: manipulation; cursor: pointer; }
 .v-cosa { position: absolute; left: calc(var(--s) * (var(--x) - var(--w) / 2)); top: calc(var(--s) * (var(--y) - var(--h))); width: calc(var(--s) * var(--w)); height: calc(var(--s) * var(--h)); background-size: 100% 100%; image-rendering: pixelated; pointer-events: none; }
 .v-eroe { background-image: url(assets/personaggio.png?v=db478fd7); background-size: 900% 100%; background-position: calc(var(--q) * 12.5%) 0; transform: scaleX(var(--lato)); filter: drop-shadow(0 2px 1px #0006); }
@@ -497,6 +499,7 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .p-aiuti[hidden] { display: none; }
 .p-aiuti button { position: relative; width: 46px; height: 46px; padding: 0; border: 2px solid var(--ink); border-radius: var(--r2); background: var(--carta); font-size: 1.2rem; cursor: pointer; touch-action: manipulation; }
 .p-aiuti i { font-style: normal; }
+.p-attrezzo { position: relative; display: grid; place-items: center; width: 38px; height: 46px; border-radius: var(--r3); background: #26313b99; font-size: 1.1rem; } /* si guarda soltanto: quanti pesci regge ancora */
 .p-aiuti b { position: absolute; right: -5px; bottom: -5px; min-width: 19px; padding: 1px 4px; border-radius: 10px; background: var(--ink); color: #fff; font: 700 .7rem/1.4 var(--testo); }
 .p-aiuti [aria-pressed=true] { background: var(--sole); box-shadow: 0 0 0 3px var(--here); }
 
@@ -517,4 +520,6 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .m-banco button { min-width: 74px; min-height: 46px; border: 2px solid var(--ink); border-radius: var(--r2); background: var(--sole); box-shadow: 0 2px 0 var(--ink); color: var(--ink); font: 800 .92rem var(--testo); cursor: pointer; }
 .m-banco button:active { box-shadow: none; transform: translateY(2px); }
 .m-banco button[aria-disabled=true] { background: #e7e0d0; color: var(--soft); }
+.m-titolo { margin: 4px 0 8px; color: #fff; font: 700 1.15rem/1.2 var(--titoli); } .m-nota + .m-titolo { margin-top: 20px; }
+.m-vita { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: .82rem; font-weight: 700; } .m-vita i { flex: 0 1 76px; height: 9px; border: 1.5px solid var(--ink); border-radius: var(--r3); background: linear-gradient(#4c9a54 0 0) 0 / var(--v) 100% no-repeat #fff; }
 .m-nota { margin: 10px 0 0; color: #fff; font-size: .84rem; text-align: center; }

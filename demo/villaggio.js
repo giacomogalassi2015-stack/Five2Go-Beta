@@ -127,7 +127,7 @@ const cella = (x, y) => [Math.floor(x / CELLA), Math.floor(y / CELLA)];
 const libera = (x, y) => GRIGLIA[y]?.[x] === '.';
 
 const cerca = (b, regola) => b.servizi.filter((x) => regola.test(x.nome.it));
-const EMERGENZA = /emergenza/i, MEDICO = /guardia medica/i;
+const MEDICO = /guardia medica/i;
 
 /** Sentiero Riomaggiore - Manarola lungo il mare. */
 const VIA_AMORE = 'sentiero-P03';
@@ -245,14 +245,14 @@ function vistaVillaggio(b) {
     const oggetto = ([file, w, h, x, y, classe = ''], id = '') => `<i class="v-cosa ${classe}" data-o="${id}" style="--w:${w};--h:${h};--x:${x};--y:${y};z-index:${y};background-image:url(assets/${file}.png?v=db478fd7)"></i>`;
 
     app.innerHTML = `<div class="villaggio">
-        <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png?v=db478fd7" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''}</small><h1>${esc(b.nome)}</h1></div>
+        <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png?v=db478fd7" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''} <span class="v-ora"></span></small><h1>${esc(b.nome)}</h1></div>
             <button class="v-passaporto"><span aria-hidden="true">📖</span> <span class="v-conto"></span></button>
         </div>
         <div class="v-gioco" tabindex="0" role="application" aria-label="Villaggio di ${esc(b.nome)}. Frecce per camminare, Invio per aprire il punto vicino.">
             <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png?v=db478fd7)">
                 ${punti.filter((p) => p.img[0]).map((p) => oggetto(p.img, p.id)).join('')}${gente.map(([id, posto]) => oggetto([...PERSONE[id], ...posto, 'v-oste'], id)).join('')}${PIANTA.decori.map((d) => oggetto(d, d[6])).join('')}
                 ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png?v=db478fd7)"></i>`; }).join('')}
-                <i class="v-meta" hidden></i><i class="v-cosa v-eroe" style="--w:16;--h:26"></i>
+                <canvas class="v-notte" aria-hidden="true" hidden></canvas><i class="v-meta" hidden></i><i class="v-cosa v-eroe" style="--w:16;--h:26"></i>
                 ${punti.map(({ id, nome, icona, img: [, w, h, x, y], lato = '', giu = 0, cartello }) => `<button class="v-punto${cartello ? ' v-cartello' : ''}" data-p="${id}" data-lato="${lato}" style="--w:${w};--h:${h};--x:${x};--y:${y};--giu:${giu}"><span><i aria-hidden="true">${icona}</i> ${esc(nome)}</span></button>`).join('')}
             </div>
             <p class="v-nota" role="status" hidden></p>
@@ -267,6 +267,25 @@ function vistaVillaggio(b) {
         p.el = el(`[data-p="${p.id}"]`);
         p.cose = [p.el, ...app.querySelectorAll(`[data-o="${p.id}"]`)];
     }
+
+    /* ── Luce del momento: velo sul borgo, con porte e lampioni accesi quando fa buio ── */
+    const BUI = ['simbolo', 'sentieri', 'spiaggia', 'molo']; // qui non c'è una vetrina
+    const luce = () => {
+        const buio = Momento.buio(), tela = el('.v-notte');
+        el('.v-ora').textContent = Momento.icona;
+        tela.hidden = !buio;
+        if (!buio) return;
+        const [w, h] = [GRIGLIA[0].length * CELLA, GRIGLIA.length * CELLA], c = Object.assign(tela, { width: w, height: h }).getContext('2d');
+        c.fillStyle = Momento.velo(buio, 0.62);
+        c.fillRect(0, 0, w, h);
+        if (buio < 0.4) return;
+        const lumi = [...punti.filter((p) => !BUI.includes(p.id)).map(({ img: [, , , x, y] }) => [x, y - 12, 40]), ...PIANTA.decori.filter(([f]) => f === 'lampione').map(([, , , x, y]) => [x, y - 24, 36])];
+        const alone = (colore, modo) => { c.globalCompositeOperation = modo; for (const [x, y, r] of lumi) { const g = c.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, colore); g.addColorStop(1, `${colore.slice(0, 7)}00`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); } };
+        alone('#000000d0', 'destination-out');
+        alone('#ffb84a50', 'source-over');
+    };
+    luce();
+    const orologio = setInterval(() => (gioco.isConnected ? luce() : clearInterval(orologio)), 60000);
 
     /* ── Dialogo con chi sta nel luogo; il pannello resta per borghi, passaporto e tabelloni ── */
     const occupato = () => foglio.open || dialogo.open || Boolean(Pesca.partita) || Squadra.aperta || Lotta.aperta || Tornei.aperto || Mercato.aperto;

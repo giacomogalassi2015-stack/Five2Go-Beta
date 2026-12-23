@@ -61,10 +61,17 @@ const PesciStore = (() => {
         if (!squadra.length && deposito.length) squadra.push(deposito.shift());
         const intero = (v, max) => stringi(Math.floor(Number(v)) || 0, 0, max);
         const borsa = Object.fromEntries(Object.keys(dati.mercato.aiuti).map((k) => [k, intero(salvato?.borsa?.[k], dati.mercato.maxAiuti)]));
-        return { squadra, deposito, monete: intero(salvato?.monete, 999999), borsa };
+        // Gli aiutini tolti dal negozio tornano monete.
+        const resto = Object.entries(dati.mercato.rimborsi).reduce((n, [k, prezzo]) => n + prezzo * intero(salvato?.borsa?.[k], dati.mercato.maxAiuti), 0);
+        // Attrezzi: { livello, resta } con resta = pesci che reggono ancora; livello 0 = quello di partenza, che non si consuma.
+        const attrezzi = Object.fromEntries(Object.entries(dati.mercato.attrezzi).map(([k, x]) => {
+            const livello = intero(salvato?.attrezzi?.[k]?.livello, x.livelli.length), resta = livello ? intero(salvato.attrezzi[k].resta, x.livelli[livello - 1].durata) : 0;
+            return [k, resta ? { livello, resta } : { livello: 0, resta: 0 }];
+        }));
+        return { squadra, deposito, monete: Math.min(999999, intero(salvato?.monete, 999999) + resto), borsa, attrezzi };
     };
-    const salva = ({ squadra, deposito, monete, borsa }) => {
-        const tutto = { versione: 2, squadra, deposito, monete, borsa };
+    const salva = ({ squadra, deposito, monete, borsa, attrezzi }) => {
+        const tutto = { versione: 2, squadra, deposito, monete, borsa, attrezzi };
         try { localStorage.setItem(CHIAVE, JSON.stringify(tutto)); riserva = null; } catch { riserva = tutto; }
     };
     const posto = (lista, uid) => lista.findIndex((p) => p.uid === uid);
@@ -142,6 +149,34 @@ const PesciStore = (() => {
         salva(a);
         return { ok: true };
     };
+    /* Attrezzatura: migliora l'oggetto, non chi pesca. Si compra un livello alla volta, sempre nuovo; quando è consumata si riparte dal primo. */
+    const potenzia = (id) => {
+        const a = leggi(), x = dati.mercato.attrezzi[id], nuovo = x?.livelli[a.attrezzi[id].livello];
+        if (!x) return no('Questo non ce l\'ho.');
+        if (!nuovo) return no('Hai già il migliore: usalo finché regge!');
+        if (a.monete < nuovo.prezzo) return no(`Ti mancano ${nuovo.prezzo - a.monete} monete: vendi qualche pesce.`);
+        a.monete -= nuovo.prezzo;
+        a.attrezzi[id] = { livello: a.attrezzi[id].livello + 1, resta: nuovo.durata };
+        salva(a);
+        return { ok: true, nome: nuovo.nome };
+    };
+    /** Effetti dell'attrezzatura di adesso, da passare alla pesca: { zona, recupero, tensione, finestra }. */
+    const effettiAttrezzi = () => {
+        const { attrezzi } = leggi();
+        return Object.fromEntries(Object.entries(dati.mercato.attrezzi).filter(([k]) => attrezzi[k].livello).map(([k, x]) => [x.effetto, x.livelli[attrezzi[k].livello - 1].valore]));
+    };
+    /** Un pesce agganciato consuma di uno tutto quello che si ha. Risponde con i nomi degli attrezzi finiti. */
+    const usaAttrezzi = () => {
+        const a = leggi(), finiti = [];
+        for (const [k, x] of Object.entries(dati.mercato.attrezzi)) {
+            const mio = a.attrezzi[k];
+            if (!mio.livello || (mio.resta -= 1) > 0) continue;
+            finiti.push(x.livelli[mio.livello - 1].nome);
+            a.attrezzi[k] = { livello: 0, resta: 0 };
+        }
+        salva(a);
+        return finiti;
+    };
     /** Premio di un torneo: monete e aiutini. */
     const premia = ({ monete = 0, aiuti = {} }) => {
         const a = leggi();
@@ -213,5 +248,5 @@ const PesciStore = (() => {
     /** Moltiplicatore fra il tipo della mossa e il tipo di chi la riceve. */
     const vantaggioTipo = (da, a) => { const x = dati.efficacia; return x.tipi[da] === a ? x.tipoForte : x.tipi[a] === da ? x.tipoDebole : 1; };
 
-    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, premia, consuma, aggiungiXp, cura, requisiti, evoluzionePronta, evolvi, vantaggioRegione, vantaggioTipo };
+    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, potenzia, effettiAttrezzi, usaAttrezzi, premia, consuma, aggiungiXp, cura, requisiti, evoluzionePronta, evolvi, vantaggioRegione, vantaggioTipo };
 })();
