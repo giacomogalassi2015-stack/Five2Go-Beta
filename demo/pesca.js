@@ -2,35 +2,34 @@
 /* Pesca: modulo a sé, si apre con Pesca.apri('riomaggiore'). Specie e probabilità stanno in data/pesci.json.
    La collezione (specie scoperte e record) è salvata solo su questo dispositivo. Ogni pesce preso finisce anche
    in squadra o nel deposito: vedi pesciStore.js. Qui non si combatte.
-   Stati: pronto → carica → lancio → attesa → abbocca → cattura → preso, oppure fuga → pronto.
-   Nella cattura contano due cose: tenere il cursore sul pesce e non tendere troppo la lenza. */
+   Stati: pronto → carica → lancio → attesa → abbocca → cattura → salpo → preso, oppure fuga → pronto.
+   Nella cattura si tiene premuto per recuperare, si inclina la canna dalla parte opposta al pesce e si lascia quando salta. */
 const Pesca = (() => {
     const CHIAVE = 'five2go-pesca';
     const fra = (a, b) => a + Math.random() * (b - a);
     const stringi = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-    /** Difficoltà e aspetto. zona: altezza del cursore; finestra: secondi per ferrare; sale/scende: presa al secondo; ritmo: velocità; fiato: strappi prima di un riposo. */
+    /** Difficoltà e aspetto. zona: ampiezza della tensione giusta; finestra: secondi per ferrare; stanca e recupero: quanto in fretta cede e si avvicina; fiato: strappi prima di un riposo. */
     const RARITA = {
-        comune: { colore: '#5c6670', stelle: 1, zona: 0.29, finestra: 0.8, sale: 0.19, scende: 0.15, ritmo: 0.95, fiato: 3 },
-        'non comune': { colore: '#2f7d4f', stelle: 2, zona: 0.27, finestra: 0.62, sale: 0.16, scende: 0.145, ritmo: 0.96, fiato: 3 },
-        raro: { colore: '#2f6675', stelle: 3, zona: 0.265, finestra: 0.5, sale: 0.145, scende: 0.13, ritmo: 0.96, fiato: 3 },
-        leggendario: { colore: '#b0573a', stelle: 4, zona: 0.26, finestra: 0.42, sale: 0.125, scende: 0.12, ritmo: 0.96, fiato: 4 }
+        comune: { colore: '#5c6670', stelle: 1, zona: 0.42, finestra: 0.8, stanca: 0.11, recupero: 0.125, foga: 1.06, fiato: 2 },
+        'non comune': { colore: '#2f7d4f', stelle: 2, zona: 0.38, finestra: 0.62, stanca: 0.088, recupero: 0.115, foga: 1.05, fiato: 3 },
+        raro: { colore: '#2f6675', stelle: 3, zona: 0.35, finestra: 0.5, stanca: 0.068, recupero: 0.11, foga: 1.04, fiato: 3 },
+        leggendario: { colore: '#b0573a', stelle: 4, zona: 0.32, finestra: 0.42, stanca: 0.052, recupero: 0.105, foga: 1.02, fiato: 4 }
     };
     const FINESTRA_MINIMA = 0.38; // sotto non ci arriva nessuno
 
-    /* ── La sfida: regole pure, senza schermo. Posizioni da 0 (fondo) a 1 (superficie) ── */
-    const vicino = (p, d) => stringi(p + fra(-d, d), 0.05, 0.95);
-    const lontano = (p) => { const su = p < 0.35 || (p < 0.65 && Math.random() < 0.5); return stringi(p + (su ? 1 : -1) * fra(0.28, 0.55), 0.04, 0.96); };
-    /** Cosa può fare un pesce. tira: quanto tende la lenza; poi: la mossa che segue sempre. */
+    /* ── La sfida: regole pure, senza schermo. Il pesce ha un lato (x, da -1 a 1), una distanza (0 = a riva) e un vigore che cala ── */
+    /** Cosa può fare un pesce. tira: quanto tende la lenza; lato: velocità di fianco; fuga: metri che si riprende; poi: la mossa che segue sempre. */
     const FASI = {
-        nuota: { durata: [0.7, 1.4], velocita: 0.35, tira: 0.1, meta: (p) => vicino(p, 0.35) },
-        ondeggia: { durata: [1.6, 2.6], velocita: 0.5, tira: 0.3, onda: [0.25, 1.9] },
-        trema: { durata: [0.8, 1.5], velocita: 1, tira: 0.6, onda: [0.11, 9] },
-        scatto: { durata: [0.24, 0.42], velocita: 1.5, tira: 1, strappo: true, meta: lontano },
-        affonda: { durata: [0.8, 1.4], velocita: 0.95, tira: 1.35, strappo: true, meta: () => fra(0.02, 0.2) },
-        risale: { durata: [0.7, 1.2], velocita: 0.55, tira: 0.55, strappo: true, meta: () => fra(0.75, 0.92) },
-        finta: { durata: [0.35, 0.7], velocita: 0, tira: 0, meta: (p) => p, poi: 'scatto' },
-        riposo: { durata: [1, 1.7], velocita: 0.08, tira: 0, meta: (p) => vicino(p, 0.1) }
+        nuota: { durata: [0.8, 1.5], tira: 0.3, lato: 0.45 },
+        ondeggia: { durata: [1.8, 2.8], tira: 0.5, lato: 0.9, onda: 2.1 },
+        trema: { durata: [0.8, 1.4], tira: 0.75, lato: 0.3, testate: true },
+        scatto: { durata: [0.7, 1.2], tira: 1, lato: 1.7, fuga: 0.17, strappo: true, gira: true },
+        affonda: { durata: [0.9, 1.5], tira: 1.12, lato: 0.6, fuga: 0.24, strappo: true },
+        risale: { durata: [0.55, 0.75], tira: 0.45, lato: 0.5, poi: 'salto' },
+        salto: { durata: [0.75, 0.9], tira: 0, lato: 0.7, strappo: true, aria: true },
+        finta: { durata: [0.4, 0.75], tira: 0, lato: 0, poi: 'scatto' },
+        riposo: { durata: [1.1, 1.8], tira: 0.05, lato: 0.12 }
     };
     /** Stili di lotta: peso di ogni mossa e come lo racconta la scheda. */
     const COMPORTAMENTI = {
@@ -55,13 +54,13 @@ const Pesca = (() => {
     /** Nuovo duello. taglia 0-1: un esemplare grosso tira di più. luogo: { corrente, risacca, fondale } da pesci.json. aiuti: { zona, tensione } dagli aiutini del mercato. */
     const nuovaSfida = (p, taglia, luogo = {}, aiuti = {}) => ({
         p, luogo, aiuti, r: RARITA[p.rarita], stile: COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo,
-        forza: (0.75 + p.stats_base.att / 300) * (0.82 + 0.45 * taglia), agile: RARITA[p.rarita].ritmo * (0.88 + p.stats_base.vel / 500) * (1.05 - 0.12 * taglia),
-        t: 0, seme: fra(0, 9), fase: 'nuota', resta: 1.2, meta: 0.35, centro: 0.35, strappi: 0, pos: 0.25,
-        zona: 0.1, alta: RARITA[p.rarita].zona, spinta: 0, dentro: true, fuoriDa: 0, presa: 0.36, tensione: 0.1, tira: 0, esito: null
+        forza: (0.75 + p.stats_base.att / 300) * (0.86 + 0.36 * taglia) * RARITA[p.rarita].foga, agile: 0.8 + p.stats_base.vel / 320 - 0.15 * taglia,
+        t: 0, seme: fra(0, 9), fase: 'nuota', resta: 1.3, strappi: 0, x: fra(-0.25, 0.25), dir: Math.random() < 0.5 ? -1 : 1, dist: 0.8, vigore: 1,
+        canna: 0, contro: 0, tensione: 0.3, tira: 0, molle: 0, rotta: 0, zona: [0.3, 0.7], buona: true, ultima: false, esito: null
     });
-    const cambiaFase = (d) => {
+    const cambiaFase = (d, scelta) => {
         const prima = d.fase;
-        let nuova = FASI[prima].poi;
+        let nuova = scelta ?? FASI[prima].poi;
         if (!nuova && d.strappi >= d.r.fiato) { nuova = 'riposo'; d.strappi = 0; }
         if (!nuova) {
             // Dove il fondale è profondo si scappa più spesso verso il basso.
@@ -70,39 +69,51 @@ const Pesca = (() => {
             nuova = (mosse.find(([, w]) => (x -= w) < 0) ?? mosse[0])[0];
         }
         const f = FASI[nuova];
-        if (f.tira > 0.5) d.strappi += 1;
-        Object.assign(d, { fase: nuova, resta: fra(...f.durata), centro: stringi(d.pos, 0.3, 0.7), inizio: d.t, meta: f.meta?.(d.pos) ?? d.pos });
+        if (f.tira > 0.6 || f.aria) d.strappi += 1;
+        // Gli scatti cambiano spesso lato; vicino al bordo si torna sempre verso il centro.
+        if (f.gira ? Math.random() < 0.65 : Math.random() < 0.3 && !f.aria) d.dir *= -1;
+        if (Math.abs(d.x) > 0.7) d.dir = -Math.sign(d.x);
+        Object.assign(d, { fase: nuova, durata: d.resta = fra(...f.durata), inizio: d.t });
     };
-    /** Avanza di `s` secondi; `tenuto`: si sta recuperando. Alla fine esito = 'preso', 'slamato' o 'spezzata'. */
-    const avanzaSfida = (d, tenuto, s) => {
+    /** Avanza di `s` secondi. `tenuto`: si recupera; `piega`: dove si vuole la canna, da -1 a 1. Alla fine esito = 'preso', 'slamato', 'spezzata' o 'fuggito'. */
+    const avanzaSfida = (d, tenuto, s, piega = 0) => {
         if (d.esito) return d;
         d.t += s;
         d.resta -= s;
         if (d.resta <= 0) cambiaFase(d);
-        const f = FASI[d.fase], { r, luogo } = d;
-        const k = d.t - (d.inizio ?? 0);
-        const meta = f.onda ? stringi(d.centro + f.onda[0] * Math.sin(k * f.onda[1] * d.agile + (f.onda[1] > 5 ? Math.sin(k * 5 + d.seme) * 1.5 : 0)), 0.03, 0.97) : d.meta;
-        const passo = f.velocita * d.agile * s;
-        d.pos += stringi(meta - d.pos, -passo, passo);
-        d.tira = f.tira * d.forza;
+        const { r, luogo } = d;
+        // Quando si vede a riva dà l'ultimo strappo.
+        if (!d.ultima && d.dist < 0.2 && d.vigore > 0.2) { d.ultima = true; cambiaFase(d, 'affonda'); }
+        const f = FASI[d.fase], k = d.t - (d.inizio ?? 0), fiato = 0.4 + 0.6 * d.vigore;
+        d.canna += stringi(piega - d.canna, -5 * s, 5 * s);
+        if (f.onda) d.dir = Math.sin(k * f.onda * d.agile + d.seme) < 0 ? -1 : 1;
+        d.tira = f.tira * d.forza * fiato * (f.testate ? 0.8 + 0.35 * Math.sin(k * 17) : 1);
 
-        // Cursore: sale se recuperi, scende se lasci; la corrente lo sposta a folate.
-        const folata = 1.7 * (luogo.corrente ?? 0) * Math.sin(d.t * 1.1 + d.seme) * Math.max(0, Math.sin(d.t * 0.47 + d.seme * 2));
-        d.alta = r.zona * (d.aiuti.zona ?? 1) * (1 - (luogo.risacca ?? 0) * (0.5 + 0.5 * Math.sin(d.t * 1.7 + d.seme)));
-        d.spinta += ((tenuto ? 2.2 : -2) + folata - d.spinta * 1.5) * s;
-        d.zona += d.spinta * s;
-        if (d.zona < 0 || d.zona > 1 - d.alta) { d.zona = stringi(d.zona, 0, 1 - d.alta); d.spinta *= -0.2; }
-        d.dentro = d.pos >= d.zona - 0.01 && d.pos <= d.zona + d.alta + 0.01;
-        d.fuoriDa = d.dentro ? Math.max(0, d.fuoriDa - s * 3) : d.fuoriDa + s;
+        // Di lato: va dove vuole lui, la canna lo riporta, la corrente lo trascina a folate.
+        d.folata = (luogo.corrente ?? 0) * Math.sin(d.t * 0.9 + d.seme) * 1.6;
+        d.x += (d.dir * f.lato * d.agile * 0.55 * fiato + d.canna * (tenuto ? 0.34 : 0.14) + d.folata * 0.3) * s;
+        if (Math.abs(d.x) > 1) { d.x = Math.sign(d.x); d.dir = -d.dir; }
+        d.contro = stringi(-d.canna * d.dir * 1.25, -1, 1); // 1: canna dalla parte opposta
 
-        // Lenza: recuperare mentre tira la tende; lasciare o un pesce che riposa la allentano.
-        const tende = s * ((tenuto ? 0.14 + d.tira * 0.62 : -0.58 + d.tira * 0.4) + (d.dentro ? 0 : 0.08 + 0.2 * Math.min(1.5, d.fuoriDa)) - (d.fase === 'riposo' ? 0.2 : 0));
-        d.tensione = stringi(d.tensione + (tende > 0 ? tende * (d.aiuti.tensione ?? 1) : tende));
-        const limite = d.tensione > 0.75;
-        d.presa += s * (d.dentro ? r.sale * (d.fase === 'riposo' ? 1.6 : limite ? 0.4 : 1) : -r.scende * (1 + Math.min(2, d.fuoriDa) * 1.3) * (limite ? 1.5 : 1));
-        if (d.tensione >= 1) d.esito = 'spezzata';
-        else if (d.presa >= 1) d.esito = 'preso';
-        else if (d.presa <= 0) d.esito = 'slamato';
+        // Lenza: insegue il tiro del pesce. Contrastarlo la scarica, assecondarlo la carica.
+        const onda = (luogo.risacca ?? 0) * 0.35 * Math.sin(d.t * 2.1 + d.seme);
+        const verso = f.aria ? (tenuto ? 1.3 : 0.32) : tenuto ? 0.38 + d.tira * (0.78 - 0.42 * d.contro) + onda : 0.03 + d.tira * (0.52 - 0.16 * d.contro) + onda * 0.5;
+        d.tensione = stringi(d.tensione + (verso - d.tensione) * (1 - Math.exp(-s * (verso > d.tensione ? 2 * (d.aiuti.tensione ?? 1) : 2.6))), 0, 1.02);
+        const mezza = r.zona * (d.aiuti.zona ?? 1) / 2;
+        d.zona = [0.5 - mezza, 0.5 + mezza];
+        d.buona = d.tensione > d.zona[0] && d.tensione < d.zona[1];
+
+        d.vigore = stringi(d.vigore - s * r.stanca * (d.buona ? 0.4 + 1.3 * Math.max(0, d.contro) : 0.1) * (d.fase === 'riposo' ? 0.6 : 1));
+        const cede = stringi(1.2 - d.tira * 0.7 - d.vigore * 0.7, 0.04, 1.2) * (d.fase === 'riposo' ? 1.35 : 1);
+        if (tenuto && !f.aria) d.dist -= s * r.recupero * cede;
+        d.dist += s * (f.fuga ?? 0) * d.forza * fiato * (tenuto ? 0.6 : 1.1) * (1 - 0.45 * Math.max(0, d.contro)) + (tenuto ? 0 : s * d.tira * 0.035);
+
+        d.molle = d.tensione < 0.14 ? d.molle + s : Math.max(0, d.molle - s * 2);
+        d.rotta = d.tensione > 0.97 ? d.rotta + s : 0;
+        if (d.rotta > 0.2) d.esito = 'spezzata';
+        else if (d.molle > 1.3) d.esito = 'slamato';
+        else if (d.dist > 1.25) d.esito = 'fuggito';
+        else if (d.dist <= 0) d.esito = 'preso';
         return d;
     };
 
@@ -112,6 +123,8 @@ const Pesca = (() => {
 
     const e = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     const peso = (kg) => (kg < 1 ? `${Math.max(1, Math.round(kg * 1000))} g` : `${kg.toFixed(kg < 100 ? 1 : 0).replace('.', ',')} kg`);
+
+    const ARCO = 'M16 100 A84 84 0 0 1 184 100'; // la tensione, intorno al mulinello
 
     let dati = null, partita = null;
     const carica = async () => (dati = await PesciStore.carica());
@@ -130,6 +143,9 @@ const Pesca = (() => {
         try { localStorage.setItem(CHIAVE, JSON.stringify({ versione: 1, pesci: tutti })); } catch { /* si pesca lo stesso, senza salvare */ }
         return { nuovo: !prima, primato: Boolean(prima) && kg > (Number(prima.record) || 0) };
     };
+
+    /** Le specie che si trovano in mare: le evoluzioni si ottengono solo in lotta. */
+    const pescabili = () => dati.pesci.filter((p) => !p.evoluta);
 
     /** Probabilità di ogni specie in un borgo; `potenza` del lancio 0-1: lontano c'è acqua profonda, vicino il fondale. */
     const probabilita = (borgo, potenza = 0.5, rari = 1) => {
@@ -161,7 +177,7 @@ const Pesca = (() => {
         if (pronti.has(nome)) return pronti.get(nome);
         const L = 40, H = 26, g = Array.from({ length: H }, () => Array(L).fill(null));
         const { forma, segni, colori } = p.disegno, r = dati?.regioni[regione]?.colore;
-        const [dorso, pancia, dettaglio] = r ? [tinta(colori[0], r, 0.72), tinta(colori[1], r, 0.2), tinta(colori[2], r, 0.45)] : colori;
+        const [dorso, pancia, dettaglio] = r ? [tinta(colori[0], r, p.evoluta ? 0.28 : 0.72), tinta(colori[1], r, p.evoluta ? 0.1 : 0.2), tinta(colori[2], r, p.evoluta ? 0.1 : 0.45)] : colori;
         const punto = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (g[y]?.[x] !== undefined) g[y][x] = c; };
         const disco = (cx, cy, rx, ry, c) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x / (rx + 0.4)) ** 2 + (y / (ry + 0.4)) ** 2 <= 1) punto(cx + x, cy + y, c); };
         const occhio = (x, y) => { punto(x, y, '#fff'); punto(x + 1, y, SCURO); punto(x, y - 1, '#fff'); punto(x + 1, y - 1, '#fff'); };
@@ -206,13 +222,38 @@ const Pesca = (() => {
             disco(18, 13, 12, 9, pancia); for (let y = 4; y < 13; y++) for (let x = 5; x < 32; x++) if (g[y][x] === pancia) g[y][x] = dorso;
             segna(12, 29, 9, 5); occhio(10, 11);
         }
+        // Ornamenti delle evoluzioni: si appoggiano al corpo già disegnato, qualunque forma abbia.
+        const [ox, oy] = { slanciato: [6, 12], alto: [8, 11], grosso: [8, 10], piatto: [7, 11], serpe: [5, 12], luna: [10, 11] }[forma];
+        const cima = (x) => g.findIndex((riga) => riga[x]), fondo = (x) => H - 1 - [...g].reverse().findIndex((riga) => riga[x]);
+        const ORNAMENTI = {
+            corona() { const x = ox + 2, y = Math.max(4, Math.min(cima(x), cima(x + 6)) + 1); for (let i = 0; i < 7; i++) { punto(x + i, y, '#d99a1e'); punto(x + i, y - 1, '#ffd24a'); if (i % 3 === 0) { punto(x + i, y - 2, '#ffd24a'); punto(x + i, y - 3, '#fff1a8'); } } punto(x + 3, y - 1, '#d8463c'); },
+            lanterna() { const y = Math.max(2, cima(ox + 2) - 3); for (let i = 0; i < 4; i++) punto(ox + 2 - i, y + (i ? 0 : 1), SCURO); disco(Math.max(1, ox - 4), y + 2, 1, 1, '#ffe15a'); punto(Math.max(1, ox - 4), y + 2, '#fffbe0'); },
+            lampo() { for (const [x, y] of [[4, -3], [3, -2], [2, -1], [1, 0], [2, 0], [3, 0], [4, 0], [3, 1], [2, 2], [1, 3]]) for (const k of [0, 9]) if (g[13 + y]?.[ox + 5 + x + k]) { punto(ox + 5 + x + k, 13 + y, '#ffe15a'); if (g[13 + y][ox + 6 + x + k]) punto(ox + 6 + x + k, 13 + y, '#ffe15a'); } },
+            fiamme() { for (let x = ox + 4; x < 30; x += 1) { const y = cima(x), alto = [1, 3, 5, 2][(x - ox) % 4]; for (let k = 1; k <= alto && y - k >= 0; k++) punto(x, y - k, k > 3 ? '#ffe15a' : k > 1 ? '#ff9a2e' : '#e2502a'); } },
+            perle() { for (let x = ox + 5; x < 32; x += 5) { const y = Math.round((cima(x) + fondo(x)) / 2); punto(x, y, '#fdfff0'); punto(x + 1, y, dettaglio); punto(x, y + 1, dettaglio); } },
+            benda() { for (let x = ox - 1; x < ox + 10; x++) { const y = cima(x); for (let k = -1; k < 2; k++) punto(x, y + k, (x + k) % 4 ? '#c8402c' : '#fff1d6'); } for (const [x, y] of [[10, 0], [11, -1], [12, -2], [11, 1], [12, 1]]) punto(ox + x, cima(ox + 9) + y, '#c8402c'); disco(ox, oy, 1, 1, SCURO); punto(ox + 1, oy - 1, SCURO); for (let i = 1; i < 9; i++) if (g[oy - 1 - Math.round(i / 2)]?.[ox + i]) punto(ox + i, oy - 1 - Math.round(i / 2), SCURO); for (let i = 1; i < 6; i++) if (g[oy + Math.round(i / 2)]?.[ox + i]) punto(ox + i, oy + Math.round(i / 2), SCURO); },
+            barile() { for (let x = ox + 7; x < ox + 20; x++) { const m = 6 - (x < ox + 9 || x > ox + 17 ? 1 : 0); for (let y = 13 - m; y <= 13 + m; y++) punto(x, y, (x - ox - 7) % 4 === 3 ? '#5b6670' : y % 4 === 1 ? '#7a4a24' : '#b07a42'); } },
+            barba() { for (let x = 3; x < 11; x++) { const y = fondo(x), lungo = [2, 4, 5, 6, 6, 5, 3, 2][x - 3]; for (let k = -2; k < lungo; k++) punto(x, Math.min(H - 1, y + k), k % 3 ? '#f4f0e6' : '#d8d2c4'); } },
+            crateri() { for (const [x, y, r] of [[18, 9, 2], [24, 14, 1], [15, 16, 1], [22, 18, 1]]) disco(x, y, r, r, dettaglio); }
+        };
+        for (const o of p.disegno.ornamenti ?? []) ORNAMENTI[o]?.();
+        /** Luce sul dorso, ombra sotto la pancia e un accenno di squame. */
+        const volume = (x, y, col) => {
+            if (col === SCURO || col === '#fff') return col;
+            const verso = (altro, k) => `rgb(${rgb(col).map((v, i) => Math.round(v + (altro[i] - v) * k)).join()})`;
+            if (!g[y - 1]?.[x]) return verso([255, 246, 214], 0.42);
+            if (!g[y + 1]?.[x]) return verso([58, 34, 84], 0.36);
+            if (!g[y + 2]?.[x]) return verso([58, 34, 84], 0.17);
+            if (!g[y - 2]?.[x]) return verso([255, 246, 214], 0.2);
+            return col === dorso && y % 2 && (x + (y % 4)) % 4 === 0 ? verso([58, 34, 84], 0.16) : col;
+        };
         const tela = document.createElement('canvas');
         tela.width = L + 2; tela.height = H + 2;
         const c = tela.getContext('2d');
         for (let y = -1; y <= H; y++) for (let x = -1; x <= L; x++) {
             const qui = g[y]?.[x], bordo = !qui && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => g[y + b]?.[x + a]);
             if (!qui && !bordo) continue;
-            c.fillStyle = sagoma ? '#3a4652' : qui ?? SCURO;
+            c.fillStyle = sagoma ? '#3a4652' : qui ? volume(x, y, qui) : SCURO;
             c.fillRect(x + 1, y + 1, 1, 1);
         }
         pronti.set(nome, tela);
@@ -298,13 +339,16 @@ const Pesca = (() => {
         if (!el.open) return; // chiusa mentre caricava
 
         el.innerHTML = `<div class="p-testa"><div role="tablist"><button role="tab" id="p-t1" data-tab="mare" aria-controls="p-mare" aria-selected="true">🎣 Pesca</button><button role="tab" id="p-t2" data-tab="albo" aria-controls="p-albo" aria-selected="false">📖 Collezione <b class="p-conto"></b></button></div><button class="p-chiudi" aria-label="Chiudi la pesca">✕</button></div>
-            <div class="p-mare" id="p-mare" role="tabpanel" aria-labelledby="p-t1"><canvas class="p-tela" aria-hidden="true"></canvas><p class="p-msg" role="status"></p><p class="p-luogo"></p><div class="p-aiuti" role="group" aria-label="Aiutini per il prossimo lancio"></div><button class="p-suono"></button><button class="btn p-azione"></button><div class="p-preso" hidden></div></div>
+            <div class="p-mare" id="p-mare" role="tabpanel" aria-labelledby="p-t1"><canvas class="p-tela" aria-hidden="true"></canvas><p class="p-msg" role="status"></p><p class="p-luogo"></p><div class="p-aiuti" role="group" aria-label="Aiutini per il prossimo lancio"></div><button class="p-suono"></button>
+                <div class="p-cartellino" aria-hidden="true" hidden><b></b><i></i></div>
+                <div class="p-comando" aria-hidden="true"><svg viewBox="0 0 200 108"><path class="fondo" d="${ARCO}"/><path class="giusto" pathLength="100" d="${ARCO}"/><path class="valore" pathLength="100" d="${ARCO}"/><circle class="ago" r="9"/></svg><i class="p-freccia sx">◀</i><i class="p-freccia dx">▶</i></div>
+                <button class="btn p-azione"></button><div class="p-preso" hidden></div></div>
             <div class="p-albo" id="p-albo" role="tabpanel" aria-labelledby="p-t2" hidden></div>`;
         const q = (s) => el.querySelector(s);
         const [mare, tela, msg, azione, carta, albo] = ['.p-mare', '.p-tela', '.p-msg', '.p-azione', '.p-preso', '.p-albo'].map(q);
         const c = tela.getContext('2d');
-        const eroe = new Image();
-        eroe.src = 'assets/personaggio.png';
+        const [eroe, fondo, terra] = ['personaggio', `pesca-${borgo}`, SABBIA.includes(borgo) ? 'riva-sabbia' : 'riva-scogli'].map((nome) => Object.assign(new Image(), { src: `assets/${nome}.png?v=db478fd7` }));
+        const pronta = (img) => img.complete && img.naturalWidth;
 
         // Il borgo decide il carattere del mare, la giornata ci mette del suo.
         const mio = dati.borghi[borgo], tempo = dati.condizioni[Math.floor(Math.random() * dati.condizioni.length)];
@@ -314,6 +358,7 @@ const Pesca = (() => {
         const mostraAudio = () => { audio.textContent = suoni.muto ? '🔇' : '🔊'; audio.setAttribute('aria-label', suoni.muto ? 'Attiva i suoni' : 'Togli i suoni'); };
         mostraAudio();
         const fermo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const onde = []; // cerchi sull'acqua: x, y, età
         const gocce = []; // schizzi: x, y, velocità e vita
 
         const TESTI = {
@@ -322,7 +367,8 @@ const Pesca = (() => {
             lancio: ['Vola…', '…'],
             attesa: ['Aspetta il segnale ! e non toccare prima.', 'Aspetta…'],
             abbocca: ['Ha abboccato! Tocca adesso!', 'Ferra!'],
-            cattura: ['Dosa i tocchi: verde sul pesce, lenza non troppo tesa!', 'Recupera'],
+            cattura: ['Tieni premuto e scivola col dito ◀ ▶ dalla parte opposta al pesce!', ''],
+            salpo: ['Eccolo!', ''],
             fuga: ['', 'Riprova']
         };
         const passa = (stato, testo) => {
@@ -332,11 +378,12 @@ const Pesca = (() => {
             msg.hidden = stato === 'preso';
             msg.setAttribute('aria-live', stato === 'cattura' ? 'off' : 'polite'); // in lotta cambia di continuo
             delete mare.dataset.allarme;
-            q('.p-luogo').innerHTML = stato === 'cattura' ? '<b>Barre:</b> pesce · presa · lenza' : `<b>${e(mio.nome)}</b> · ${e(tempo.nome)}`;
+            q('.p-luogo').innerHTML = `<b>${e(mio.nome)}</b> · ${e(tempo.nome)}`;
             q('.p-aiuti').hidden = !['pronto', 'fuga'].includes(stato);
             if (!q('.p-aiuti').hidden) mostraAiuti();
-            azione.textContent = comando;
-            azione.hidden = stato === 'preso';
+            azione.innerHTML = stato === 'cattura' ? '<i class="p-rocchetto"></i>' : comando;
+            azione.setAttribute('aria-label', stato === 'cattura' ? 'Mulinello: tieni premuto per recuperare, frecce destra e sinistra per inclinare la canna' : comando);
+            azione.hidden = ['preso', 'salpo'].includes(stato);
             mare.dataset.stato = stato;
         };
         /* ── Aiutini comprati al mercato: si accendono prima del lancio e valgono per quel lancio ── */
@@ -355,7 +402,7 @@ const Pesca = (() => {
             mostraAiuti();
             azione.focus({ preventScroll: true });
         };
-        const conta = () => { q('.p-conto').textContent = `${dati.pesci.filter((p) => collezione()[p.id]).length}/${dati.pesci.length}`; };
+        const conta = () => { q('.p-conto').textContent = `${pescabili().filter((p) => collezione()[p.id]).length}/${pescabili().length}`; };
 
         /* ── Comandi: dito, mouse, Spazio o Invio ── */
         const premi = () => {
@@ -366,6 +413,7 @@ const Pesca = (() => {
             else if (io.stato === 'attesa') { passa('fuga', io.t < io.finta ? 'Troppo presto! Il pesce si è spaventato.' : 'Era solo un assaggio! Aspetta il segnale !'); suoni.perso(); }
             else if (io.stato === 'abbocca') {
                 io.sfida = nuovaSfida(io.pesce, io.taglia, luogo, inUso);
+                io.piega = io.giro = 0;
                 io.tic = io.sos = 0;
                 suoni.strappo(io.sfida.forza);
                 passa('cattura');
@@ -383,21 +431,34 @@ const Pesca = (() => {
             if (ev.button || io.stato === 'preso' || ev.target === audio || ev.target.closest('.p-aiuti')) return;
             ev.preventDefault();
             azione.focus({ preventScroll: true });
+            io.dito = { id: ev.pointerId, x: ev.clientX, da: io.stato === 'cattura' ? io.piega : 0 };
             premi();
         });
+        // Il dito che scivola inclina la canna: conta quanto si sposta, non dove si trova.
+        ascolta(window, 'pointermove', (ev) => {
+            if (io.stato === 'cattura' && io.tenuto && io.dito?.id === ev.pointerId) io.piega = stringi(io.dito.da + (ev.clientX - io.dito.x) / 52, -1, 1);
+        });
+        // Su iPhone una pressione lunga seleziona il testo più vicino (la ✕): si ferma qui, prima che cominci.
+        mare.addEventListener('touchstart', (ev) => { if (io.stato !== 'preso' && ev.target !== audio && !ev.target.closest('.p-aiuti')) ev.preventDefault(); }, { passive: false, signal: fine.signal });
+        ascolta(el, 'selectstart', (ev) => ev.preventDefault());
         for (const n of ['pointerup', 'pointercancel', 'blur']) ascolta(window, n, lascia);
-        ascolta(mare, 'contextmenu', (ev) => ev.preventDefault());
+        ascolta(el, 'contextmenu', (ev) => ev.preventDefault());
         const tasto = (ev) => [' ', 'Enter'].includes(ev.key);
+        const frecce = { ArrowLeft: -1, ArrowRight: 1 };
         ascolta(el, 'keydown', (ev) => {
+            if (io.stato === 'cattura' && frecce[ev.key]) { ev.preventDefault(); io.piega = frecce[ev.key]; }
             // Se il tasto è rimasto giù dalla cattura non deve premere i pulsanti della scheda.
             if (tasto(ev) && (io.tenuto || ev.target === azione)) { ev.preventDefault(); if (!ev.repeat && io.stato !== 'preso') premi(); }
         });
-        ascolta(window, 'keyup', (ev) => { if (tasto(ev) && io.tenuto) { ev.preventDefault(); lascia(); } });
+        ascolta(window, 'keyup', (ev) => {
+            if (io.stato === 'cattura' && io.piega === frecce[ev.key]) io.piega = 0;
+            if (tasto(ev) && io.tenuto) { ev.preventDefault(); lascia(); } });
 
         /* ── Schede ── */
         const mostra = (quale) => {
             lascia();
             const inMare = quale === 'mare';
+            if (!inMare && io.stato === 'salpo') passa('pronto');
             if (!inMare && ['carica', 'lancio', 'attesa', 'abbocca', 'cattura'].includes(io.stato)) passa('pronto');
             mare.hidden = !inMare;
             albo.hidden = inMare;
@@ -405,8 +466,8 @@ const Pesca = (() => {
             if (!inMare) griglia();
         };
         const griglia = () => {
-            const presi = collezione();
-            albo.innerHTML = `<p>Pesca in tutti e cinque i borghi: ogni mare ha i suoi pesci.</p><div class="p-griglia">${dati.pesci.map((p, i) => `<button data-id="${e(p.id)}" class="${presi[p.id] ? 'preso' : ''}"><small>N. ${String(i + 1).padStart(2, '0')}</small>${figura(p, !presi[p.id])}<b>${presi[p.id] ? e(p.nome) : '???'}</b></button>`).join('')}</div>`;
+            const presi = collezione(), caselle = (lista) => `<div class="p-griglia">${lista.map((p) => `<button data-id="${e(p.id)}" class="${presi[p.id] ? 'preso' : ''}"><small>N. ${String(dati.pesci.indexOf(p) + 1).padStart(2, '0')}</small>${figura(p, !presi[p.id])}<b>${presi[p.id] ? e(p.nome) : '???'}</b></button>`).join('')}</div>`;
+            albo.innerHTML = `<p>Pesca in tutti e cinque i borghi: ogni mare ha i suoi pesci.</p>${caselle(pescabili())}<h3>✨ Evoluzioni</h3><p>Non si pescano: crescono vincendo le sfide.</p>${caselle(dati.pesci.filter((p) => p.evoluta))}`;
             riempiFigure(albo);
             albo.scrollTop = 0;
         };
@@ -415,12 +476,12 @@ const Pesca = (() => {
             const mio = collezione()[p.id];
             const posti = p.borghiBonus.map((b) => NOMI[b]).join(', ');
             albo.innerHTML = `<button class="btn alt p-torna">← Collezione</button><article class="p-scheda">${figura(p, !mio)}<h2>${mio ? e(p.nome) : '???'}</h2><p>${stelle(p)} <span class="p-tipo">${e(p.tipo)}</span></p>
-                ${mio ? `<p>${e(p.nota)}</p><dl><div><dt>Catturati</dt><dd>${Number(mio.n) || 0}</dd></div><div><dt>Record</dt><dd>${peso(Number(mio.record) || 0)}</dd></div></dl>
+                ${mio ? `<p>${e(p.nota)}</p><dl><div><dt>${p.evoluta ? 'Evoluti' : 'Catturati'}</dt><dd>${Number(mio.n) || 0}</dd></div><div><dt>Record</dt><dd>${peso(Number(mio.record) || 0)}</dd></div></dl>
                     <ul class="p-stats">${LIVELLI.map(([k, n]) => `<li><span>${n}</span><i style="--v:${stringi(p.stats_base[k] / 130) * 100}%"></i><b>${p.stats_base[k]}</b></li>`).join('')}</ul>
-                    <p>🥊 ${e((COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo).come)}</p>
+                    ${p.evoluta ? '' : `<p>🥊 ${e((COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo).come)}</p>`}
                     <h3>Mosse</h3><p class="p-mosse">${p.mosse.map((m) => `<span>${e(m.nome)}</span>`).join('')}</p>` : '<p>Non l\'hai ancora scoperto.</p>'}
                 <h3>Varianti</h3><div class="r-varianti">${Object.keys(dati.regioni).map((b) => { const presa = mio?.borghi?.includes(b); return `<div>${figura(p, !presa, presa ? b : '')}${badge(b)}</div>`; }).join('')}</div>
-                <p>📍 Più facile a: <b>${p.borghiBonus.length === 5 ? 'tutti i borghi' : e(posti)}</b></p></article>`;
+                <p>${p.evoluta ? `✨ Evoluzione di <b>${e(PesciStore.specie(p.evoluta).nome)}</b>` : `📍 Più facile a: <b>${p.borghiBonus.length === 5 ? 'tutti i borghi' : e(posti)}</b>`}</p></article>`;
             riempiFigure(albo);
             albo.scrollTop = 0;
             q('.p-torna').focus({ preventScroll: true });
@@ -433,11 +494,15 @@ const Pesca = (() => {
             const livello = PesciStore.livelloCattura(p, io.taglia);
             const messo = PesciStore.aggiungi(PesciStore.crea({ specieId: p.id, livello, peso: Math.round(kg * 1000) / 1000, borgoCattura: borgo }));
             messo.primo = messo.dove === 'squadra' && PesciStore.leggi().squadra.length === 1;
-            passa('preso');
+            passa('salpo', nuovo ? 'Una specie nuova!' : 'Preso!');
+            q('.p-cartellino').hidden = true;
             conta();
             document.dispatchEvent(new CustomEvent('villaggio', { detail: ['pesca', p.nome] }));
             carta.innerHTML = `<div class="p-scheda">${nuovo ? '<b class="p-nuovo">Nuova specie!</b>' : primato ? '<b class="p-nuovo">Nuovo record!</b>' : ''}${figura(p, false, borgo)}<h2>${e(p.nome)}</h2><p>${badge(borgo)}</p><p>${stelle(p)} <span class="p-tipo">${e(p.tipo)}</span></p><p class="p-peso">${peso(kg)}${io.taglia > 0.6 ? ' <small>Che bestione!</small>' : ''}</p><p>${e(p.nota)}</p><p class="p-dove">${messo.ok ? `Liv. ${livello} · ${messo.dove === 'squadra' ? '🎒 è in squadra!' : '📦 è nel deposito'}` : `Torna in mare. ${e(messo.motivo)}`}</p>${messo.primo ? '<p><b>Il tuo primo pesce!</b> Ora puoi sfidare gli allenatori: li trovi nelle Attrazioni.</p>' : ''}<button class="btn p-ancora">🎣 Pesca ancora</button><button class="btn alt p-vedi">Vedi la scheda</button></div>`;
             riempiFigure(carta);
+        };
+        const mostraPreso = () => {
+            passa('preso');
             carta.hidden = false;
             carta.setAttribute('role', 'status');
             setTimeout(() => { if (!carta.hidden) q('.p-ancora')?.focus({ preventScroll: true }); }, 350);
@@ -470,111 +535,206 @@ const Pesca = (() => {
             } else if (io.stato === 'attesa' && io.t > io.aspetta) { vibra(80); suoni.abbocca(); schizza(10); passa('abbocca'); }
             else if (io.stato === 'abbocca' && io.t > Math.max(FINESTRA_MINIMA, RARITA[io.pesce.rarita].finestra * schivi) * (inUso.finestra ?? 1)) { suoni.perso(); passa('fuga', 'Troppo tardi: ha mangiato l\'esca ed è scappato.'); }
             else if (io.stato === 'cattura') lotta(s);
+            else if (io.stato === 'salpo' && io.t > (fermo ? 0.2 : 1.05)) mostraPreso();
         };
-        const schizza = (n) => { for (let i = 0; i < n && gocce.length < 60; i++) gocce.push([io.gx ?? 98, io.gy ?? 150, fra(-26, 26), fra(-52, -18), fra(0.35, 0.7)]); };
-        const FRASI = { scatto: 'Scatta! Non tirare troppo!', affonda: 'Fuga verso il fondo!', risale: 'Punta la superficie!', trema: 'Dà testate: tocchi brevi!', finta: 'Si è fermato…', riposo: 'È stanco: recupera adesso!', ondeggia: 'Segui l\'onda…', nuota: 'Resta sul pesce.' };
+        const schizza = (n) => { for (let i = 0; i < n && gocce.length < 60; i++) gocce.push([io.gx ?? 98, io.gy ?? 150, fra(-32, 32), fra(-64, -20), fra(0.35, 0.75)]); };
+        const LATI = { '-1': 'sinistra', 1: 'destra' };
+        const FRASI = {
+            scatto: (d) => `Scappa a ${LATI[d.dir]}! Canna a ${LATI[-d.dir]}!`, affonda: () => 'Fuga verso il largo: tieni la canna contro!', risale: () => 'Sta per saltare…', salto: () => 'Salta! Lascia!',
+            trema: () => 'Testate! Non forzare.', finta: () => 'Si è fermato… occhio.', riposo: () => 'È stanco: recupera adesso!', ondeggia: () => 'Va di qua e di là: seguilo al contrario.', nuota: () => 'Tieni la lenza nel verde.'
+        };
+        const [ago, giusto, valore, comando, tag] = ['.ago', '.giusto', '.valore', '.p-comando', '.p-cartellino'].map(q);
+        /** Arco intorno al mulinello: `v` da 0 a 1, `da` e `a` i limiti del tratto verde. */
+        const quadrante = (v, da, a, stato) => {
+            const g = Math.PI * (1 - stringi(v));
+            ago.setAttribute('cx', 100 + 84 * Math.cos(g)); ago.setAttribute('cy', 100 - 84 * Math.sin(g));
+            giusto.style.strokeDasharray = `0 ${da * 100} ${(a - da) * 100} 200`;
+            valore.style.strokeDasharray = `${stringi(v) * 100} 200`;
+            comando.dataset.tono = stato;
+        };
         const lotta = (s) => {
-            const d = io.sfida, prima = d.fase, erano = d.tensione > 0.75;
-            avanzaSfida(d, io.tenuto, s);
-            const limite = d.tensione > 0.75;
-            if (d.fase !== prima && FASI[d.fase].strappo) { suoni.strappo(d.forza); vibra(Math.round(25 + 30 * d.forza)); schizza(Math.round(6 + 5 * d.forza)); }
-            if (d.fase !== prima || limite !== erano) msg.textContent = limite ? 'Lenza al limite: lascia!' : FRASI[d.fase];
+            const d = io.sfida, prima = d.fase, erano = d.tensione > 0.86, lato = d.dir;
+            avanzaSfida(d, io.tenuto, s, io.piega);
+            const limite = d.tensione > 0.86, molle = d.molle > 0.4, f = FASI[d.fase];
+            if (d.fase !== prima && f.strappo) { suoni.strappo(d.forza); vibra(Math.round(25 + 30 * d.forza)); schizza(Math.round(7 + 6 * d.forza)); io.scossa = 1; if (f.aria) onde.push([io.gx, io.gy, 0]); }
+            if (prima === 'salto' && d.fase !== prima) { suoni.tuffo(); schizza(16); onde.push([io.gx, io.gy, 0]); }
+            const frase = limite ? 'Lenza al limite: lascia!' : molle ? 'Lenza molle: recupera!' : FRASI[d.fase](d);
+            if (d.fase !== prima || limite !== erano || molle !== io.molle || (d.dir !== lato && f.gira)) msg.textContent = frase;
+            io.molle = molle;
             if (limite !== erano) mare.toggleAttribute('data-allarme', limite);
-            if (io.tenuto && (io.tic -= s) < 0) { io.tic = 0.09; suoni.mulinello(); }
+            // Mulinello: gira avanti quando si recupera, all'indietro quando il pesce si porta via la lenza.
+            const corre = (f.fuga ?? 0) > 0 && d.contro < 0.6;
+            io.giro += s * (corre ? -900 : io.tenuto ? 620 : 0);
+            azione.style.setProperty('--giro', `${Math.round(io.giro)}deg`);
+            if ((io.tenuto || corre) && (io.tic -= s) < 0) { io.tic = corre ? 0.05 : 0.1; suoni.mulinello(); }
             if (limite && (io.sos -= s) < 0) { io.sos = 0.28; suoni.allarme(); vibra(35); }
-            if (d.tira > 0.5 && Math.random() < s * 9) schizza(2);
+            if (d.tira > 0.6 && Math.random() < s * 12) schizza(2);
+            quadrante(d.tensione, ...d.zona, limite ? 'rosso' : d.buona ? 'verde' : d.tensione < d.zona[0] ? 'molle' : 'giallo');
+            comando.style.setProperty('--canna', d.canna.toFixed(2));
+            azione.style.setProperty('--canna', d.canna.toFixed(2));
+            comando.dataset.verso = d.tira > 0.3 && d.contro < 0.45 ? (d.dir > 0 ? 'sx' : 'dx') : '';
             if (d.esito === 'preso') cattura();
-            else if (d.esito === 'spezzata') { suoni.spezzata(); vibra([90, 40, 90]); passa('fuga', 'Crac! La lenza si è spezzata: lascia quando tira.'); }
-            else if (d.esito === 'slamato') { suoni.perso(); passa('fuga', d.presa <= 0 && io.taglia > 0.6 ? 'Si è slamato… ed era enorme!' : 'Si è slamato! Era quasi tuo.'); }
+            else if (d.esito) {
+                tag.hidden = true;
+                if (d.esito === 'spezzata') { suoni.spezzata(); vibra([90, 40, 90]); } else suoni.perso();
+                const come = { spezzata: 'Crac! La lenza si è spezzata: canna dalla parte opposta, e lascia quando tira.', slamato: 'Lenza troppo molle: si è slamato!', fuggito: 'Si è portato via tutta la lenza!' }[d.esito];
+                passa('fuga', io.taglia > 0.6 ? `${come} Ed era enorme…` : come);
+            }
         };
 
-        /* ── Disegno: 180 pixel di larghezza, ingranditi ── */
+        /* ── Disegno: 180 unità di larghezza, due pixel l'una ── */
         const L = 180;
         let H = 320;
         const riquadro = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
         const linea = (x0, y0, x1, y1, col) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) riquadro(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, 1, 1, col); };
-        const CASE = ['#e08a72', '#f0cf7a', '#ef9a55', '#f3e6d6', '#d98a68', '#f4e08e'];
+        const MARE = ['#2470a2', '#2a84b4', '#3399c2', '#3fb0cd', '#58c8d2', '#7fdcd6'];
         const disegna = (ora) => {
             const orizzonte = Math.round(H * 0.3), riva = H - 62, o = ora / 1000;
-            for (let i = 0; i < 6; i++) riquadro(0, orizzonte * i / 6, L, orizzonte / 6 + 1, ['#7fc4e0', '#90cde4', '#a3d6e6', '#b8dfe6', '#cfe7e2', '#e6eed9'][i]);
-            // Promontorio con il borgo
-            for (let x = 0; x < 92; x++) riquadro(x, orizzonte - 30 * Math.cos(x / 60) ** 0.8 - (x % 7 < 3 ? 1 : 0), 1, 34, x % 5 ? '#5f9a45' : '#558c3e');
-            for (let i = 0; i < 11; i++) { const x = 6 + i * 6, y = orizzonte - 12 + (i * 5) % 7; riquadro(x, y - 6, 6, 14, SCURO); riquadro(x + 1, y - 5, 4, 13, CASE[(i + borgo.length) % 6]); riquadro(x + 2, y - 3, 1, 2, '#3f7a5c'); riquadro(x + 1, y - 6, 4, 1, '#c2694a'); }
-            riquadro(0, orizzonte, L, riva - orizzonte, '#3f9fd0');
-            riquadro(0, orizzonte + 3, 84, 2, '#8b8379');
-            for (let y = orizzonte; y < riva; y += 9) {
-                const q2 = (y - orizzonte) / (riva - orizzonte);
-                riquadro(0, y, L, 9, `rgb(${Math.round(38 + 42 * q2)},${Math.round(120 + 64 * q2)},${Math.round(186 + 40 * q2)})`);
-                for (let x = (y * 13) % 31; x < L; x += 31) riquadro(x + Math.sin(o + y) * 3, y + 4, 5 + (y % 4), 1, '#bfe6f2');
+            riquadro(0, 0, L, orizzonte, '#6fbfe2');
+            if (pronta(fondo)) c.drawImage(fondo, 0, orizzonte - 110, L, 110);
+            // Acqua: blu al largo, turchese verso riva, con le onde che scorrono
+            const alta = riva + 8 - orizzonte;
+            MARE.forEach((col, i) => {
+                const y = orizzonte + alta * (i / MARE.length) ** 1.25;
+                if (!i) return riquadro(0, y, L, alta, col);
+                for (let x = 0; x < L; x += 4) riquadro(x, y + Math.sin(x / 13 + o * 0.7 + i * 2) * (0.6 + i * 0.35), 4, riva + 8 - y, col);
+            });
+            riquadro(0, orizzonte, L, 1, '#d9f3f2');
+            for (let i = 0; i < 46; i++) {
+                const q2 = (i / 46) ** 1.3, largo = 3 + q2 * 9, x = ((i * 67) % (L + 20)) - 10 + Math.sin(o * 0.8 + i) * 4, y = orizzonte + 4 + q2 * (alta - 20);
+                if (Math.sin(o * 0.9 + i * 1.7) < -0.55) continue; // luccicano a turno
+                riquadro(x, y, largo, 1, i % 3 ? '#ffffff55' : '#ffffffaa');
+                if (i % 2) riquadro(x + largo * 0.7, y - 1, largo * 0.5, 1, '#ffffff55');
             }
-            // Riva: sabbia o scogli
-            if (SABBIA.includes(borgo)) { riquadro(0, riva - 3 + Math.sin(o * 1.4) * 2, L, 6, '#eaf8ff'); riquadro(0, riva + 2, L, H - riva, '#f0d79a'); for (let i = 0; i < 40; i++) riquadro((i * 47) % L, riva + 5 + (i * 13) % 56, 2, 1, i % 2 ? '#dcbd78' : '#fbe9bd'); }
-            else { riquadro(0, riva - 2 + Math.sin(o * 1.4) * 2, L, 5, '#eaf8ff'); for (let i = 0; i < 9; i++) { const x = i * 22 - 8, y = riva + (i * 7) % 6; riquadro(x, y, 25, H - y, SCURO); riquadro(x + 1, y + 1, 23, H - y, '#8b8379'); riquadro(x + 3, y + 2, 14, 3, '#b5ac9f'); riquadro(x + 9, y + 14, 12, 2, '#6c655c'); riquadro(x + 4, y + 32, 14, 3, '#a49c90'); } }
+            // Riva, con la schiuma che va e viene
+            for (let x = 0; x < L; x += 3) riquadro(x, riva - 3 + Math.sin(o * 1.4 + x / 19) * 2 + Math.sin(x / 7) * 1.2, 3, 12, '#eefcfa');
+            riquadro(0, riva + 7, L, H - riva, SABBIA.includes(borgo) ? '#f0d9a2' : '#8f8278');
+            if (pronta(terra)) c.drawImage(terra, 0, riva - 1, L, 100);
 
-            // Lenza e galleggiante. In lotta la canna si piega con la tensione e trema quando il pesce tira.
+            for (const w of onde) { const r = 3 + w[2] * 26; c.globalAlpha = stringi(1 - w[2]); anello(w[0], w[1], r, r * 0.36, '#ffffff'); if (r > 9) anello(w[0], w[1], r - 6, (r - 6) * 0.36, '#d9f7f4'); c.globalAlpha = 1; }
+
             const d = io.stato === 'cattura' ? io.sfida : null;
-            const scossa = d && !fermo ? Math.min(3, d.tira * 1.6 + (d.tensione > 0.75 ? 1.2 : 0)) : 0;
-            const sx = Math.sin(o * 61) * scossa, sy = Math.cos(o * 47) * scossa;
-            const tiro = d ? d.tensione * 14 + sx : io.stato === 'carica' ? io.potenza * -14 : 0;
-            const punta = [80 + tiro, riva - 52 + (d ? d.tensione * 20 + sy : 0)];
-            const meta = [98, riva - 22 - (riva - orizzonte - 54) * io.potenza];
-            const fuori = ['lancio', 'attesa', 'abbocca', 'cattura'].includes(io.stato);
-            if (fuori) {
+            const forza = d ? stringi((d.tensione - 0.2) / 0.8) : 0, trema = d && !fermo && d.tensione > 0.8 ? Math.sin(o * 70) * 1.2 : 0;
+            const piede = [54, riva + 6];
+            // Dove finisce la lenza: galleggiante in attesa, bocca del pesce in lotta.
+            const largo = riva - orizzonte, laggiu = (dist) => riva - 14 - (largo - 34) * stringi(dist / 1.25) ** 0.85;
+            const meta = [98, laggiu(0.15 + io.potenza * 0.75)];
+            let alto = 0, pesce = null;
+            if (d) {
+                const vicino = 1 - stringi(d.dist / 1.25), k = 0.55 + 0.65 * vicino, x = 98 + d.x * (34 + 34 * vicino) + trema * 0.6, y = laggiu(d.dist);
+                if (d.fase === 'salto') alto = Math.sin(Math.PI * stringi(1 - d.resta / d.durata)) * (20 + 20 * k);
+                // Il pesce guarda dove va: si gira con dolcezza e s'inclina quando scappa o viene a riva.
+                const vx = x - (io.px ?? x), vy = y - (io.py ?? y);
+                io.px = x; io.py = y;
+                io.volto = stringi((io.volto ?? d.dir) + stringi(d.dir - (io.volto ?? d.dir), -0.12, 0.12), -1, 1);
+                io.china = (io.china ?? 0) * 0.9 + 0.1 * stringi(vy * 1.6 + (FASI[d.fase].fuga ? -0.35 : 0), -0.7, 0.7);
+                const q = 1 - (d.resta / d.durata), china = d.fase === 'salto' ? -0.9 + q * 1.8 : io.china;
+                pesce = { x, y: y - alto, k: k * (0.82 + 0.55 * io.taglia), verso: io.volto, china, fuori: d.fase === 'salto' ? 1 : stringi(0.62 - d.dist) * 0.9, guizzo: d.fase === 'finta' || d.fase === 'riposo' ? 0.5 : 1 + d.tira, vx };
+            }
+            const punta = d ? [56 + d.canna * 46 + (pesce.x - 90) * 0.1 * forza + trema, riva - 62 + Math.abs(d.canna) * 16 + forza * 14]
+                : [80 + (io.stato === 'carica' ? io.potenza * -34 : 0), riva - 58 + (io.stato === 'carica' ? io.potenza * 14 : 0)];
+
+            if (io.stato === 'carica') { // dove cadrà l'esca
+                const y = laggiu(0.15 + io.potenza * 0.75), pieno = io.potenza > 0.9;
+                anello(98, y, 11 + Math.sin(o * 9), 4, pieno ? '#ffe08a' : '#ffffff'); anello(98, y, 6, 2, pieno ? '#ffe08a' : '#ffffff');
+                quadrante(io.potenza, 0.9, 1, pieno ? 'verde' : 'giallo');
+            }
+            if (['lancio', 'attesa', 'abbocca'].includes(io.stato)) {
                 const v = io.stato === 'lancio' ? stringi(io.t / 0.7) : 1;
                 let gx = punta[0] + (meta[0] - punta[0]) * v, gy = punta[1] + (meta[1] - punta[1]) * v - Math.sin(Math.PI * v) * 46;
                 if (io.stato === 'attesa') gy += Math.sin(o * 3) + (io.t > io.finta && io.t < io.finta + 0.3 ? 4 : 0);
-                if (io.stato === 'abbocca') gy += 4 + Math.sin(o * 30) * 1.5;
-                if (d) { gx += (d.pos - 0.5) * 26 + sx * 1.5; gy -= (d.pos - 0.5) * 16 - sy; }
+                if (io.stato === 'abbocca') gy += 5 + Math.sin(o * 30) * 1.5;
                 io.gx = gx; io.gy = gy;
-                linea(...punta, gx, gy - 3, !d || d.tensione < 0.5 ? '#ffffffcc' : d.tensione < 0.75 ? '#ffe08a' : '#ff6b4a');
                 if (v === 1) {
-                    if (io.stato === 'attesa') { // l'ombra che si avvicina
-                        // più è lunga, più il pesce è grosso
-                        const lungo = 8 + Math.round(io.taglia * 14), x = gx + stringi(1 - io.t / io.aspetta) * 44 + Math.sin(o * 2) * 3;
-                        c.globalAlpha = 0.35; riquadro(x - lungo / 2, gy + 7, lungo, 3 + io.taglia * 3, '#123a55'); riquadro(x + lungo / 2, gy + 6, 3, 5 + io.taglia * 3, '#123a55'); c.globalAlpha = 1;
+                    if (io.stato === 'attesa') { // il pesce gira attorno all'esca, sempre più vicino
+                        const manca = stringi(1 - io.t / io.aspetta), a = o * 1.5 + io.taglia * 6, x = gx + Math.cos(a) * (10 + manca * 46), y = gy + 9 + Math.sin(a) * (4 + manca * 12);
+                        nuota({ x, y, k: 0.55 + 0.35 * io.taglia, verso: Math.sin(a) > 0 ? -1 : 1, china: 0, fuori: 0, guizzo: 0.7 }, o);
                     }
-                    const agita = io.stato === 'attesa' ? 1 : 2.4;
-                    for (let i = 0; i < 6; i++) { const b = (o * 0.7 * agita + i / 6) % 1; riquadro(gx - 9 + (i * 7) % 19, gy + 9 - b * 12, i % 2 ? 2 : 1, i % 2 ? 2 : 1, '#eaf8ff'); }
-                    const r = 5 + (o * 6 * agita) % 6; riquadro(gx - r, gy + 3, r * 2, 1, '#eaf8ff99');
+                    const p = (o * (io.stato === 'attesa' ? 0.6 : 2.2)) % 1;
+                    c.globalAlpha = 1 - p; anello(gx, gy + 4, 4 + p * 13, 1.5 + p * 4, '#ffffff'); c.globalAlpha = 1;
                 }
-                riquadro(gx - 3, gy - 4, 7, 8, SCURO); riquadro(gx - 2, gy - 3, 5, 3, '#d8463c'); riquadro(gx - 2, gy, 5, 3, '#fff'); riquadro(gx, gy - 7, 1, 3, SCURO);
-                if (io.stato === 'abbocca') { const y = gy - 40 + Math.sin(o * 18) * 2; riquadro(gx - 7, y - 3, 15, 30, SCURO); riquadro(gx - 6, y - 2, 13, 28, '#e9c46a'); riquadro(gx - 2, y + 2, 5, 13, '#b0573a'); riquadro(gx - 2, y + 18, 5, 5, '#b0573a'); }
+                corda(punta, [gx, gy - 4], io.stato === 'attesa' ? 9 : 2, '#ffffffcc');
+                riquadro(gx - 3, gy - 4, 7, 8, SCURO); riquadro(gx - 2, gy - 3, 5, 3, '#e05a47'); riquadro(gx - 2, gy, 5, 3, '#fff'); riquadro(gx, gy - 7, 1, 3, SCURO);
+                if (io.stato === 'abbocca') { const y = gy - 38 + Math.sin(o * 18) * 2, w = 1 - io.t; anello(gx, gy + 3, 8 + w * 16, 3 + w * 6, '#ffe08a'); riquadro(gx - 7, y - 3, 15, 27, SCURO); riquadro(gx - 6, y - 2, 13, 25, '#ffcf3a'); riquadro(gx - 1, y + 2, 4, 11, '#b0432f'); riquadro(gx - 1, y + 16, 4, 4, '#b0432f'); }
             }
-            for (const g of gocce) riquadro(g[0], g[1], 2, 2, '#eaf8ff');
-            // Pescatore visto di spalle
-            if (eroe.complete && eroe.naturalWidth) c.drawImage(eroe, 96, 0, 16, 26, 26 + sx * 0.5, riva - 26, 32, 52);
-            const piega = d ? d.tensione * 16 : 0; // canna curva, a tratti
-            let da = [54, riva + 5];
-            for (const v of [0.2, 0.4, 0.55, 0.7, 0.85, 1]) {
-                const a = [54 + (punta[0] - 54) * v - Math.sin(Math.PI * v) * piega * 0.5, riva + 5 + (punta[1] - riva - 5) * v - Math.sin(Math.PI * v) * piega];
-                linea(...da, ...a, SCURO); linea(da[0] + 1, da[1], a[0] + 1, a[1], '#b9804c');
-                da = a;
-            }
+            if (pesce) {
+                if (alto) { c.globalAlpha = 0.25; anello(pesce.x, pesce.y + alto, 10 * pesce.k, 3, '#0d3d5c'); c.globalAlpha = 1; }
+                else if (d.tira > 0.4) for (let i = 1; i < 9; i++) { // scia
+                    c.globalAlpha = 0.6 - i * 0.065;
+                    for (const l of [-1, 1]) riquadro(pesce.x - pesce.verso * (i * 4 + 4) * pesce.k, pesce.y + l * i * 1.3 * pesce.k + Math.sin(o * 9 + i) * 0.7, 4, 1, '#ffffff');
+                    c.globalAlpha = 1;
+                }
+                nuota(pesce, o);
+                const bocca = [pesce.x + pesce.verso * 17 * pesce.k * Math.cos(pesce.china), pesce.y + 17 * pesce.k * Math.sin(pesce.china)];
+                io.gx = bocca[0]; io.gy = bocca[1];
+                corda(punta, bocca, (1 - forza) * 16, d.tensione > 0.86 ? '#ff5a3c' : d.tensione > d.zona[1] ? '#ffd24a' : '#ffffff');
+                if (!alto) { const p = (o * 2.4) % 1; c.globalAlpha = 0.8 * (1 - p); anello(bocca[0], bocca[1], 2 + p * 9, 1 + p * 3, '#ffffff'); c.globalAlpha = 1; }
+                if (d.fase === 'riposo') for (let i = 0; i < 3; i++) { const p = (o * 0.8 + i / 3) % 1; c.globalAlpha = 1 - p; anello(pesce.x + 6 + i * 3, pesce.y - 8 - p * 14, 1.5 + i * 0.5, 1.5 + i * 0.5, '#ffffff'); c.globalAlpha = 1; }
+                // Cartellino che segue il pesce: metri e vigore
+                const z = mare.clientWidth / L, largoTag = 84;
+                tag.hidden = false;
+                tag.style.transform = `translate(${Math.round(stringi(pesce.x * z - largoTag / 2, 6, mare.clientWidth - largoTag - 6))}px, ${Math.round(Math.max(112, (pesce.y - 15 * pesce.k - 8) * z - 26))}px)`;
+                const metri = `${Math.max(1, Math.round(d.dist * 24))} m`;
+                if (tag.firstChild.textContent !== metri) tag.firstChild.textContent = metri;
+                tag.lastChild.style.setProperty('--v', `${Math.round(d.vigore * 100)}%`);
+            } else if (io.stato !== 'salpo') { io.px = io.py = io.volto = undefined; tag.hidden = true; }
+            for (const g of gocce) riquadro(g[0], g[1], 2, 2, '#ffffff');
 
-            if (io.stato === 'carica') {
-                const y = riva - 104;
-                riquadro(6, y, 14, 104, SCURO); riquadro(8, y + 2, 10, 100, '#fffaf0'); riquadro(8, y + 2, 10, 10, '#e9c46a');
-                riquadro(8, y + 102 - io.potenza * 100, 10, io.potenza * 100, io.potenza > 0.9 ? '#2f9e5b' : '#b0573a');
-            } else if (io.stato === 'cattura') {
-                const y = 60 + sy, h = H - 136, x = 130 + sx, limite = d.tensione > 0.75, lampo = limite && Math.sin(o * 24) > 0;
-                // pesce e cursore | presa | tensione
-                riquadro(x, y, 46, h + 4, lampo ? '#d8463c' : SCURO); riquadro(x + 2, y + 2, 22, h, '#1f4f8a'); riquadro(x + 26, y + 2, 7, h, '#fffaf0'); riquadro(x + 35, y + 2, 9, h, '#fffaf0');
-                for (let i = 0; i < 6; i++) riquadro(x + 4 + (i * 7) % 18, y + 2 + h - ((o * 14 + i * h / 6) % h), 1, 1, '#9fd3e6');
-                riquadro(x + 2, y + 2 + h * (1 - d.zona - d.alta), 22, h * d.alta, d.dentro ? '#5fc26f' : '#8a9a6a'); riquadro(x + 3, y + 3 + h * (1 - d.zona - d.alta), 20, 2, '#dff5c8');
-                const presa = stringi(d.presa);
-                riquadro(x + 26, y + 2 + h * (1 - presa), 7, h * presa, presa > 0.66 ? '#2f9e5b' : presa > 0.33 ? '#e9c46a' : '#b0573a');
-                riquadro(x + 35, y + 2, 9, h * 0.25, '#f6c9bd'); // zona di rottura
-                riquadro(x + 35, y + 2 + h * (1 - d.tensione), 9, h * d.tensione, limite ? '#d8463c' : d.tensione > 0.5 ? '#ef9a55' : '#6fa8bd');
-                for (let k = 0; k < h; k += 5) riquadro(x + 35, y + 2 + k, 3, 1, '#26313b66'); // si distingue anche senza colori
-                const fy = y + 2 + h * (1 - d.pos), g = Math.round(io.taglia * 2), colore = d.fase === 'riposo' ? '#9fd3e6' : d.tira > 0.5 ? '#d8463c' : '#ef9a55';
-                riquadro(x + 5 - g, fy - 4 - g, 12 + g, 8 + g * 2, SCURO); riquadro(x + 6 - g, fy - 3 - g, 10 + g, 6 + g * 2, colore); riquadro(x + 17, fy - 4, 4, 8, SCURO); riquadro(x + 17, fy - 3, 3, 6, colore); riquadro(x + 7 - g, fy - 2, 2, 2, '#fff');
-                if (d.fase === 'riposo') { riquadro(x + 14, fy - 11, 4, 1, '#fff'); riquadro(x + 16, fy - 10, 1, 1, '#fff'); riquadro(x + 15, fy - 9, 1, 1, '#fff'); riquadro(x + 14, fy - 8, 4, 1, '#fff'); } // Z
+            // Pescatore: si piega dalla parte della canna e punta i piedi quando il pesce tira
+            const passo = d && d.tira > 0.7 ? (Math.floor(o * 5) % 2 ? 224 : 256) : 192;
+            const lui = 26 + (d ? d.canna * 2.5 : 0);
+            if (pronta(eroe)) c.drawImage(eroe, passo, 0, 32, 52, lui, riva - 26 + forza * 1.5, 32, 52);
+            // Canna: sottile in punta, si flette verso il pesce
+            const mani = [piede[0] + (lui - 26), piede[1]], gomito = [mani[0] + (punta[0] - mani[0]) * 0.35, mani[1] + (punta[1] - mani[1]) * (0.62 + forza * 0.3)];
+            const tratti = [];
+            for (let i = 0; i <= 26; i++) { const v = i / 26, w = 1 - v; tratti.push([w * w * mani[0] + 2 * w * v * gomito[0] + v * v * punta[0], w * w * mani[1] + 2 * w * v * gomito[1] + v * v * punta[1], v]); }
+            for (const [bordo, col] of [[1, SCURO], [0, '#c98a4b']]) for (let i = 1; i < tratti.length; i++) {
+                const [a, b, v] = tratti[i], [a0, b0] = tratti[i - 1];
+                c.strokeStyle = col === SCURO ? SCURO : v < 0.22 ? '#5b3a2c' : v > 0.9 ? '#fff1d6' : col;
+                c.lineWidth = 2.6 - v * 1.8 + bordo; c.lineCap = 'round'; c.beginPath(); c.moveTo(a0, b0); c.lineTo(a, b); c.stroke();
             }
+            for (const i of [9, 15, 20, 25]) riquadro(tratti[i][0] - 0.5, tratti[i][1] - 0.5, 1.5, 1.5, '#ffffff');
+            anello(mani[0] + 2, mani[1] - 3, 3, 3, SCURO); riquadro(mani[0] + 1, mani[1] - 4, 3, 3, '#dfe6ea');
+
+            // Il pesce esce dall'acqua e arriva in mano
+            if (io.stato === 'salpo') {
+                const v = stringi(io.t / 0.75), da = [io.gx, io.gy], a = [92, riva - 40], x = da[0] + (a[0] - da[0]) * v, y = da[1] + (a[1] - da[1]) * v - Math.sin(Math.PI * v) * 50;
+                c.globalAlpha = 0.5 * v; for (let i = 0; i < 12; i++) { const g = i * Math.PI / 6 + o * 0.5; linea(x + Math.cos(g) * 24, y + Math.sin(g) * 24, x + Math.cos(g) * (30 + 8 * v), y + Math.sin(g) * (30 + 8 * v), '#ffe08a'); } c.globalAlpha = 1;
+                corda(punta, [x - 10, y], 0, '#ffffff');
+                nuota({ x, y, k: (0.9 + 0.5 * v) * (0.75 + 0.35 * io.taglia), verso: -1, china: (1 - v) * 6.28, fuori: 1, guizzo: 1.6 }, o);
+            }
+        };
+        /** Ellisse vuota, per cerchi e bersagli. */
+        const anello = (x, y, rx, ry, col) => { c.strokeStyle = col; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, 7); c.stroke(); };
+        /** Lenza: `molle` è di quanto fa la pancia. */
+        const corda = (a, b, molle, col) => { c.strokeStyle = col; c.lineWidth = 0.9; c.beginPath(); c.moveTo(...a); c.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + molle, ...b); c.stroke(); };
+        /** Pesce che nuota: la sagoma si vede sempre, i colori solo quando è vicino o fuori dall'acqua. Il corpo ondeggia dalla testa alla coda. */
+        const vasca = Object.assign(document.createElement('canvas'), { width: 46, height: 44 }), v2 = vasca.getContext('2d');
+        const nuota = (p, o) => {
+            const strati = [[sprite(io.pesce, true), p.fuori < 1 ? 0.62 : 0], [sprite(io.pesce, false, borgo), p.fuori]];
+            c.save();
+            c.translate(p.x, p.y);
+            c.scale(p.verso < 0 ? 1 : -1, 1); // il disegno guarda a sinistra
+            c.rotate(p.verso < 0 ? -p.china : p.china);
+            c.scale(p.k * Math.max(0.35, Math.abs(p.verso)), p.k);
+            for (const [img, vede] of strati) {
+                if (vede <= 0.02) continue;
+                v2.clearRect(0, 0, 46, 44);
+                for (let x = 0; x < img.width; x++) {
+                    const v = x / img.width;
+                    v2.drawImage(img, x, 0, 1, img.height, x + 2, 8 + Math.round(Math.sin(o * 9 - v * 4.2) * v * v * 5 * Math.min(1.5, p.guizzo)), 1, img.height);
+                }
+                c.globalAlpha = Math.min(1, vede);
+                c.drawImage(vasca, -23, -22);
+            }
+            c.restore();
+            c.globalAlpha = 1;
         };
         const misura = () => {
             if (!mare.clientWidth) return;
             H = Math.max(200, Math.round(L * mare.clientHeight / mare.clientWidth));
-            tela.width = L; tela.height = H;
+            tela.width = L * 2; tela.height = H * 2;
+            c.scale(2, 2);
             c.imageSmoothingEnabled = false; // si azzera a ogni cambio di misura
         };
         const occhio = new ResizeObserver(misura);
@@ -594,11 +754,13 @@ const Pesca = (() => {
                 if (io.stato !== 'preso') avanza(s);
                 for (const g of gocce) { g[0] += g[2] * s; g[1] += g[3] * s; g[3] += 120 * s; g[4] -= s; }
                 gocce.splice(0, gocce.length, ...gocce.filter((g) => g[4] > 0));
+                for (const w of onde) w[2] += s * 1.3;
+                onde.splice(0, onde.length, ...onde.filter((w) => w[2] < 1));
                 disegna(ora);
             }
             requestAnimationFrame(ciclo);
         });
     }
 
-    return { apri, carica, probabilita, collezione, sprite, nuovaSfida, avanzaSfida, RARITA, COMPORTAMENTI, figura, riempiFigure, stelle, peso, badge, forteDebole, ciclo, per, suoni, vibra, get partita() { return partita; } };
+    return { apri, carica, probabilita, collezione, registra, NOMI, sprite, nuovaSfida, avanzaSfida, RARITA, COMPORTAMENTI, figura, riempiFigure, stelle, peso, badge, forteDebole, ciclo, per, suoni, vibra, get partita() { return partita; } };
 })();

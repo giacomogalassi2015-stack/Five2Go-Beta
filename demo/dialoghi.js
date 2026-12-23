@@ -2,10 +2,10 @@
 /* Dialoghi del villaggio: ogni luogo ha un personaggio che parla per fumetti brevi e propone scelte.
    Una battuta è { volto, testo, carta?, scelte } dove:
      testo   una stringa o più fumetti da leggere uno alla volta
-     carta   l'oggetto mostrato sopra le parole { icona, nome, sotto, dati: [[valore, etichetta]] }
-     scelte  { i: icona, t: testo, s: seconda riga } più una azione: vai (battuta successiva), href (link o telefono), foglio (tabellone), viaggio (altro borgo), pesca (minigioco), lotta (allenatore del borgo), mercato ('vendi' o 'compra'), ciao (chiude) */
+     carta   l'oggetto mostrato sopra le parole { icona, nome, sotto, foto?, dati: [[valore, etichetta]], righe: [[ora, testo]] }
+     scelte  { i: icona, t: testo, s: seconda riga } più una azione: vai (battuta successiva), href (link o telefono), foglio (tabellone), viaggio (altro borgo), pesca (minigioco), lotta (allenatore del borgo), tornei (tornei.js), mercato ('vendi' o 'compra'), ciao (chiude) */
 
-/** Personaggi: [posizione in assets/volti.png, nome]. */
+/** Personaggi: [posizione in assets/volti.png?v=db478fd7, nome]. */
 const VOLTI = { bottegaia: [0, 'La bottegaia'], info: [1, 'Info Point'], farmacista: [2, 'La farmacista'], capostazione: [3, 'Il capostazione'], marinaio: [4, 'Il marinaio'],
     bambino: [5, 'Un bambino in spiaggia'], viaggiatrice: [6, 'Una viaggiatrice'], custode: [7, 'Il custode'], oste: [8, 'L\'oste'], chicco: [null, 'Chicco'] };
 
@@ -13,6 +13,8 @@ const CIAO = { i: '👋', t: 'Ciao, a dopo!', ciao: true };
 /** Ultima scelta: si torna alla battuta di prima, oppure una scelta già pronta. */
 const torna = (vai, t = 'Torniamo indietro') => (typeof vai === 'function' ? { i: '↩️', t, vai } : vai);
 const link = (i, t, href, s = '') => ({ i, t, s, href });
+/** Pagina di five2go.it con numeri e farmacie: dal gioco non si telefona a farmacie e soccorsi. */
+const sulSito = (sezione, titolo) => link('🌐', titolo, `https://five2go.it/#/${sezione}`, 'Si apre five2go.it');
 const chiama = (x, titolo = 'Chiama') => x.telefono && link('📞', titolo, `tel:${x.telefono}`, x.telefono);
 const portami = (x) => x.lat && link('🗺️', 'Portami lì', `https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lon}&travelmode=walking`, 'Apre Google Maps');
 const PARCO = 'https://www.parconazionale5terre.it/rete-sentieristica.php';
@@ -37,7 +39,7 @@ function battutaVoce(b, k, x, volto, indietro) {
     const qui = () => battutaVoce(b, k, x, volto, indietro);
     return { volto, testo: pagine(t(x.descrizione) || FRASE_VUOTA[k] || 'Eccolo qui!'),
         carta: { icona: ICONE[k], nome: t(x.nome), sotto: [t(x.categoria), x.indirizzo].filter(Boolean).join(' · '), dati },
-        scelte: [segreto && { i: '🤫', t: 'Dimmi un segreto', vai: () => ({ volto, testo: pagine(segreto), scelte: [portami(x), torna(qui)] }) }, chiama(x), portami(x), torna(indietro)] };
+        scelte: [segreto && { i: '🤫', t: 'Dimmi un segreto', vai: () => ({ volto, testo: pagine(segreto), scelte: [portami(x), torna(qui)] }) }, k === 'servizi' ? sulSito('numeri', 'Trovi il numero su Five2Go') : chiama(x), portami(x), torna(indietro)] };
 }
 
 function battutaLista(b, k, volto, testo, fine = CIAO, prima = []) {
@@ -48,8 +50,9 @@ function battutaLista(b, k, volto, testo, fine = CIAO, prima = []) {
 /* ── Spiaggia: si guarda il posto o si pesca (pesca.js) ── */
 function battutaSpiaggia(b) {
     const qui = () => battutaSpiaggia(b);
-    return { volto: 'bambino', testo: b.spiagge.length ? 'Un tuffo o una canna da pesca?' : 'Qui niente spiaggia, ma dagli scogli si pesca benissimo!',
-        scelte: [{ i: '🎣', t: 'Andiamo a pescare!', s: 'Scopri i pesci del mare ligure', pesca: true },
+    const romano = b.id === 'riomaggiore'; // è in vacanza da Roma
+    return { volto: 'bambino', testo: romano ? ['Aò! So\' venuto da Roma pe\' pescà, e qua er mare è \'na meraviglia!', 'Daje, pijamo \'sta canna o te fai er bagno?'] : b.spiagge.length ? 'Un tuffo o una canna da pesca?' : 'Qui niente spiaggia, ma dagli scogli si pesca benissimo!',
+        scelte: [{ i: '🎣', t: romano ? 'Daje, annamo a pescà!' : 'Andiamo a pescare!', s: 'Scopri i pesci del mare ligure', pesca: true },
             ...b.spiagge.map((x) => ({ i: ICONE.spiagge, t: t(x.nome), scheda: t(x.nome), vai: () => battutaVoce(b, 'spiagge', x, 'bambino', qui) })), CIAO] };
 }
 
@@ -86,12 +89,18 @@ const battutaInfo = (b) => ({ volto: 'info', testo: 'Ciao! Card, Via dell\'Amore
     scelte: [...D.carte.map((c) => ({ i: c.id === 'treno' ? '🚆' : '🥾', t: c.id === 'treno' ? 'Card Treno' : 'Trekking Card', scheda: c.testi.it.title, vai: () => battutaCarta(c, () => battutaInfo(b)) })),
         { i: '💕', t: 'Prenota la Via dell\'Amore', scheda: 'Via dell\'Amore', vai: () => battutaAmore(() => battutaInfo(b), 'info') },
         { i: '📞', t: 'Numeri utili', vai: () => battutaNumeri(b) },
-        ALLOGGI.some((a) => a.borgo === b.id) && { i: '🛏️', t: 'Dove dormire', scheda: 'Alloggi', foglio: () => schedaAlloggi(b.id) }, CIAO] });
+        ALLOGGI.some((a) => a.borgo === b.id) && { i: '🛏️', t: 'Dove dormire', s: 'Le nostre camere', vai: () => battutaAlloggi(b) }, CIAO] });
+
+/** Le nostre camere: è un invito in prima persona, quindi si capisce da sé di chi sono. Il CIN va sempre mostrato. */
+const battutaAlloggi = (b) => ({ volto: 'chicco', testo: `Vuoi dormire a ${b.nome}? Vieni da noi!`,
+    scelte: [...ALLOGGI.filter((a) => a.borgo === b.id).map((a) => ({ i: '🛏️', t: a.nome, s: a.indirizzo, scheda: a.nome, vai: () => battutaAlloggio(b, a) })), sulSito('alloggi', 'Tutte le nostre camere'), CIAO] });
+const battutaAlloggio = (b, a) => ({ volto: 'chicco', testo: pagine(a.testo), carta: { foto: a.foto, icona: '🛏️', nome: a.nome, sotto: `${a.indirizzo} · CIN\u00a0${a.cin}` },
+    scelte: [a.whatsapp && link('💬', 'Scrivici su WhatsApp', `https://wa.me/${a.whatsapp}`), a.sito && link('🌐', 'Foto e camere', a.sito, new URL(a.sito).hostname.replace('www.', '')), portami(a), torna(() => battutaAlloggi(b))] });
 
 function battutaNumeri(b) {
     const urgenti = cerca(b, EMERGENZA);
-    const voce = (x) => ({ i: urgenti.includes(x) ? '🚨' : '📞', t: t(x.nome), s: x.telefono, scheda: t(x.nome), vai: () => battutaVoce(b, 'servizi', x, 'info', () => battutaNumeri(b)) });
-    return { volto: 'info', testo: 'Tocca un nome: ti dico a cosa serve e lo puoi chiamare.', scelte: [...[...urgenti, ...b.servizi.filter((x) => !urgenti.includes(x))].map(voce), torna(() => battutaInfo(b))] };
+    const voce = (x) => ({ i: urgenti.includes(x) ? '🚨' : 'ℹ️', t: t(x.nome), scheda: t(x.nome), vai: () => battutaVoce(b, 'servizi', x, 'info', () => battutaNumeri(b)) });
+    return { volto: 'info', testo: 'Tocca un nome e ti dico a cosa serve. I numeri aggiornati sono sul sito.', scelte: [sulSito('numeri', 'Numeri utili su Five2Go'), ...[...urgenti, ...b.servizi.filter((x) => !urgenti.includes(x))].map(voce), torna(() => battutaInfo(b))] };
 }
 
 function battutaCarta(carta, indietro, volto = 'info') {
@@ -124,14 +133,14 @@ function battutaAmore(indietro, volto) {
             torna(indietro)] };
 }
 
-/* ── Farmacia: i numeri si vedono subito ── */
+/* ── Farmacia: nome, indirizzo e informazioni; per i numeri si va sul sito ── */
 function battutaFarmacia(b) {
-    const [f] = b.farmacie;
-    const medico = cerca(b, MEDICO)[0], emergenza = cerca(b, EMERGENZA)[0];
-    return { volto: 'farmacista', testo: 'Ciao! Come posso aiutarti?', carta: f && { icona: '💊', nome: t(f.nome), sotto: f.indirizzo },
-        scelte: [...b.farmacie.map((x) => chiama(x, b.farmacie.length > 1 ? `Chiama ${t(x.nome)}` : 'Chiama la farmacia')),
-            medico && { i: '🩺', t: 'È chiusa, o mi serve un medico', vai: () => ({ volto: 'farmacista', carta: { icona: '🩺', nome: t(medico.nome) }, testo: pagine(t(medico.descrizione) || 'Chiama la Guardia Medica.'), scelte: [chiama(medico, 'Chiama la Guardia Medica'), torna(() => battutaFarmacia(b))] }) },
-            emergenza && { ...chiama(emergenza, 'È un\'emergenza!'), i: '🚨' }, CIAO] };
+    const [f] = b.farmacie, altre = b.farmacie.slice(1);
+    const medico = cerca(b, MEDICO)[0], qui = () => battutaFarmacia(b);
+    return { volto: 'farmacista', testo: f ? 'Ciao! La farmacia è qui.' : 'Ciao! Sul sito trovi le farmacie più vicine.', carta: f && { icona: '💊', nome: t(f.nome), sotto: f.indirizzo },
+        scelte: [sulSito('farmacie', 'Farmacie su Five2Go'),
+            ...altre.map((x) => ({ i: '💊', t: t(x.nome), s: x.indirizzo, vai: () => ({ volto: 'farmacista', testo: 'C\'è anche questa.', carta: { icona: '💊', nome: t(x.nome), sotto: x.indirizzo }, scelte: [torna(qui)] }) })),
+            medico && t(medico.descrizione) && { i: '🩺', t: 'E se è chiusa?', vai: () => ({ volto: 'farmacista', carta: { icona: '🩺', nome: t(medico.nome) }, testo: pagine(t(medico.descrizione)), scelte: [sulSito('numeri', 'Numeri utili su Five2Go'), torna(qui)] }) }, CIAO] };
 }
 
 /* ── Simbolo del borgo e attrazioni: per prima quella del simbolo, se c'è nei dati ── */
@@ -139,7 +148,7 @@ function battutaSimbolo(b, s) {
     const prima = b.attrazioni.filter((x) => s.voce?.test(t(x.nome)));
     const ordinate = { ...b, attrazioni: [...prima, ...b.attrazioni.filter((x) => !prima.includes(x))] };
     return battutaLista(ordinate, 'attrazioni', 'custode', `${s.presenta} ${b.attrazioni.length > 1 ? 'Di quale posto vuoi sapere di più?' : 'Vuoi scoprire un altro posto?'}`, CIAO,
-        [{ i: '⚔️', t: 'Sfida Allenatore', s: 'Metti alla prova i tuoi pesci', lotta: true }]);
+        [{ i: '⚔️', t: 'Sfida Allenatore', s: 'Metti alla prova i tuoi pesci', lotta: true }, { i: '🏆', t: 'Tornei', s: 'Lampo, del giorno e del giovedì', tornei: true }]);
 }
 
 /* ── Sentieri: un cartello solo, con tutti quelli del borgo ── */
@@ -209,11 +218,11 @@ const bello = (f) => (f === f.toUpperCase() ? f.toLowerCase().replace(/(^|[\s.(]
  * Apre i dialoghi dentro `el` (un <dialog>). `suFoglio(html)` apre il tabellone, `suScheda(nome)` viene chiamata per ogni voce scelta, `suViaggio(id)` porta a un altro borgo.
  * Risponde con { mostra(battuta, distintivo) }.
  */
-/** Gioco (giallo), guida vera con dati reali (azzurro) o semplice navigazione (nessun colore). */
-const genere = (s) => (s.gioco || s.pesca || s.lotta || s.mercato || s.viaggio ? 'gioco' : s.ciao || s.i === '↩️' ? '' : 'guida');
+/** Gioco (icona gialla), guida vera con dati reali (azzurra) o uscita, che sta nel piede del pannello. */
+const genere = (s) => (s.gioco || s.pesca || s.lotta || s.tornei || s.mercato || s.viaggio ? 'gioco' : s.ciao || s.i === '↩️' ? '' : 'guida');
 const GENERI = { gioco: ['🎮 Gioca', 'è un gioco'], guida: ['📖 Guida', 'informazioni vere'] };
 
-function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suMercato }) {
+function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suTornei, suMercato }) {
     let scelte = [], fumetti = [], n = 0, scrivi = 0, finito = true;
     const q = (s) => el.querySelector(s);
     const lento = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -222,23 +231,24 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suMe
         clearInterval(scrivi);
         finito = true;
         q('.d-testo').textContent = fumetti[n];
-        const ultimo = n === fumetti.length - 1;
-        q('.d-avanti').hidden = ultimo;
-        q('.d-scelte').hidden = !ultimo;
-        (ultimo ? q('.d-scelte > :is(a, button)') : q('.d-avanti')).focus({ preventScroll: true });
+        (n < fumetti.length - 1 ? q('.d-avanti') : q('.d-scelte > :is(a, button)') ?? q('.d-piede [data-n]'))?.focus({ preventScroll: true });
     };
     const fumetto = () => {
         clearInterval(scrivi);
         q('.d-voce').textContent = fumetti[n]; // per chi usa un lettore di schermo: la frase intera, una volta
-        q('.d-scelte').hidden = true;
-        q('.d-avanti').hidden = true;
+        // Le scelte arrivano con l'ultimo fumetto, già mentre si scrive: il pannello prende subito la sua misura.
+        const ultimo = n === fumetti.length - 1;
+        q('.d-avanti').hidden = ultimo;
+        el.querySelectorAll('.d-scelte, .d-piede [data-n]').forEach((x) => { x.hidden = !ultimo; });
         if (lento) return fineScrittura();
         finito = false;
         const inizio = performance.now(), passo = Math.min(16, 1100 / fumetti[n].length);
-        q('.d-testo').textContent = '';
+        const resto = document.createElement('span'), scritto = document.createTextNode('');
+        resto.textContent = fumetti[n];
+        q('.d-testo').replaceChildren(scritto, resto);
         scrivi = setInterval(() => {
             const k = Math.ceil((performance.now() - inizio) / passo);
-            if (k >= fumetti[n].length) fineScrittura(); else q('.d-testo').textContent = fumetti[n].slice(0, k);
+            if (k >= fumetti[n].length) fineScrittura(); else { scritto.data = fumetti[n].slice(0, k); resto.textContent = fumetti[n].slice(k); }
         }, 16);
     };
     const avanti = () => { if (!finito) fineScrittura(); else if (n < fumetti.length - 1) { n += 1; fumetto(); } };
@@ -247,21 +257,22 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suMe
         const [posto, nome] = VOLTI[battuta.volto];
         const { carta } = battuta;
         fumetti = [battuta.testo].flat().filter(Boolean);
-        // Prima il gioco, poi la guida, in fondo le uscite; i titoli servono solo se ci sono tutti e due.
-        const tutte = battuta.scelte.filter(Boolean), gruppi = ['gioco', 'guida', ''].map((g) => tutte.filter((s) => genere(s) === g));
-        const misto = gruppi[0].length > 0 && gruppi[1].length > 0;
-        scelte = misto ? gruppi.flat() : tutte;
+        // Prima il gioco, poi la guida (i titoli servono solo se ci sono tutti e due); le uscite stanno nel piede.
+        scelte = battuta.scelte.filter(Boolean);
         n = 0;
-        el.innerHTML = `<div class="d-corpo">${distintivo}
-            ${carta ? `<div class="d-carta"><i aria-hidden="true">${carta.icona}</i><div><b>${esc(carta.nome)}</b>${carta.sotto ? `<small>${esc(carta.sotto)}</small>` : ''}</div>
+        const [gioco, guida, uscite] = ['gioco', 'guida', ''].map((g) => scelte.filter((s) => genere(s) === g));
+        const misto = gioco.length > 0 && guida.length > 0;
+        const voce = (s) => {
+            const dentro = `<i aria-hidden="true">${s.i}</i><span>${esc(s.t)}${s.s ? `<small>${esc(s.s)}</small>` : ''}</span>`, g = genere(s);
+            return s.href ? `<a class="${g}" href="${esc(s.href)}"${s.href.startsWith('tel:') ? '' : ' target="_blank" rel="noopener"'}>${dentro}</a>` : `<button class="${g}" data-n="${scelte.indexOf(s)}">${dentro}</button>`;
+        };
+        const gruppo = (g, voci) => (misto ? `<h3 class="d-genere">${GENERI[g][0]} <small>${GENERI[g][1]}</small></h3>` : '') + voci.map(voce).join('');
+        el.innerHTML = `<div class="d-corpo">${distintivo}<div class="d-pannello">
+            ${carta ? `<div class="d-carta">${carta.foto ? `<img src="${esc(carta.foto)}" alt="">` : ''}<i aria-hidden="true">${carta.icona}</i><div><b>${esc(carta.nome)}</b>${carta.sotto ? `<small>${esc(carta.sotto)}</small>` : ''}</div>
                 ${carta.dati?.length ? `<ul>${carta.dati.map(([v, e]) => `<li><b>${esc(v)}</b>${esc(e)}</li>`).join('')}</ul>` : ''}${carta.righe ? `<ol>${carta.righe.map(([o, x]) => `<li><b>${esc(o)}</b> ${esc(x)}</li>`).join('')}</ol>` : ''}</div>` : ''}
-            <div class="d-fumetto"><i class="d-volto${posto === null ? ' d-chicco' : ''}" style="--n:${posto ?? 0}"></i><div class="d-parole"><h2 id="dialogo-nome">${esc(nome)}</h2><p class="d-testo" aria-hidden="true"></p><p class="d-voce" aria-live="polite"></p></div>
-                <button class="d-avanti" hidden>Avanti ▼</button></div>
-            <div class="d-scelte" hidden>${scelte.map((s, i) => {
-                const g = genere(s), titolo = misto && (!i || genere(scelte[i - 1]) !== g) ? (g ? `<h3 class="d-genere ${g}">${GENERI[g][0]} <small>${GENERI[g][1]}</small></h3>` : '<hr>') : '';
-                const dentro = `<i aria-hidden="true">${s.i}</i><span>${esc(s.t)}${s.s ? `<small>${esc(s.s)}</small>` : ''}</span>`;
-                return titolo + (s.href ? `<a class="${g}" href="${esc(s.href)}"${s.href.startsWith('tel:') ? '' : ' target="_blank" rel="noopener"'}>${dentro}</a>` : `<button class="${g}" data-n="${i}">${dentro}</button>`);
-            }).join('')}</div></div>`;
+            <div class="d-fumetto"><i class="d-volto${posto === null ? ' d-chicco' : ''}" style="--n:${posto ?? 0}"></i><div class="d-parole"><h2 id="dialogo-nome">${esc(nome)}</h2><p class="d-testo" aria-hidden="true"></p><p class="d-voce" aria-live="polite"></p></div></div>
+            ${gioco.length + guida.length ? `<div class="d-scelte" hidden>${gruppo('gioco', gioco)}${gruppo('guida', guida)}</div>` : ''}
+            <div class="d-piede"><button class="d-avanti" hidden>Avanti ▼</button>${uscite.map((s) => `<button data-n="${scelte.indexOf(s)}" hidden><span aria-hidden="true">${s.i}</span> ${esc(s.t)}</button>`).join('')}</div></div></div>`;
         if (!el.open) el.showModal();
         fumetto();
     };
@@ -271,8 +282,8 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suMe
         const s = scelte[target.closest('[data-n]')?.dataset.n];
         if (s) {
             if (s.scheda) suScheda(s.scheda);
-            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else if (s.viaggio) suViaggio(s.viaggio); else if (s.pesca) suPesca(); else if (s.lotta) suLotta(); else if (s.mercato) suMercato(s.mercato); else mostra(s.vai());
-        } else if (target.closest('.d-fumetto')) avanti();
+            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else if (s.viaggio) suViaggio(s.viaggio); else if (s.pesca) suPesca(); else if (s.lotta) suLotta(); else if (s.tornei) suTornei(); else if (s.mercato) suMercato(s.mercato); else mostra(s.vai());
+        } else if (target.closest('.d-fumetto, .d-avanti')) avanti();
     };
     el.addEventListener('close', () => { clearInterval(scrivi); el.innerHTML = ''; });
     return { mostra };

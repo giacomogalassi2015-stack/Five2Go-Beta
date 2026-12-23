@@ -92,6 +92,19 @@ const Squadra = (() => {
                 }).join('')}</div>` : '<p class="z-niente">Nessun pesce con questi filtri.</p>'}`, fuoco);
         };
 
+        /* ── Crescita: dove può arrivare e cosa manca ── */
+        const requisito = (r, p) => ({
+            livello: () => `Livello ${r.valore}`, pesoMin: () => `Almeno ${Pesca.peso(r.valore)} (ora ${Pesca.peso(p.peso)})`, pesoMax: () => `Non più di ${Pesca.peso(r.valore)} (ora ${Pesca.peso(p.peso)})`,
+            vittoria: () => `Vinci una sfida${r.valore ? ` a ${r.valore.map((b) => dati.regioni[b].nome).join(' o ')}` : ''}`
+        })[r.che]();
+        const crescita = (p) => {
+            const strade = specie(p).evoluzioni ?? [], visti = Pesca.collezione();
+            return strade.length ? `<h3>✨ ${strade.length > 1 ? 'Può diventare' : 'Diventerà'}</h3><ul class="z-strade">${strade.map((v) => {
+                const s = PesciStore.specie(v.in), noto = visti[s.id];
+                return `<li>${Pesca.figura(s, !noto, noto ? p.borgoCattura : '')}<div><b>${noto ? e(s.nome) : '???'}</b>${PesciStore.requisiti(p, v).map((r) => `<span${r.ok ? ' class="fatto"' : ''}>${r.ok ? '✓' : r.che === 'pesoMax' ? '✗' : '○'} ${e(requisito(r, p))}</span>`).join('')}</div></li>`;
+            }).join('')}</ul>` : '';
+        };
+
         /* ── Scheda di un pesce ── */
         const vediScheda = (uid) => {
             const { squadra, deposito } = PesciStore.leggi();
@@ -103,7 +116,7 @@ const Squadra = (() => {
                 ${barraPs(p)}${barraXp(p)}${p.livello < 100 ? `<p><small>Al livello ${p.livello + 1} mancano ${manca} XP</small></p>` : ''}
                 <dl><div><dt>Peso</dt><dd>${Pesca.peso(p.peso)}</dd></div><div><dt>Pescato a</dt><dd>${e(dati.regioni[p.borgoCattura]?.nome ?? '—')}</dd></div></dl>${Pesca.forteDebole(p.borgoCattura)}
                 <ul class="p-stats">${STATISTICHE.map(([k, n]) => `<li><span>${n}</span><i style="--v:${forza[k] / massima * 100}%"></i><b>${forza[k]}</b></li>`).join('')}</ul>
-                <h3>Mosse</h3><ul class="z-elenco">${s.mosse.map((m) => `<li data-tipo="${e(m.tipo)}"><b>${e(m.nome)}</b>${tipo(m.tipo)}<small>${m.potenza ? `Potenza ${m.potenza} · ` : ''}Precisione ${m.precisione}%${m.effetto ? `<br>${e(dati.effetti[m.effetto].testo)}` : ''}</small></li>`).join('')}</ul>
+                ${crescita(p)}<h3>Mosse</h3><ul class="z-elenco">${s.mosse.map((m) => `<li data-tipo="${e(m.tipo)}"><b>${e(m.nome)}</b>${tipo(m.tipo)}<small>${m.potenza ? `Forza ${m.potenza} · ${e(dati.mare.quote[m.quota])}${m.larga ? ' · larga' : ''} · ` : ''}fiato ${Duello.costo(m)}${m.effetto ? `<br>${e(dati.effetti[m.effetto].testo)}` : ''}</small></li>`).join('')}</ul>
                 <div class="z-comandi">${posto < 0 ? `<button class="forte" data-schiera="${e(uid)}">🎒 Metti in squadra</button>` : `${posto ? `<button data-primo="${e(uid)}">👑 Metti primo</button>` : ''}<button data-deposita="${e(uid)}">📦 Deposito</button>`}<button data-libera="${e(uid)}">🌊 Libera</button></div></article>`, '.z-torna');
         };
         const vediCambio = (uid) => {

@@ -142,6 +142,13 @@ const PesciStore = (() => {
         salva(a);
         return { ok: true };
     };
+    /** Premio di un torneo: monete e aiutini. */
+    const premia = ({ monete = 0, aiuti = {} }) => {
+        const a = leggi();
+        a.monete = Math.min(999999, a.monete + monete);
+        for (const [id, n] of Object.entries(aiuti)) a.borsa[id] = Math.min(dati.mercato.maxAiuti, a.borsa[id] + n);
+        salva(a);
+    };
     /** Toglie dalla borsa un aiutino per tipo e dice quali c'erano davvero. */
     const consuma = (ids) => {
         const a = leggi(), usati = ids.filter((id) => a.borsa[id] > 0);
@@ -158,7 +165,10 @@ const PesciStore = (() => {
         if (!p) return no('Questo pesce non c\'è più.');
         const s = specie(p.specieId), max = dati.crescita.livelloMax, da = { livello: p.livello, stat: statistiche(s, p.livello) };
         p.xp = Math.min(p.xp + Math.max(0, Math.floor(quanta)), xpPerLivello(s, max));
-        while (p.livello < max && p.xp >= xpPerLivello(s, p.livello + 1)) p.livello += 1;
+        while (p.livello < max && p.xp >= xpPerLivello(s, p.livello + 1)) {
+            p.livello += 1;
+            p.peso = Math.max(p.peso, Math.min(s.pesoMax, Math.round(p.peso * (1 + dati.crescita.pesoPerLivello) * 10000) / 10000)); // crescendo ingrassa
+        }
         const stat = statistiche(s, p.livello);
         p.psAttuali += stat.ps - p.psMax;
         p.psMax = stat.ps;
@@ -172,11 +182,36 @@ const PesciStore = (() => {
         salva(a);
     };
 
+    /* ── Evoluzioni: le strade di ogni specie stanno in pesci.json ("evoluzioni"). Contano livello, peso e il borgo dove si vince la sfida ── */
+    /** Cosa serve per una strada, e se c'è già. Con `borgo` controlla anche il posto. */
+    const requisiti = (p, strada, borgo) => {
+        const v = [{ che: 'livello', valore: strada.livello, ok: p.livello >= strada.livello }];
+        if (strada.pesoMin) v.push({ che: 'pesoMin', valore: strada.pesoMin, ok: p.peso >= strada.pesoMin });
+        if (strada.pesoMax) v.push({ che: 'pesoMax', valore: strada.pesoMax, ok: p.peso <= strada.pesoMax });
+        v.push({ che: 'vittoria', valore: strada.borghi ?? null, ok: Boolean(borgo) && (!strada.borghi || strada.borghi.includes(borgo)) });
+        return v;
+    };
+    /** La strada aperta dopo una sfida vinta in `borgo`, se c'è. */
+    const evoluzionePronta = (uid, borgo) => {
+        const { squadra, deposito } = leggi(), p = [...squadra, ...deposito].find((x) => x.uid === uid);
+        return p && specie(p.specieId).evoluzioni?.find((v) => requisiti(p, v, borgo).every((x) => x.ok));
+    };
+    const evolvi = (uid, borgo) => {
+        const strada = evoluzionePronta(uid, borgo);
+        if (!strada) return no('Non è ancora il momento.');
+        const a = leggi(), p = [...a.squadra, ...a.deposito].find((x) => x.uid === uid), prima = specie(p.specieId), dopo = specie(strada.in), max = dati.crescita.livelloMax;
+        const da = xpPerLivello(prima, p.livello), quota = p.livello < max ? (p.xp - da) / (xpPerLivello(prima, p.livello + 1) - da) : 0;
+        const xp = xpPerLivello(dopo, p.livello), stat = statistiche(dopo, p.livello);
+        Object.assign(p, { specieId: dopo.id, xp: xp + (p.livello < max ? Math.floor((xpPerLivello(dopo, p.livello + 1) - xp) * quota) : 0), psAttuali: stat.ps, psMax: stat.ps });
+        salva(a);
+        return { ok: true, pesce: p, prima, dopo, da: statistiche(prima, p.livello), a: stat };
+    };
+
     /* ── Vantaggi: numeri e cicli stanno in pesci.json ("efficacia" e "regioni") ── */
     /** Moltiplicatore dei danni fra due regioni (borghi di cattura). */
     const vantaggioRegione = (da, a) => { const r = dati.regioni[da], x = dati.efficacia; return !r ? 1 : r.forteContro === a ? x.regioneForte : r.deboleContro === a ? x.regioneDebole : 1; };
     /** Moltiplicatore fra il tipo della mossa e il tipo di chi la riceve. */
     const vantaggioTipo = (da, a) => { const x = dati.efficacia; return x.tipi[da] === a ? x.tipoForte : x.tipi[a] === da ? x.tipoDebole : 1; };
 
-    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, consuma, aggiungiXp, cura, vantaggioRegione, vantaggioTipo };
+    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, premia, consuma, aggiungiXp, cura, requisiti, evoluzionePronta, evolvi, vantaggioRegione, vantaggioTipo };
 })();

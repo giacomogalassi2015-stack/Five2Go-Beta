@@ -1766,23 +1766,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     window.currentViewName = 'home';
     const lista = _listaNelLink();
+    const pagina = _paginaNelLink();
     history.replaceState({ view: 'home' }, '', '#/home');
     setupHeaderElements?.();
     updateNavBar?.();
     switchView('home');
     window._initPullToRefresh();
     if (lista) _apriLista(lista);
+    if (pagina) _apriPagina(pagina);
     // Link con i preferiti aperto mentre il sito è già in questa scheda
     window.addEventListener('hashchange', () => {
         const l = _listaNelLink();
-        if (!l) return;
+        const p = _paginaNelLink();
+        if (!l && !p) return;
         history.replaceState({ view: 'home' }, '', '#/home');
-        _apriLista(l);
+        if (l) _apriLista(l); else _apriPagina(p);
     });
 });
 
 // Link #/preferiti/… creato da _shareWishlist() in features.js
 function _listaNelLink() { return (location.hash.match(/^#\/preferiti\/([\w-]+)$/) || [])[1] || null; }
+// Link #/farmacie, #/numeri e #/alloggi, usati dal gioco: aprono la pagina dentro Servizi
+function _paginaNelLink() { return { '#/farmacie': 'Farmacie', '#/numeri': 'Numeri_utili', '#/alloggi': 'Alloggi' }[location.hash] || null; }
+async function _apriPagina(tabella) {
+    await switchView('servizi');
+    if (tabella === 'Alloggi') renderAlloggi(); else renderSimpleList(tabella);
+}
 async function _apriLista(codici) {
     await window._importWishlist(codici);
     switchView('wishlist');
