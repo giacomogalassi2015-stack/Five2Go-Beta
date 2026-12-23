@@ -67,9 +67,9 @@ const Squadra = (() => {
         /* ── Squadra ── */
         const vediSquadra = () => {
             vista = 'squadra';
-            const { squadra, deposito, monete, borsa, attrezzi } = PesciStore.leggi();
+            const { squadra, deposito, monete, borsa, attrezzi, tesori } = PesciStore.leggi();
             const vuoti = PesciStore.MAX_SQUADRA - squadra.length;
-            mostra(`<p class="z-borsa"><b>🪙 ${monete}</b>${Object.entries(dati.mercato.aiuti).filter(([k]) => borsa[k]).map(([k, x]) => `<span title="${e(x.nome)}">${x.icona} ${borsa[k]}</span>`).join('')}${Object.entries(dati.mercato.attrezzi).filter(([k]) => attrezzi[k].livello).map(([k, x]) => `<span title="${e(x.livelli[attrezzi[k].livello - 1].nome)}">${x.icona} ${attrezzi[k].resta}</span>`).join('')}</p>${squadra.length ? '' : '<p class="z-niente">🎣 Non hai ancora pesci.<br>Vai alla Spiaggia e pesca il primo!</p>'}<ol class="z-squadra">${squadra.map((p, i) => {
+            mostra(`<p class="z-borsa"><b>🪙 ${monete}</b>${Object.entries(dati.mercato.aiuti).filter(([k]) => borsa[k]).map(([k, x]) => `<span title="${e(x.nome)}">${x.icona} ${borsa[k]}</span>`).join('')}${Object.entries(dati.mercato.attrezzi).filter(([k]) => attrezzi[k].livello).map(([k, x]) => `<span title="${e(x.livelli[attrezzi[k].livello - 1].nome)}">${x.icona} ${attrezzi[k].resta}</span>`).join('')}${Object.entries(Obiettivi.TESORI).filter(([k]) => tesori[k]).map(([k, x]) => `<span title="${e(x.nome)}">${x.icona} ${tesori[k]}</span>`).join('')}</p>${squadra.length ? '' : '<p class="z-niente">🎣 Non hai ancora pesci.<br>Vai alla Spiaggia e pesca il primo!</p>'}<ol class="z-squadra">${squadra.map((p, i) => {
                 const s = specie(p);
                 return `<li class="z-pesce${i ? '' : ' capo'}"><button class="z-foto" data-scheda="${e(p.uid)}" aria-label="Scheda di ${e(s.nome)}">${Pesca.figura(s, false, p.borgoCattura)}</button>
                     <div class="z-dati">${i ? '' : '<b class="z-capo">👑 Caposquadra</b>'}<h2>${e(s.nome)} <small>Liv. ${p.livello}</small></h2>${Pesca.badge(p.borgoCattura)} ${tipo(s.tipo)}${barraPs(p)}${barraXp(p)}</div>
@@ -105,6 +105,24 @@ const Squadra = (() => {
             }).join('')}</ul>` : '';
         };
 
+        /** Pulsanti per i premi del pass, solo se servono a questo pesce. */
+        const premi = (p) => {
+            const { tesori } = PesciStore.leggi(), visti = Pesca.collezione(), strade = tesori.pietra ? PesciStore.stradePietra(p) : [];
+            return `${tesori.caramella && p.livello < 100 ? `<button class="forte" data-caramella="${e(p.uid)}">🍬 Dai la Caramella rara (${tesori.caramella})</button>` : ''}${strade.map((v) => `<button class="forte" data-pietra="${e(v.in)}" data-di="${e(p.uid)}">💎 Usa la Pietra${strade.length > 1 ? `: ${visti[v.in] ? e(PesciStore.specie(v.in).nome) : `strada ${strade.indexOf(v) + 1}`}` : ` evolutiva (${tesori.pietra})`}</button>`).join('')}`;
+        };
+        const evolvi = async (uid, pietra) => {
+            const { squadra, deposito } = PesciStore.leggi(), p = [...squadra, ...deposito].find((x) => x.uid === uid);
+            if (!p) return vediSquadra();
+            const prima = specie(p), dopo = PesciStore.specie(pietra);
+            mostra(`<article class="p-scheda"><div class="l-muta">${Pesca.figura(prima, false, p.borgoCattura)}</div></article>`);
+            const m = q('.l-muta');
+            await Lotta.evoluzione.alterna(m, prima, dopo);
+            if (!m.isConnected) return; // chiuso o cambiata scheda: la Pietra non è stata usata
+            const r = Lotta.evoluzione.evolvi(uid, null, pietra);
+            if (!r.ok) { avvisa(r.motivo); return vediScheda(uid); }
+            mostra(`<article class="p-scheda">${Lotta.evoluzione.nuovaForma(r)}<button class="btn" data-scheda="${e(uid)}">Avanti</button></article>`, '.btn');
+        };
+
         /* ── Scheda di un pesce ── */
         const vediScheda = (uid) => {
             const { squadra, deposito } = PesciStore.leggi();
@@ -117,7 +135,7 @@ const Squadra = (() => {
                 <dl><div><dt>Peso</dt><dd>${Pesca.peso(p.peso)}</dd></div><div><dt>Pescato a</dt><dd>${e(dati.regioni[p.borgoCattura]?.nome ?? '—')}</dd></div></dl>${Pesca.forteDebole(p.borgoCattura)}
                 <ul class="p-stats">${STATISTICHE.map(([k, n]) => `<li><span>${n}</span><i style="--v:${forza[k] / massima * 100}%"></i><b>${forza[k]}</b></li>`).join('')}</ul>
                 ${crescita(p)}<h3>Mosse</h3><ul class="z-elenco">${s.mosse.map((m) => `<li data-tipo="${e(m.tipo)}"><b>${e(m.nome)}</b>${tipo(m.tipo)}<small>${m.potenza ? `Forza ${m.potenza} · ${e(dati.mare.quote[m.quota])}${m.larga ? ' · larga' : ''} · ` : ''}fiato ${Duello.costo(m)}${m.effetto ? `<br>${e(dati.effetti[m.effetto].testo)}` : ''}</small></li>`).join('')}</ul>
-                <div class="z-comandi">${posto < 0 ? `<button class="forte" data-schiera="${e(uid)}">🎒 Metti in squadra</button>` : `${posto ? `<button data-primo="${e(uid)}">👑 Metti primo</button>` : ''}<button data-deposita="${e(uid)}">📦 Deposito</button>`}<button data-libera="${e(uid)}">🌊 Libera</button></div></article>`, '.z-torna');
+                <div class="z-comandi">${premi(p)}${posto < 0 ? `<button class="forte" data-schiera="${e(uid)}">🎒 Metti in squadra</button>` : `${posto ? `<button data-primo="${e(uid)}">👑 Metti primo</button>` : ''}<button data-deposita="${e(uid)}">📦 Deposito</button>`}<button data-libera="${e(uid)}">🌊 Libera</button></div></article>`, '.z-torna');
         };
         const vediCambio = (uid) => {
             const { squadra, deposito } = PesciStore.leggi(), nuovo = deposito.find((p) => p.uid === uid);
@@ -131,7 +149,7 @@ const Squadra = (() => {
         el.onclick = ({ target }) => {
             const b = target.closest('button');
             if (!b) return;
-            const { tab, scheda, primo, deposita, schiera, libera, fuori, entra } = b.dataset;
+            const { tab, scheda, primo, deposita, schiera, libera, fuori, entra, caramella, pietra, di } = b.dataset;
             if (b.matches('.p-chiudi')) return chiudi();
             avvisa();
             if (tab) (tab === 'squadra' ? vediSquadra : vediDeposito)();
@@ -142,6 +160,13 @@ const Squadra = (() => {
                 if (PesciStore.leggi().squadra.length >= PesciStore.MAX_SQUADRA) vediCambio(schiera);
                 else { const n = nome(schiera); esito(PesciStore.inSquadra(schiera), `${n} entra in squadra!`); }
             } else if (fuori) { const n = nome(entra); esito(PesciStore.inSquadra(entra, fuori), `${n} entra in squadra!`); }
+            else if ((caramella || pietra) && !b.matches('.certo')) { b.classList.add('certo'); b.textContent = caramella ? '🍬 Tocca ancora per dargliela' : '💎 Tocca ancora: non si torna indietro'; }
+            else if (caramella) {
+                const r = PesciStore.caramella(caramella);
+                if (r.ok) { Pesca.suoni.sveglia(); Pesca.suoni.preso(); }
+                vediScheda(caramella);
+                avvisa(r.ok ? `Gnam! ${nome(caramella)} sale al livello ${r.a.livello}.` : r.motivo);
+            } else if (pietra) { Pesca.suoni.sveglia(); evolvi(di, pietra); }
             else if (libera) {
                 if (!b.matches('.sicuro')) { b.classList.add('sicuro'); b.textContent = 'Tocca ancora per liberarlo'; return; }
                 const n = nome(libera);

@@ -16,5 +16,5 @@ const Momento = (() => {
     const buio = (quando) => Math.min(1, Math.max(0, (4 - altezza(quando)) / 12));
     /** Colore da stendere sulla scena: aranciato al tramonto, blu di notte. `forza` = opacità di notte fonda. */
     const velo = (b, forza) => { const k = Math.min(1, b * 1.6), m = (a, z) => Math.round(a + (z - a) * k); return `rgba(${m(224, 14)},${m(110, 22)},${m(60, 66)},${(forza * b ** 0.7).toFixed(3)})`; };
-    return { altezza, buio, velo, get notte() { return notte(); }, get icona() { return notte() ? '🌙' : '☀️'; }, get nome() { return notte() ? 'Notte' : 'Giorno'; } };
+    return { altezza, buio, velo, get notte() { return notte(); }, /** Alba o tramonto: il sole è basso, i pesci mangiano. */ get crepuscolo() { return Math.abs(altezza()) < 6; }, get icona() { return notte() ? '🌙' : '☀️'; }, get nome() { return notte() ? 'Notte' : 'Giorno'; } };
 })();

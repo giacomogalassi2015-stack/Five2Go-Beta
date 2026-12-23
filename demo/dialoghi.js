@@ -5,9 +5,9 @@
      carta   l'oggetto mostrato sopra le parole { icona, nome, sotto, foto?, dati: [[valore, etichetta]], righe: [[ora, testo]] }
      scelte  { i: icona, t: testo, s: seconda riga } più una azione: vai (battuta successiva), href (link o telefono), foglio (tabellone), viaggio (altro borgo), pesca (minigioco), lotta (allenatore del borgo), tornei (tornei.js), mercato ('vendi' o 'compra'), ciao (chiude) */
 
-/** Personaggi: [posizione in assets/volti.png?v=db478fd7, nome]. */
+/** Personaggi: [posizione in assets/volti.png?v=7462bf3b, nome]. */
 const VOLTI = { bottegaia: [0, 'La bottegaia'], info: [1, 'Info Point'], farmacista: [2, 'La farmacista'], capostazione: [3, 'Il capostazione'], marinaio: [4, 'Il marinaio'],
-    bambino: [5, 'Un bambino in spiaggia'], viaggiatrice: [6, 'Una viaggiatrice'], custode: [7, 'Il custode'], oste: [8, 'L\'oste'], chicco: [null, 'Chicco'] };
+    bambino: [5, 'Un bambino in spiaggia'], viaggiatrice: [6, 'Una viaggiatrice'], custode: [7, 'Il custode'], oste: [8, 'L\'oste'], pescatore: [9, 'Il pescatore'], chicco: [null, 'Chicco'] };
 
 const CIAO = { i: '👋', t: 'Ciao, a dopo!', ciao: true };
 /** Ultima scelta: si torna alla battuta di prima, oppure una scelta già pronta. */
@@ -50,11 +50,22 @@ function battutaLista(b, k, volto, testo, fine = CIAO, prima = []) {
 /* ── Spiaggia: si guarda il posto o si pesca (pesca.js) ── */
 function battutaSpiaggia(b) {
     const qui = () => battutaSpiaggia(b);
-    const romano = b.id === 'riomaggiore'; // è in vacanza da Roma
-    return { volto: 'bambino', testo: romano ? ['Aò! So\' venuto da Roma pe\' pescà, e qua er mare è \'na meraviglia!', 'Daje, pijamo \'sta canna o te fai er bagno?'] : b.spiagge.length ? 'Un tuffo o una canna da pesca?' : 'Qui niente spiaggia, ma dagli scogli si pesca benissimo!',
-        scelte: [{ i: '🎣', t: romano ? 'Daje, annamo a pescà!' : 'Andiamo a pescare!', s: 'Scopri i pesci del mare ligure', pesca: true },
-            ...b.spiagge.map((x) => ({ i: ICONE.spiagge, t: t(x.nome), scheda: t(x.nome), vai: () => battutaVoce(b, 'spiagge', x, 'bambino', qui) })), CIAO] };
+    const romano = b.id === 'riomaggiore', volto = romano ? 'pescatore' : 'bambino'; // il pescatore di Riomaggiore è l'unico che parla romanesco, leggero e senza spiegarlo
+    return { volto, testo: romano ? ['Oh, eccoti! Stavo giusto a guardà er mare: oggi promette bene.', 'Una canna per te ce l\'ho. Annamo?'] : b.spiagge.length ? 'Un tuffo o una canna da pesca?' : 'Qui niente spiaggia, ma dagli scogli si pesca benissimo!',
+        scelte: [{ i: '🎣', t: romano ? 'Daje, andiamo a pescare!' : 'Andiamo a pescare!', s: 'Scopri i pesci del mare ligure', pesca: true },
+            { i: '❓', t: 'Come funziona?', s: 'Dal lancio alle sfide', gioco: true, vai: () => battutaRegole(volto, qui) },
+            ...b.spiagge.map((x) => ({ i: ICONE.spiagge, t: t(x.nome), scheda: t(x.nome), vai: () => battutaVoce(b, 'spiagge', x, volto, qui) })), CIAO] };
 }
+
+/** Il gioco dall'inizio alla fine, in sei fumetti. */
+const battutaRegole = (volto, indietro) => ({ volto, testo: [
+    'Tieni premuto per caricare e rilascia per lanciare. Più è pieno, più vai lontano: lì nuotano i pesci rari.',
+    'Poi aspetta il segnale ! e tocca subito. Se tocchi prima, il pesce si spaventa.',
+    'Per recuperare tieni premuto e scivola col dito dalla parte opposta al pesce. La lancetta deve restare nel verde.',
+    'Se salta o la lenza diventa rossa, lascia un attimo. Ma non troppo: se resta molle, il pesce si slama.',
+    'I pesci che prendi entrano in squadra: sfida gli allenatori nelle Attrazioni e cresceranno, qualcuno si evolve.',
+    'Quelli in più li vendi al Mercato: con le monete compri attrezzi ed esche. E nel passaporto 📖 trovi gli obiettivi di oggi.'
+], scelte: [{ i: '🎣', t: 'Ho capito, si pesca!', pesca: true }, torna(indietro)] });
 
 /* ── Mercato ── */
 const ICONE_PRODOTTI = [[/olio/i, '🫒'], [/sciacchetr/i, '🍯'], [/muscol|cozz/i, '🦪'], [/acciugh/i, '🐟'], [/limon/i, '🍋'], [/miele/i, '🐝']];

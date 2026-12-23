@@ -68,10 +68,11 @@ const PesciStore = (() => {
             const livello = intero(salvato?.attrezzi?.[k]?.livello, x.livelli.length), resta = livello ? intero(salvato.attrezzi[k].resta, x.livelli[livello - 1].durata) : 0;
             return [k, resta ? { livello, resta } : { livello: 0, resta: 0 }];
         }));
-        return { squadra, deposito, monete: Math.min(999999, intero(salvato?.monete, 999999) + resto), borsa, attrezzi };
+        const tesori = { caramella: intero(salvato?.tesori?.caramella, 99), pietra: intero(salvato?.tesori?.pietra, 99) }; // premi del pass (obiettivi.js)
+        return { squadra, deposito, monete: Math.min(999999, intero(salvato?.monete, 999999) + resto), borsa, attrezzi, tesori };
     };
-    const salva = ({ squadra, deposito, monete, borsa, attrezzi }) => {
-        const tutto = { versione: 2, squadra, deposito, monete, borsa, attrezzi };
+    const salva = ({ squadra, deposito, monete, borsa, attrezzi, tesori }) => {
+        const tutto = { versione: 2, squadra, deposito, monete, borsa, attrezzi, tesori };
         try { localStorage.setItem(CHIAVE, JSON.stringify(tutto)); riserva = null; } catch { riserva = tutto; }
     };
     const posto = (lista, uid) => lista.findIndex((p) => p.uid === uid);
@@ -177,11 +178,12 @@ const PesciStore = (() => {
         salva(a);
         return finiti;
     };
-    /** Premio di un torneo: monete e aiutini. */
-    const premia = ({ monete = 0, aiuti = {} }) => {
+    /** Premio di un torneo o di un obiettivo: monete, aiutini e tesori. */
+    const premia = ({ monete = 0, aiuti = {}, tesori = {} }) => {
         const a = leggi();
         a.monete = Math.min(999999, a.monete + monete);
         for (const [id, n] of Object.entries(aiuti)) a.borsa[id] = Math.min(dati.mercato.maxAiuti, a.borsa[id] + n);
+        for (const [id, n] of Object.entries(tesori)) a.tesori[id] = Math.min(99, a.tesori[id] + n);
         salva(a);
     };
     /** Toglie dalla borsa un aiutino per tipo e dice quali c'erano davvero. */
@@ -210,6 +212,16 @@ const PesciStore = (() => {
         salva(a);
         return { ok: true, pesce: p, da, a: { livello: p.livello, stat } };
     };
+    /** Caramella rara: un livello in più, subito. */
+    const caramella = (uid) => {
+        const a = leggi(), p = [...a.squadra, ...a.deposito].find((x) => x.uid === uid);
+        if (!p) return no('Questo pesce non c\'è più.');
+        if (!a.tesori.caramella) return no('Non hai caramelle rare.');
+        if (p.livello >= dati.crescita.livelloMax) return no('È già al livello massimo.');
+        a.tesori.caramella -= 1;
+        salva(a);
+        return aggiungiXp(uid, xpPerLivello(specie(p.specieId), p.livello + 1) - p.xp);
+    };
     /** Rimette al massimo i PS di tutta la squadra. */
     const cura = () => {
         const a = leggi();
@@ -231,10 +243,15 @@ const PesciStore = (() => {
         const { squadra, deposito } = leggi(), p = [...squadra, ...deposito].find((x) => x.uid === uid);
         return p && specie(p.specieId).evoluzioni?.find((v) => requisiti(p, v, borgo).every((x) => x.ok));
     };
-    const evolvi = (uid, borgo) => {
-        const strada = evoluzionePronta(uid, borgo);
+    /** Strade che la Pietra evolutiva apre a un pesce: basta il livello. */
+    const stradePietra = (p) => (specie(p.specieId).evoluzioni ?? []).filter((v) => p.livello >= v.livello);
+    /** Con `pietra` (la specie scelta) si consuma una Pietra e non serve la sfida. */
+    const evolvi = (uid, borgo, pietra) => {
+        const a = leggi(), p = [...a.squadra, ...a.deposito].find((x) => x.uid === uid);
+        const strada = pietra ? p && a.tesori.pietra && stradePietra(p).find((v) => v.in === pietra) : evoluzionePronta(uid, borgo);
         if (!strada) return no('Non è ancora il momento.');
-        const a = leggi(), p = [...a.squadra, ...a.deposito].find((x) => x.uid === uid), prima = specie(p.specieId), dopo = specie(strada.in), max = dati.crescita.livelloMax;
+        if (pietra) a.tesori.pietra -= 1;
+        const prima = specie(p.specieId), dopo = specie(strada.in), max = dati.crescita.livelloMax;
         const da = xpPerLivello(prima, p.livello), quota = p.livello < max ? (p.xp - da) / (xpPerLivello(prima, p.livello + 1) - da) : 0;
         const xp = xpPerLivello(dopo, p.livello), stat = statistiche(dopo, p.livello);
         Object.assign(p, { specieId: dopo.id, xp: xp + (p.livello < max ? Math.floor((xpPerLivello(dopo, p.livello + 1) - xp) * quota) : 0), psAttuali: stat.ps, psMax: stat.ps });
@@ -248,5 +265,5 @@ const PesciStore = (() => {
     /** Moltiplicatore fra il tipo della mossa e il tipo di chi la riceve. */
     const vantaggioTipo = (da, a) => { const x = dati.efficacia; return x.tipi[da] === a ? x.tipoForte : x.tipi[a] === da ? x.tipoDebole : 1; };
 
-    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, potenzia, effettiAttrezzi, usaAttrezzi, premia, consuma, aggiungiXp, cura, requisiti, evoluzionePronta, evolvi, vantaggioRegione, vantaggioTipo };
+    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, potenzia, effettiAttrezzi, usaAttrezzi, premia, consuma, aggiungiXp, cura, caramella, requisiti, evoluzionePronta, stradePietra, evolvi, vantaggioRegione, vantaggioTipo };
 })();

@@ -106,6 +106,8 @@ const PIANTE = {
 };
 /** Chi sta in ogni luogo: [file, larghezza, altezza]. Toccarlo è come toccare il luogo. */
 const PERSONE = Object.fromEntries(Object.entries({ info: 'addetto-info', farmacia: 'farmacista', mercato: 'bottegaia', ristoranti: 'oste', stazione: 'capostazione', molo: 'marinaio', spiaggia: 'bambino' }).map(([id, file]) => [id, [file, 16, 26]]));
+/** A Riomaggiore in spiaggia c'è il pescatore, non il bambino. */
+const chiSta = (id, borgo) => (id === 'spiaggia' && borgo === 'riomaggiore' ? ['pescatore', 16, 26] : PERSONE[id]);
 let PIANTA = PIANTE.riomaggiore;
 let GRIGLIA = PIANTA.griglia;
 /** Limoni da raccogliere: ognuno svela una curiosità del borgo. */
@@ -168,19 +170,15 @@ function curiosita(b) {
     return [prodotti[0], ...b.attrazioni.filter((x) => t(x.curiosita)).map((x) => [t(x.nome), t(x.curiosita)]), ...prodotti.slice(1)].slice(0, LIMONI.length);
 }
 
-/* ── Meteo di Chicco: stessa fonte gratuita di five2go.it, chiesta solo al tocco e tenuta 15 minuti ── */
-const CIELO = [[0, '☀️ Sereno'], [3, '⛅ Nuvoloso'], [48, '🌫️ Nebbia'], [67, '🌧️ Pioggia'], [77, '❄️ Neve'], [99, '⛈️ Rovesci']];
-let ultimoMeteo = null;
+/* ── Meteo di Chicco: il cielo vero (cielo.js) e i pesci a cui piace ── */
 async function meteo() {
     try {
-        if (!ultimoMeteo || Date.now() - ultimoMeteo.ora > 9e5) {
-            const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=44.099&longitude=9.738&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto', { signal: AbortSignal.timeout(8000) });
-            if (!r.ok) throw Error(r.status);
-            ultimoMeteo = { ora: Date.now(), ...(await r.json()).current };
-        }
-        const { temperature_2m: gradi, relative_humidity_2m: umido, wind_speed_10m: vento, weather_code: codice } = ultimoMeteo;
-        const consiglio = vento > 25 ? 'C\'è vento forte: prima di andare al molo controlla che i battelli partano.' : codice > 48 ? 'Meglio stare al coperto: passa dal mercato o dall\'oste.' : 'Bel momento per esplorare il borgo.';
-        return `${CIELO.find(([max]) => codice <= max)[1]}, ${Math.round(gradi)}°C · 💧 ${Math.round(umido)}% · 💨 ${Math.round(vento)} km/h<br>${consiglio}`;
+        const m = await Cielo.misure(), { temperature_2m: gradi, relative_humidity_2m: umido, wind_speed_10m: vento, weather_code: codice, wave_height: onda, sea_surface_temperature: acqua } = m;
+        const { clima, pesci } = await PesciStore.carica(), tempo = Cielo.adesso(), c = clima.cielo[tempo.cielo];
+        const ora = Momento.notte ? 'notte' : 'giorno', voglia = (p) => Cielo.gradito(p, tempo);
+        const ghiotti = pesci.filter((p) => !p.evoluta && voglia(p) && (p.momento ?? ora) === ora).sort((p, q) => voglia(q) - voglia(p)).slice(0, 3).map((p) => p.nome.toLowerCase());
+        const consiglio = vento > 25 || onda > 1.2 ? 'Prima di andare al molo controlla che i battelli partano.' : codice > 48 ? 'Meglio stare al coperto: passa dal mercato o dall\'oste.' : 'Bel momento per esplorare il borgo.';
+        return `${tempo.cielo === 'sereno' ? Momento.icona : c.icona} ${c.nome}, ${Math.round(gradi)}°C · 💧 ${Math.round(umido)}% · 💨 ${Math.round(vento)} km/h${Number.isFinite(onda) ? `<br>🌊 Onde ${onda.toFixed(1).replace('.', ',')} m${Number.isFinite(acqua) ? ` · acqua ${Math.round(acqua)}°C` : ''}` : ''}<br>${consiglio}${ghiotti.length ? `<br>🎣 Adesso abboccano di più: ${ghiotti.join(', ')}.` : ''}`;
     } catch {
         return 'Non riesco a vedere il cielo adesso. Riprova tra poco.';
     }
@@ -209,7 +207,7 @@ function progressi(b) {
 const sceltaBorghi = (qui) => `<h2 id="foglio-titolo">Dove andiamo?</h2><div class="v-borghi">${D.borghi.map((b) => {
     const [fatti, tutti] = progressi(b);
     const { immagine, nome } = SIMBOLI[b.id];
-    return `<button data-borgo="${b.id}"${b.id === qui ? ' aria-current="location"' : ''}><i class="v-cartolina" data-di="${b.id}" style="background-image:${immagine ? `url(assets/${immagine}.png?v=db478fd7),` : ''}url(assets/villaggio-${b.id}.png?v=db478fd7)" aria-hidden="true"></i>
+    return `<button data-borgo="${b.id}"${b.id === qui ? ' aria-current="location"' : ''}><i class="v-cartolina" data-di="${b.id}" style="background-image:${immagine ? `url(assets/${immagine}.png?v=7462bf3b),` : ''}url(assets/villaggio-${b.id}.png?v=7462bf3b)" aria-hidden="true"></i>
         <span><b>${esc(b.nome)}</b><small>${esc(nome)}</small><small class="v-fatti">${fatti === tutti ? '🎉 Completato' : `📖 ${fatti}/${tutti}`}</small></span><em>${b.id === qui ? 'Sei qui' : '🚆'}</em></button>`;
 }).join('')}</div>`;
 
@@ -242,16 +240,16 @@ function vistaVillaggio(b) {
     const fatti = curiosita(b);
     const diario = leggiPassaporto(b.id), daTimbro = punti.filter((p) => !p.extra);
     const finito = () => daTimbro.every((p) => diario.timbri.has(p.id)) && diario.limoni.size >= LIMONI.length;
-    const oggetto = ([file, w, h, x, y, classe = ''], id = '') => `<i class="v-cosa ${classe}" data-o="${id}" style="--w:${w};--h:${h};--x:${x};--y:${y};z-index:${y};background-image:url(assets/${file}.png?v=db478fd7)"></i>`;
+    const oggetto = ([file, w, h, x, y, classe = ''], id = '') => `<i class="v-cosa ${classe}" data-o="${id}" style="--w:${w};--h:${h};--x:${x};--y:${y};z-index:${y};background-image:url(assets/${file}.png?v=7462bf3b)"></i>`;
 
     app.innerHTML = `<div class="villaggio">
-        <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png?v=db478fd7" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''} <span class="v-ora"></span></small><h1>${esc(b.nome)}</h1></div>
+        <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png?v=7462bf3b" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''} <span class="v-ora"></span></small><h1>${esc(b.nome)}</h1></div>
             <button class="v-passaporto"><span aria-hidden="true">📖</span> <span class="v-conto"></span></button>
         </div>
         <div class="v-gioco" tabindex="0" role="application" aria-label="Villaggio di ${esc(b.nome)}. Frecce per camminare, Invio per aprire il punto vicino.">
-            <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png?v=db478fd7)">
-                ${punti.filter((p) => p.img[0]).map((p) => oggetto(p.img, p.id)).join('')}${gente.map(([id, posto]) => oggetto([...PERSONE[id], ...posto, 'v-oste'], id)).join('')}${PIANTA.decori.map((d) => oggetto(d, d[6])).join('')}
-                ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png?v=db478fd7)"></i>`; }).join('')}
+            <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png?v=7462bf3b)">
+                ${punti.filter((p) => p.img[0]).map((p) => oggetto(p.img, p.id)).join('')}${gente.map(([id, posto]) => oggetto([...chiSta(id, b.id), ...posto, 'v-oste'], id)).join('')}${PIANTA.decori.map((d) => oggetto(d, d[6])).join('')}
+                ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png?v=7462bf3b)"></i>`; }).join('')}
                 <canvas class="v-notte" aria-hidden="true" hidden></canvas><i class="v-meta" hidden></i><i class="v-cosa v-eroe" style="--w:16;--h:26"></i>
                 ${punti.map(({ id, nome, icona, img: [, w, h, x, y], lato = '', giu = 0, cartello }) => `<button class="v-punto${cartello ? ' v-cartello' : ''}" data-p="${id}" data-lato="${lato}" style="--w:${w};--h:${h};--x:${x};--y:${y};--giu:${giu}"><span><i aria-hidden="true">${icona}</i> ${esc(nome)}</span></button>`).join('')}
             </div>
@@ -307,21 +305,26 @@ function vistaVillaggio(b) {
         (foglio.querySelector('[autofocus]') ?? foglio.querySelector('.f-chiudi')).focus();
     };
     foglio.onclick = ({ target }) => {
-        const { borgo: meta, vai } = target.closest('[data-borgo], [data-vai]')?.dataset ?? {};
+        const { borgo: meta, vai, linguetta, tesoro, salva } = target.closest('[data-borgo], [data-vai], [data-linguetta], [data-tesoro], [data-salva]')?.dataset ?? {};
         // Tocco fuori dal pannello: il bersaglio è il dialog stesso, non il suo contenuto.
         if (target === foglio || target.closest('.f-chiudi')) foglio.close();
         else if (target.closest('[data-azzera]')) { diario.timbri.clear(); diario.limoni.clear(); salvaPassaporto(b.id, diario); aggiornaPassaporto(); mostraFoglio(passaporto()); }
+        else if (linguetta) { mostraFoglio(passaporto(linguetta)); foglio.querySelector('[aria-selected=true]').focus(); }
+        else if (tesoro) Obiettivi.scegli(tesoro).then((ok) => { if (ok && foglio.open) { mostraFoglio(passaporto('oggi')); aggiornaPassaporto(); foglio.querySelector('.o-lista').insertAdjacentHTML('beforebegin', `<p class="o-fatto" role="status">${Obiettivi.TESORI[tesoro].icona} È nello zaino: apri la scheda di un pesce per usarla.</p>`); } });
+        else if (salva) Salvataggio.premi(salva, foglio);
         else if (meta) parti(meta);
         else if (vai) { foglio.close(); vaiAlPunto(punti.find((p) => p.id === vai)); }
     };
 
     foglio.onchange = () => aggiornaViaggio(foglio, b.id);
-    const chiuso = () => { if (!occupato()) { gioco.focus({ preventScroll: true }); if (nota.hidden) festeggia(); } };
+    const chiuso = () => { aggiornaPassaporto(); if (!occupato()) { gioco.focus({ preventScroll: true }); if (nota.hidden) festeggia(); } };
     foglio.onclose = () => { foglio.innerHTML = ''; chiuso(); };
     dialogo.addEventListener('close', chiuso);
 
     /* ── Passaporto ── */
-    const passaporto = () => {
+    /** Tre linguette: oggi (obiettivi e pass), timbri del borgo, salva (codice). */
+    const passaporto = (quale = 'timbri') => `<div class="o-linguette" role="tablist">${[['oggi', '🎯 Oggi'], ['timbri', '📖 Timbri'], ['salva', '💾 Salva']].map(([k, n]) => `<button role="tab" data-linguetta="${k}" aria-selected="${k === quale}">${n}</button>`).join('')}</div>${{ oggi: () => `<h2 id="foglio-titolo">Obiettivi di oggi</h2>${Obiettivi.pagina()}`, timbri, salva: () => `<h2 id="foglio-titolo">Salva i progressi</h2>${Salvataggio.pagina()}` }[quale]()}`;
+    const timbri = () => {
         const dopo = D.borghi.find((x) => x.ordine === b.ordine + 1);
         return `<h2 id="foglio-titolo">${finito() ? `${esc(b.nome)} esplorata! 🎉` : `Passaporto di ${esc(b.nome)}`}</h2>
             <p>${finito() ? 'Hai tutti i timbri e tutti i limoni.' : 'Apri i luoghi del borgo per avere il timbro e raccogli i limoni: ognuno svela una curiosità.'}</p>
@@ -334,6 +337,7 @@ function vistaVillaggio(b) {
     };
     const aggiornaPassaporto = () => {
         el('.v-conto').textContent = `${diario.timbri.size + diario.limoni.size}/${daTimbro.length + LIMONI.length}`;
+        el('.v-passaporto').toggleAttribute('data-premio', Obiettivi.daScegliere); // pallino: c'è un premio da scegliere
         el('.v-passaporto').setAttribute('aria-label', `Passaporto: ${diario.timbri.size} timbri su ${daTimbro.length}, ${diario.limoni.size} limoni su ${LIMONI.length}`);
         app.querySelectorAll('[data-l]').forEach((x) => { x.hidden = diario.limoni.has(Number(x.dataset.l)); });
     };
@@ -454,11 +458,12 @@ function vistaVillaggio(b) {
         fermati();
         const nuovo = !p.extra && !diario.timbri.has(p.id);
         if (nuovo) segna(diario.timbri, p.id);
+        Obiettivi.segna('luogo', { id: p.id });
         racconta('luogo', p.nome.replace(/[←→]/g, '').trim());
         parlaCon(p.parla(), nuovo ? `<p class="f-timbro">Nuovo timbro ${p.icona} ${diario.timbri.size}/${daTimbro.length}</p>` : '');
     };
     const vaiAlPunto = (p) => { scelto = p; vaiA(p.posto); };
-    el('.v-passaporto').onclick = () => { fermati(); mostraFoglio(passaporto()); };
+    el('.v-passaporto').onclick = () => { fermati(); mostraFoglio(passaporto('oggi')); };
     bottone.onclick = apriAttivo;
     el('.v-zaino').onclick = () => { fermati(); Squadra.apri(sopra); };
     el('.v-lista').onclick = () => { fermati(); mostraFoglio(sceltaBorghi(b.id)); };
@@ -511,6 +516,8 @@ function vistaVillaggio(b) {
     aggiornaPassaporto();
     misura();
     racconta('borgo', b.nome);
+    Obiettivi.segna('borgo', { id: b.id });
+    if (Obiettivi.daAnnunciare()) annuncia('<b>🎯 Tre obiettivi per oggi</b> Li trovi nel passaporto 📖: monete e premi per tutta la settimana.');
     let prima = performance.now();
     requestAnimationFrame(function ciclo(ora) {
         if (!gioco.isConnected) return fine.abort();

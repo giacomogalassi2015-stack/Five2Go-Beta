@@ -96,6 +96,7 @@ const Mercato = (() => {
                 Pesca.suoni.sveglia();
                 Pesca.suoni.preso();
                 racconta('venduti');
+                Obiettivi.segna('vendi', {}, r.quanti);
                 vedi('vendi', `Affare fatto! +${r.incasso} monete.`);
                 corpo.focus({ preventScroll: true });
             } else if (attrezzo) {

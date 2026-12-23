@@ -17,6 +17,35 @@ const Lotta = (() => {
         acceca: ['Non vede!', 'non vede più i colpi'], corazza: ['Difesa ▲', 'si corazza'], grinta: ['Attacco ▲', 'si carica'], sprint: ['Veloce ▲', 'è un lampo']
     };
 
+    /* ── Evoluzione: la usano la lotta e lo Zaino (con la Pietra) ── */
+    const STATISTICHE = [['ps', 'PS'], ['att', 'Attacco'], ['dif', 'Difesa'], ['vel', 'Velocità']];
+    const evoluzione = {
+        /** Le due sagome si alternano in `m`, sempre più in fretta. */
+        async alterna(m, prima, dopo) {
+            const a = [Pesca.figura(prima, true), Pesca.figura(dopo, true)], quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            for (let i = 0; i < (quieto ? 2 : 13) && m.isConnected; i++) {
+                m.innerHTML = a[i % 2]; Pesca.riempiFigure(m);
+                m.style.setProperty('--luce', i / 13);
+                Pesca.suoni.mulinello();
+                await new Promise((r) => { setTimeout(r, 420 - i * 28); });
+            }
+        },
+        evolvi(uid, borgo, pietra) {
+            const r = PesciStore.evolvi(uid, borgo, pietra);
+            if (!r.ok) return r;
+            Pesca.registra(r.dopo, r.pesce.peso, r.pesce.borgoCattura);
+            Pesca.suoni.preso(); Pesca.vibra([60, 40, 60, 40, 160]);
+            document.dispatchEvent(new CustomEvent('villaggio', { detail: ['evoluzione', r.dopo.nome] }));
+            return r;
+        },
+        /** Com'è diventato, da mettere in una scheda. */
+        nuovaForma(r) {
+            const nuove = r.dopo.mosse.filter((x) => !r.prima.mosse.some((y) => y.nome === x.nome));
+            return `<div class="l-muta fatta">${Pesca.figura(r.dopo, false, r.pesce.borgoCattura)}</div><b class="p-nuovo">✨ Evoluzione!</b><h2>${e(r.dopo.nome)}</h2><p>${Pesca.stelle(r.dopo)} <span class="z-tipo" data-tipo="${e(r.dopo.tipo)}">${e(r.dopo.tipo)}</span></p><p>${e(r.dopo.nota)}</p>
+                <p class="p-dove">${STATISTICHE.map(([k, n]) => `${n} ${r.a[k] >= r.da[k] ? '+' : ''}${r.a[k] - r.da[k]}`).join(' · ')}</p>${nuove.length ? `<p>Mosse nuove: <b>${nuove.map((x) => e(x.nome)).join(', ')}</b></p>` : ''}`;
+        }
+    };
+
     async function apri(borgo, { dove = document.body, chiusa = () => {}, suSpiaggia = () => {}, gara = null } = {}) {
         if (aperta) return;
         aperta = true;
@@ -47,7 +76,7 @@ const Lotta = (() => {
         mostraAudio();
         const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const carta = (html) => { campo.innerHTML = `<div class="l-carta"><div class="p-scheda">${html}</div></div>`; Pesca.riempiFigure(campo); campo.querySelector('.btn')?.focus({ preventScroll: true }); };
-        const immagine = (nome) => Object.assign(new Image(), { src: `assets/${nome}.png?v=db478fd7` }), fondo = immagine('fondale');
+        const immagine = (nome) => Object.assign(new Image(), { src: `assets/${nome}.png?v=7462bf3b` }), fondo = immagine('fondale');
         let chi, regione, allenatore, paese;
         /** Chi si sfida: nei tornei cambia a ogni turno. */
         const vaiDa = (b) => {
@@ -246,20 +275,20 @@ const Lotta = (() => {
         const vediFuga = () => velo(`<h3>Pausa</h3><p>${gara ? 'Se scappi ora il torneo finisce qui.' : 'Se scappi ora non guadagni XP.'}</p><div class="l-altro"><button data-resta>💪 Continuo</button><button data-fuga>🏃 Scappo</button></div>`);
 
         /* ── Fine: XP, livelli, evoluzioni e cura ── */
-        const NOMI = [['ps', 'PS'], ['att', 'Attacco'], ['dif', 'Difesa'], ['vel', 'Velocità']];
         const conclusione = () => {
             if (gara) return turnoFinito();
             const vinta = l.esito === 'vinta', xp = Duello.premio(l);
             const cresciuti = [...l.scesi].map((i) => PesciStore.aggiungiXp(l.miei[i].uid, xp)).filter((r) => r.ok);
             PesciStore.cura();
             document.dispatchEvent(new CustomEvent('villaggio', { detail: ['sfida', `${l.esito} ${regione.nome}`] }));
+            if (vinta) Obiettivi.segna('sfida', { borgo });
             if (vinta) { suoni.preso(); vibra([60, 40, 120]); } else suoni.perso();
             const pronti = vinta ? cresciuti.filter((r) => PesciStore.evoluzionePronta(r.pesce.uid, borgo)).map((r) => r.pesce.uid) : [];
             l = partita = null;
             const riassunto = () => carta(`${allenatore}<b class="p-nuovo">${vinta ? '🏆 Hai vinto!' : 'Hai perso…'}</b><p class="p-dove">«${e(vinta ? chi.perde : chi.vince)}»</p>
                 ${xp ? `<ul class="l-crescita">${cresciuti.map(({ pesce: p, da, a }) => {
                     const s = PesciStore.specie(p.specieId);
-                    return `<li>${Pesca.figura(s, false, p.borgoCattura)}<div><b>${e(s.nome)}</b> <span>+${xp} XP</span>${a.livello > da.livello ? `<strong>⬆️ Livello ${da.livello} → ${a.livello}!</strong><small>${NOMI.filter(([k]) => a.stat[k] > da.stat[k]).map(([k, n]) => `${n} +${a.stat[k] - da.stat[k]}`).join(' · ')}</small>`
+                    return `<li>${Pesca.figura(s, false, p.borgoCattura)}<div><b>${e(s.nome)}</b> <span>+${xp} XP</span>${a.livello > da.livello ? `<strong>⬆️ Livello ${da.livello} → ${a.livello}!</strong><small>${STATISTICHE.filter(([k]) => a.stat[k] > da.stat[k]).map(([k, n]) => `${n} +${a.stat[k] - da.stat[k]}`).join(' · ')}</small>`
                         : p.livello < dati.crescita.livelloMax ? `<small>Al livello ${p.livello + 1} mancano ${PesciStore.xpPerLivello(s, p.livello + 1) - p.xp} XP</small>` : '<small>Livello massimo!</small>'}</div></li>`;
                 }).join('')}</ul>` : ''}
                 <p>💚 La squadra è di nuovo in piena forma.</p>${pronti.length ? '<button class="btn" data-evolvi>✨ Sta succedendo qualcosa…</button>' : '<button class="btn" data-ancora>⚔️ Altra sfida</button><button class="btn alt" data-esci>Torna al borgo</button>'}`);
@@ -277,22 +306,11 @@ const Lotta = (() => {
                 if (!si) return poi();
                 const m = q('.l-muta');
                 q('.p-scheda').querySelectorAll('h2, p, button').forEach((n) => n.remove());
-                const a = [Pesca.figura(prima, true), Pesca.figura(dopo, true)];
-                for (let i = 0; i < (quieto ? 2 : 13); i++) { // le due sagome si alternano, sempre più in fretta
-                    m.innerHTML = a[i % 2]; Pesca.riempiFigure(m);
-                    m.style.setProperty('--luce', i / 13);
-                    suoni.mulinello();
-                    await new Promise((r) => { setTimeout(r, 420 - i * 28); });
-                    if (fine.signal.aborted) return;
-                }
-                const r = PesciStore.evolvi(uid, borgo);
+                await evoluzione.alterna(m, prima, dopo);
+                if (fine.signal.aborted) return;
+                const r = evoluzione.evolvi(uid, borgo);
                 if (!r.ok) return poi();
-                Pesca.registra(r.dopo, r.pesce.peso, r.pesce.borgoCattura);
-                suoni.preso(); vibra([60, 40, 60, 40, 160]);
-                document.dispatchEvent(new CustomEvent('villaggio', { detail: ['evoluzione', r.dopo.nome] }));
-                const nuove = r.dopo.mosse.filter((x) => !r.prima.mosse.some((y) => y.nome === x.nome));
-                carta(`<div class="l-muta fatta">${Pesca.figura(r.dopo, false, r.pesce.borgoCattura)}</div><b class="p-nuovo">✨ Evoluzione!</b><h2>${e(r.dopo.nome)}</h2><p>${Pesca.stelle(r.dopo)} <span class="z-tipo" data-tipo="${e(r.dopo.tipo)}">${e(r.dopo.tipo)}</span></p><p>${e(r.dopo.nota)}</p>
-                    <p class="p-dove">${NOMI.map(([k, n]) => `${n} ${r.a[k] >= r.da[k] ? '+' : ''}${r.a[k] - r.da[k]}`).join(' · ')}</p>${nuove.length ? `<p>Mosse nuove: <b>${nuove.map((x) => e(x.nome)).join(', ')}</b></p>` : ''}<button class="btn" data-poi>Avanti</button>`);
+                carta(`${evoluzione.nuovaForma(r)}<button class="btn" data-poi>Avanti</button>`);
             };
         };
 
@@ -473,5 +491,5 @@ const Lotta = (() => {
         inizio();
     }
 
-    return { apri, get aperta() { return aperta; }, get partita() { return partita; } };
+    return { apri, evoluzione, get aperta() { return aperta; }, get partita() { return partita; } };
 })();

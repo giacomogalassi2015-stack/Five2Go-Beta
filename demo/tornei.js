@@ -1,6 +1,6 @@
 'use strict';
 /* Tornei fra pesci: Tornei.apri('riomaggiore'). Le sfide si giocano in lotta.js, qui si sceglie il torneo e si preparano i turni.
-   Lampo: 3 sfide, quando si vuole. Del giorno: 5 borghi, tabellone fisso fino a mezzanotte (il livello segue la squadra), premio una volta sola.
+   Lampo: 3 sfide, quando si vuole. Del giorno: 5 borghi, una sola partecipazione al giorno, vinta o persa (chi si ritira l'ha usata).
    Del giovedì: online. Squadra in prestito e avversari uguali per tutti, conta il punteggio; la classifica sta nel database (tools/torneo.sql).
    I nomi in classifica si compongono da due liste: niente testo libero, niente dati personali. */
 const Tornei = (() => {
@@ -87,14 +87,16 @@ const Tornei = (() => {
         }
         if (fine.signal.aborted || !dati) { el.querySelector('.p-chiudi').onclick = chiudi; return; }
 
-        const data = oggiQui(), attesa = manca(data), ultimo = attesa ? spostata(data, attesa - 7) : data;
+        let data, attesa, ultimo;
+        const aggiornaData = () => { data = oggiQui(); attesa = manca(data); ultimo = attesa ? spostata(data, attesa - 7) : data; };
         const premio = ({ monete, aiuti = {} }) => [`🪙 ${monete}`, ...Object.entries(aiuti).map(([k, n]) => `${dati.mercato.aiuti[k].icona} ${n} ${e(dati.mercato.aiuti[k].nome)}`)].join(' · ');
         const menu = () => {
-            const { squadra } = PesciStore.leggi(), fatto = leggi().giorno === data, g = giovedi(ultimo), restano = TENTATIVI - g.tentativi;
+            aggiornaData(); // la finestra può restare aperta oltre mezzanotte
+            const { squadra } = PesciStore.leggi(), fatto = leggi().giorno === data, vinto = leggi().vinto !== false, g = giovedi(ultimo), restano = TENTATIVI - g.tentativi;
             const mia = (tipo, testo) => (squadra.length ? `<button class="btn" data-via="${tipo}">${testo}</button>` : '<button class="btn alt" data-spiaggia>🎣 Prima pesca un pesce</button>');
             campo.innerHTML = `<div class="l-carta"><div class="t-lista">
                 <section class="p-scheda"><h3>⚡ Torneo lampo</h3><p>3 sfide di fila con la tua squadra. Quando vuoi.</p><p class="t-premio">${premio(PREMI.lampo)}</p>${mia('lampo', 'Gioca')}</section>
-                <section class="p-scheda"><h3>☀️ Torneo del giorno</h3><p>5 borghi, 5 allenatori. Domani il tabellone cambia.</p><p class="t-premio">${fatto ? '✅ Vinto oggi! Il premio torna domani.' : premio(PREMI.giorno)}</p>${mia('giorno', fatto ? 'Rigioca' : 'Gioca')}</section>
+                <section class="p-scheda"><h3>☀️ Torneo del giorno</h3><p>5 borghi, 5 allenatori. Si partecipa una volta al giorno.</p><p class="t-premio">${fatto ? `${vinto ? '✅ Vinto oggi!' : 'Oggi hai già giocato.'} Il prossimo è domani.` : premio(PREMI.giorno)}</p>${fatto ? '' : mia('giorno', 'Gioca')}</section>
                 <section class="p-scheda t-online"><h3>🌐 Torneo del giovedì</h3><p>Online: tutti con la stessa squadra in prestito. Vince chi fa più punti.</p>
                     <div class="t-squadra">${prestito(attesa ? spostata(data, attesa) : data).map((p) => { const s = PesciStore.specie(p.specieId); return `<span>${Pesca.figura(s, attesa > 0, p.borgoCattura)}<small>${attesa ? '???' : e(s.nome)}</small></span>`; }).join('')}</div>
                     ${attesa ? `<p class="t-premio">Si gioca ${attesa === 1 ? 'domani' : `fra ${attesa} giorni`}</p>` : `<p class="t-premio">${g.punti ? `Il tuo record: <b>${g.punti}</b> · ` : ''}${restano ? `${restano === 1 ? 'resta 1 tentativo' : `${restano} tentativi`}` : 'tentativi finiti'}</p>
@@ -123,16 +125,18 @@ const Tornei = (() => {
             const g = online ? giovedi(data) : null;
             if (online && (attesa || g.tentativi >= TENTATIVI || oggiQui() !== data)) return menu();
             if (!online && !squadra.length) return menu();
+            if (tipo === 'giorno' && (oggiQui() !== data || leggi().giorno === data)) return menu();
             const turni = online ? prepara.giovedi(data) : prepara[tipo](squadra[0].livello, squadra.length, data);
             let totale = 0;
             togli();
             Lotta.apri(turni[0].borgo, { dove, suSpiaggia, chiusa: () => (dove.isConnected ? apri(borgo, { dove, chiusa, suSpiaggia }) : chiusa()), gara: {
                 nome: { lampo: 'Torneo lampo', giorno: 'Torneo del giorno', giovedi: 'Torneo del giovedì' }[tipo], turni, squadra: online ? prestito(data) : null,
-                parte: () => { if (online) salva({ giovedi: { ...g, tentativi: g.tentativi + 1 } }); },
+                parte: () => { if (tipo === 'giorno') salva({ giorno: data, vinto: false }); if (online) salva({ giovedi: { ...g, tentativi: g.tentativi + 1 } }); },
                 turnoVinto: (x) => { if (!online) return ''; const n = punti(x); totale += n; return `<p class="t-premio">+${n} punti · totale <b>${totale}</b></p>`; },
                 /** A torneo finito o lasciato a metà (i punti fatti restano): dà il premio e dice cosa scrivere. */
                 fine: (vinto) => {
                     document.dispatchEvent(new CustomEvent('villaggio', { detail: ['torneo', `${tipo} ${vinto ? 'vinto' : 'perso'}`] }));
+                    if (vinto) Obiettivi.segna('torneo');
                     if (online) {
                         const ora = giovedi(data), record = totale > ora.punti, prima = !ora.premio && vinto;
                         salva({ giovedi: { ...ora, punti: Math.max(ora.punti, totale), premio: ora.premio || vinto } });
@@ -141,7 +145,7 @@ const Tornei = (() => {
                         return `<p class="t-premio"><b>${totale}</b> punti${record ? ' · 🎉 nuovo record!' : ''}</p>${prima ? `<p>Premio: ${premio(PREMI.giovedi)}</p>` : ''}`;
                     }
                     if (!vinto) return '';
-                    if (tipo === 'giorno') { if (leggi().giorno === data) return '<p>Il premio di oggi l\'avevi già preso.</p>'; salva({ giorno: data }); }
+                    if (tipo === 'giorno') salva({ giorno: data, vinto: true });
                     PesciStore.premia(PREMI[tipo]);
                     return `<p class="t-premio">Premio: ${premio(PREMI[tipo])}</p>`;
                 }
@@ -161,5 +165,5 @@ const Tornei = (() => {
         menu();
     }
 
-    return { apri, get aperto() { return aperto; }, motore: { usaDati(d) { dati = d; }, prepara, prestito, punti, manca, oggiQui, spostata } };
+    return { apri, get aperto() { return aperto; }, motore: { usaDati(d) { dati = d; }, prepara, prestito, punti, manca, oggiQui, spostata, seme, mescola } };
 })();
