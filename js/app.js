@@ -2222,6 +2222,7 @@ function _injectChiccoFAB() {
                  id="chicco-fab-static" draggable="false">
         </button>`;
     document.body.appendChild(fab);
+    _chiccoPressioneLunga(fab);
 
     // ── Speech bubble di benvenuto ──
     // Due livelli:
@@ -2256,6 +2257,61 @@ function _injectChiccoFAB() {
         // Auto-dismiss dopo 6.5s (1.5s delay CSS + 5s visibile)
         window._chiccoBubbleTimer = setTimeout(() => _dismissChiccoBubble(), 6500);
     }
+}
+
+// Demo segreta: tenendo premuto Chicco 5 secondi si apre l'invito a demo/ (solo Riomaggiore).
+// Il tocco breve resta il meteo. demo/ si genera da five2go-app con tools/pubblica_demo.py.
+function _chiccoPressioneLunga(fab) {
+    const btn = fab.querySelector('#chicco-fab-btn');
+    let timer = null, avvio = null, aperta = false;
+    const ferma = () => { clearTimeout(timer); clearTimeout(avvio); btn.classList.remove('chicco-preme'); };
+
+    btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || !e.isPrimary) return;
+        ferma();
+        aperta = false;
+        avvio = setTimeout(() => btn.classList.add('chicco-preme'), 600);
+        timer = setTimeout(() => {
+            ferma();
+            if (!fab.isConnected) return;
+            aperta = true;
+            window._haptic?.(40);
+            _apriInvitoDemo();
+        }, 5000);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => btn.addEventListener(n, ferma));
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Il rilascio dopo i 5 secondi non deve aprire anche il meteo
+    fab.addEventListener('click', (e) => {
+        if (!aperta) return;
+        aperta = false;
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+}
+
+function _apriInvitoDemo() {
+    if (document.querySelector('.chicco-demo')) return;
+    _dismissChiccoBubble();
+    window._closeChiccoCard();
+    const d = document.createElement('dialog');
+    d.className = 'chicco-demo';
+    d.setAttribute('aria-labelledby', 'chicco-demo-titolo');
+    d.innerHTML = `
+        <img src="${CHICCO_STATIC_URL}" alt="">
+        <h2 id="chicco-demo-titolo">Hai trovato la demo segreta!</h2>
+        <p>Esplora Riomaggiore a piedi: tocca i luoghi, raccogli i timbri e trova i 5 limoni.</p>
+        <p>È una versione di prova: può avere errori. Controlla orari e prezzi sui siti ufficiali. I tuoi progressi restano solo su questo dispositivo.</p>
+        <button class="demo-si">Accetto, fammi entrare</button>
+        <button class="demo-no">No, torno al sito</button>`;
+    d.querySelector('.demo-si').onclick = () => {
+        try { localStorage.setItem('f2g_demo_ok', '1'); } catch(e) {}
+        location.href = './demo/';
+    };
+    d.querySelector('.demo-no').onclick = () => d.close();
+    d.addEventListener('close', () => d.remove());
+    document.body.appendChild(d);
+    d.showModal();
 }
 
 /** Restituisce la chiave chicco_bubble_* in base all'ora locale */
