@@ -556,3 +556,14 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .p-ama { font-size: .92rem; font-weight: 700; }
 .zaino .l-muta { margin: 20px auto; }
 @media (max-width: 345px) { .o-linguette { gap: 4px; } .o-linguette button { padding: 0 2px; font-size: .78rem; } }
+
+/* Canne (tecniche.js) */
+.p-aiuti { flex-wrap: wrap; right: 10px; pointer-events: none; } .p-aiuti > * { pointer-events: auto; }
+.p-canne { display: flex; flex-basis: 100%; gap: 6px; }
+.p-canne [aria-pressed=true] { background: var(--here); box-shadow: none; }
+.p-mare[data-canna] .p-freccia { display: none; }
+.p-mare[data-canna=spinning][data-stato=attesa] .p-comando { opacity: 1; }
+.villaggio .p-mare[data-canna=spinning][data-stato=attesa] .p-azione { left: 60%; width: 92px; min-width: 92px; height: 92px; padding: 0; border-radius: 50%; background: var(--here); box-shadow: none; font-size: .95rem; }
+.p-mare[data-canna=bolentino] .p-cartellino i { background: linear-gradient(#4c9a54 0 0) 0 / var(--v) 100% no-repeat #fff; } /* qui è la salute della lenza */
+.m-tua { color: #2f7038; font-size: .9rem; white-space: nowrap; }
+.p-mare[data-canna=bolentino]:not([data-stato=pronto], [data-stato=fuga], [data-stato=salpo], [data-stato=preso]) .p-luogo { display: none; } /* lì c'è il gozzo */

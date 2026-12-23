@@ -68,11 +68,14 @@ const PesciStore = (() => {
             const livello = intero(salvato?.attrezzi?.[k]?.livello, x.livelli.length), resta = livello ? intero(salvato.attrezzi[k].resta, x.livelli[livello - 1].durata) : 0;
             return [k, resta ? { livello, resta } : { livello: 0, resta: 0 }];
         }));
+        // Canne comprate (la prima è di tutti) e quella in mano.
+        const canne = Object.keys(dati.canne).filter((k) => !dati.canne[k].prezzo || (Array.isArray(salvato?.canne) && salvato.canne.includes(k)));
+        const canna = canne.includes(salvato?.canna) ? salvato.canna : canne[0];
         const tesori = { caramella: intero(salvato?.tesori?.caramella, 99), pietra: intero(salvato?.tesori?.pietra, 99) }; // premi del pass (obiettivi.js)
-        return { squadra, deposito, monete: Math.min(999999, intero(salvato?.monete, 999999) + resto), borsa, attrezzi, tesori };
+        return { squadra, deposito, monete: Math.min(999999, intero(salvato?.monete, 999999) + resto), borsa, attrezzi, tesori, canne, canna };
     };
-    const salva = ({ squadra, deposito, monete, borsa, attrezzi, tesori }) => {
-        const tutto = { versione: 2, squadra, deposito, monete, borsa, attrezzi, tesori };
+    const salva = ({ squadra, deposito, monete, borsa, attrezzi, tesori, canne, canna }) => {
+        const tutto = { versione: 2, squadra, deposito, monete, borsa, attrezzi, tesori, canne, canna };
         try { localStorage.setItem(CHIAVE, JSON.stringify(tutto)); riserva = null; } catch { riserva = tutto; }
     };
     const posto = (lista, uid) => lista.findIndex((p) => p.uid === uid);
@@ -161,6 +164,19 @@ const PesciStore = (() => {
         salva(a);
         return { ok: true, nome: nuovo.nome };
     };
+    /** Una canna nuova è per sempre. `scoperte`: quante specie conosce chi compra. */
+    const compraCanna = (id, scoperte) => {
+        const a = leggi(), x = dati.canne[id];
+        if (!x || a.canne.includes(id)) return no('Ce l\'hai già.');
+        if (scoperte < x.specie) return no(`Prima scopri ${x.specie} specie: sei a ${scoperte}.`);
+        if (a.monete < x.prezzo) return no(`Ti mancano ${x.prezzo - a.monete} monete: vendi qualche pesce.`);
+        a.monete -= x.prezzo;
+        a.canne.push(id);
+        a.canna = id;
+        salva(a);
+        return { ok: true, nome: x.nome };
+    };
+    const impugna = (id) => { const a = leggi(); if (a.canne.includes(id)) { a.canna = id; salva(a); } return a.canna; };
     /** Effetti dell'attrezzatura di adesso, da passare alla pesca: { zona, recupero, tensione, finestra }. */
     const effettiAttrezzi = () => {
         const { attrezzi } = leggi();
@@ -265,5 +281,5 @@ const PesciStore = (() => {
     /** Moltiplicatore fra il tipo della mossa e il tipo di chi la riceve. */
     const vantaggioTipo = (da, a) => { const x = dati.efficacia; return x.tipi[da] === a ? x.tipoForte : x.tipi[a] === da ? x.tipoDebole : 1; };
 
-    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, potenzia, effettiAttrezzi, usaAttrezzi, premia, consuma, aggiungiXp, cura, caramella, requisiti, evoluzionePronta, stradePietra, evolvi, vantaggioRegione, vantaggioTipo };
+    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, potenzia, compraCanna, impugna, effettiAttrezzi, usaAttrezzi, premia, consuma, aggiungiXp, cura, caramella, requisiti, evoluzionePronta, stradePietra, evolvi, vantaggioRegione, vantaggioTipo };
 })();

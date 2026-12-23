@@ -59,13 +59,15 @@ const Mercato = (() => {
             Pesca.riempiFigure(corpo);
         };
         const vediCompra = () => {
-            const { monete, borsa, attrezzi } = PesciStore.leggi();
+            const { monete, borsa, attrezzi, canne } = PesciStore.leggi(), scoperte = Object.keys(Pesca.collezione()).length;
+            const canna = ([id, x]) => `<li><i aria-hidden="true">${x.icona}</i><div><b>${e(x.nome)}</b><small>${e(x.testo)}</small>${canne.includes(id) ? '' : scoperte < x.specie ? `<small>🔒 Scopri ${x.specie} specie: <strong>${scoperte}/${x.specie}</strong></small>` : ''}</div>${canne.includes(id) ? '<strong class="m-tua">✓ Tua</strong>' : `<button data-canna="${id}" aria-disabled="${monete < x.prezzo || scoperte < x.specie}" aria-label="Compra la canna ${e(x.nome)} per ${x.prezzo} monete">🪙 ${x.prezzo}</button>`}</li>`;
             const attrezzo = ([id, x]) => {
                 const { livello, resta } = attrezzi[id], ora = x.livelli[livello - 1], poi = x.livelli[livello];
                 return `<li><i aria-hidden="true">${x.icona}</i><div><b>${e(ora?.nome ?? `${x.nome} di partenza`)}</b><small>${e(x.testo)}</small>${ora ? `<span class="m-vita" style="--v:${resta / ora.durata * 100}%"><i></i>${resta === 1 ? '1 pesce' : `${resta} pesci`}</span>` : ''}${poi ? `<small>➜ <strong>${e(poi.nome)}</strong>, ${poi.durata} pesci</small>` : ''}</div>
                     ${poi ? `<button data-attrezzo="${id}" aria-disabled="${monete < poi.prezzo}" aria-label="Compra ${e(poi.nome)} per ${poi.prezzo} monete">🪙 ${poi.prezzo}</button>` : `<button data-attrezzo="${id}" aria-disabled="true">Top</button>`}</li>`;
             };
-            corpo.innerHTML = `<h3 class="m-titolo">Attrezzatura</h3><ul class="m-banco">${Object.entries(dati.mercato.attrezzi).map(attrezzo).join('')}</ul>
+            corpo.innerHTML = `<h3 class="m-titolo">Canne</h3><ul class="m-banco">${Object.entries(dati.canne).filter(([, x]) => x.prezzo).map(canna).join('')}</ul><p class="m-nota">Restano tue per sempre. Le cambi in spiaggia, prima del lancio.</p>
+                <h3 class="m-titolo">Attrezzatura</h3><ul class="m-banco">${Object.entries(dati.mercato.attrezzi).map(attrezzo).join('')}</ul>
                 <p class="m-nota">Ogni pesce agganciato la consuma un po'. Quando finisce, si riparte dal primo livello.</p>
                 <h3 class="m-titolo">Esche speciali</h3><ul class="m-banco">${Object.entries(dati.mercato.aiuti).map(([id, x]) => `<li><i aria-hidden="true">${x.icona}</i><div><b>${e(x.nome)}</b><small>${e(x.testo)}</small><small>Ne hai: <strong>${borsa[id]}</strong></small></div><button data-compra="${id}" aria-disabled="${monete < x.prezzo}" aria-label="Compra ${e(x.nome)} per ${x.prezzo} monete">🪙 ${x.prezzo}</button></li>`).join('')}</ul>
                 <p class="m-nota">Ogni esca vale un lancio: accendila prima di lanciare la lenza.</p>`;
@@ -81,7 +83,7 @@ const Mercato = (() => {
         el.onclick = ({ target }) => {
             const b = target.closest('button');
             if (!b) return;
-            const { tab, compra, attrezzo, pesceUid } = b.dataset;
+            const { tab, compra, attrezzo, canna, pesceUid } = b.dataset;
             if (b.matches('.p-chiudi')) chiudi();
             else if (tab) { vedi(tab); corpo.scrollTop = 0; }
             else if (pesceUid) {
@@ -99,6 +101,12 @@ const Mercato = (() => {
                 Obiettivi.segna('vendi', {}, r.quanti);
                 vedi('vendi', `Affare fatto! +${r.incasso} monete.`);
                 corpo.focus({ preventScroll: true });
+            } else if (canna) {
+                const r = PesciStore.compraCanna(canna, Object.keys(Pesca.collezione()).length), su = corpo.scrollTop;
+                if (r.ok) { Pesca.suoni.sveglia(); Pesca.suoni.preso(); racconta(r.nome); }
+                vedi('compra', r.ok ? `${r.nome}: è già in mano, provala in spiaggia!` : r.motivo);
+                corpo.scrollTop = su;
+                (q(`[data-canna=${canna}]`) ?? corpo).focus({ preventScroll: true });
             } else if (attrezzo) {
                 const r = PesciStore.potenzia(attrezzo), su = corpo.scrollTop;
                 if (r.ok) { Pesca.suoni.sveglia(); Pesca.suoni.abbocca(); racconta(r.nome); }

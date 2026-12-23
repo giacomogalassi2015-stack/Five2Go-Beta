@@ -64,7 +64,7 @@ const battutaRegole = (volto, indietro) => ({ volto, testo: [
     'Per recuperare tieni premuto e scivola col dito dalla parte opposta al pesce. La lancetta deve restare nel verde.',
     'Se salta o la lenza diventa rossa, lascia un attimo. Ma non troppo: se resta molle, il pesce si slama.',
     'I pesci che prendi entrano in squadra: sfida gli allenatori nelle Attrazioni e cresceranno, qualcuno si evolve.',
-    'Quelli in più li vendi al Mercato: con le monete compri attrezzi ed esche. E nel passaporto 📖 trovi gli obiettivi di oggi.'
+    'Quelli in più li vendi al Mercato: con le monete compri attrezzi, esche e canne nuove, ognuna si usa a modo suo. E nel passaporto 📖 trovi gli obiettivi di oggi.'
 ], scelte: [{ i: '🎣', t: 'Ho capito, si pesca!', pesca: true }, torna(indietro)] });
 
 /* ── Mercato ── */

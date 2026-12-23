@@ -28,9 +28,9 @@ const Salvataggio = (() => {
 
     /* ── Scrivere ── */
     const raccogli = () => {
-        const { squadra, deposito, monete, borsa, attrezzi, tesori } = PesciStore.leggi(), t = memoria(CHIAVI.tornei);
+        const { squadra, deposito, monete, borsa, attrezzi, tesori, canne, canna } = PesciStore.leggi(), t = memoria(CHIAVI.tornei);
         const corto = (p) => [p.specieId, p.livello, p.xp, p.peso, BORGHI.indexOf(p.borgoCattura)];
-        return { s: squadra.map(corto), d: deposito.map(corto), m: monete, b: borsa, a: attrezzi, g: tesori, c: memoria(CHIAVI.pesca).pesci ?? {}, p: memoria(CHIAVI.passaporto), t: { nome: t.nome, giorno: t.giorno, vinto: t.vinto !== false }, o: Obiettivi.leggi() };
+        return { s: squadra.map(corto), d: deposito.map(corto), m: monete, b: borsa, a: attrezzi, g: tesori, k: canne, h: canna, c: memoria(CHIAVI.pesca).pesci ?? {}, p: memoria(CHIAVI.passaporto), t: { nome: t.nome, giorno: t.giorno, vinto: t.vinto !== false }, o: Obiettivi.leggi() };
     };
     const crea = async () => {
         await PesciStore.carica();
@@ -58,7 +58,7 @@ const Salvataggio = (() => {
         const passaporto = Object.fromEntries(BORGHI.map((b) => { const y = oggetto(oggetto(v.p)[b]); return [b, { timbri: lista(y.timbri, 30).filter((x) => /^[a-z-]{2,20}$/.test(x)), limoni: [...new Set(lista(y.limoni, 9).filter((x) => Number.isInteger(x) && x >= 0 && x < PIANTE[b].limoni.length))] }]; }));
         const t = oggetto(v.t), nome = lista(t.nome, 3);
         const tornei = { ...(nome.length === 3 && nome.every((x) => Number.isInteger(x) && x >= 0 && x < 100) ? { nome } : {}), ...(DATA.test(t.giorno) ? { giorno: t.giorno, vinto: t.vinto !== false } : {}) };
-        return { squadra: { versione: 2, squadra: pesci(v.s, 5), deposito: pesci(v.d, 100), monete: v.m, borsa: oggetto(v.b), attrezzi: oggetto(v.a), tesori: oggetto(v.g) }, pesca: { versione: 1, pesci: collezione }, passaporto, tornei, obiettivi: oggetto(v.o) };
+        return { squadra: { versione: 2, squadra: pesci(v.s, 5), deposito: pesci(v.d, 100), monete: v.m, borsa: oggetto(v.b), attrezzi: oggetto(v.a), tesori: oggetto(v.g), canne: lista(v.k, 9).map(String), canna: String(v.h) }, pesca: { versione: 1, pesci: collezione }, passaporto, tornei, obiettivi: oggetto(v.o) };
     };
     const riassunto = (v) => ({ pesci: v.squadra.squadra.length + v.squadra.deposito.length, monete: intero(v.squadra.monete, 999999), specie: Object.keys(v.pesca.pesci).length, timbri: Object.values(v.passaporto).reduce((n, x) => n + x.timbri.length + x.limoni.length, 0) });
     /** Mette i progressi al posto di quelli di adesso, che restano da parte per un ripensamento. Il torneo del giovedì resta di questo telefono. */

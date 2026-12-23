@@ -28,6 +28,12 @@
     "autunno": {"nome": "autunno", "icona": "🍂"}, "inverno": {"nome": "inverno", "icona": "🧣"}
   }
 },
+"canne": {
+  "galleggiante": {"nome": "Galleggiante", "icona": "🔴", "testo": "Quella di partenza: va bene ovunque.", "tipi": {}},
+  "spinning": {"nome": "Spinning", "icona": "🌀", "prezzo": 120, "specie": 4, "testo": "Miri a un'ombra e recuperi a tocchi veloci. Più pesci Acqua.", "tipi": {"Acqua": 2.2, "Scoglio": 0.8, "Sabbia": 0.2, "Profondo": 0.8}},
+  "surf": {"nome": "Surfcasting", "icona": "🌊", "prezzo": 180, "specie": 7, "testo": "Lanci lontano e recuperi con le onde. Più pesci Sabbia.", "tipi": {"Acqua": 0.8, "Scoglio": 0.3, "Sabbia": 3, "Profondo": 0.6}},
+  "bolentino": {"nome": "Bolentino", "icona": "⚓", "prezzo": 260, "specie": 10, "testo": "Cali il piombo dal gozzo e tiri su a tempo. Più pesci Profondo.", "tipi": {"Acqua": 0.25, "Scoglio": 1.2, "Sabbia": 0.6, "Profondo": 5}}
+},
 "tratti": {
   "Acqua": "Corre e salta: tieni pronto il dito a lasciare.",
   "Scoglio": "Cerca gli scogli ai lati: lì la lenza si sfrega.",
@@ -87,25 +93,25 @@
  },
  "attrezzi": {
   "canna": {
-   "nome": "Canna",
-   "icona": "🎣",
-   "testo": "La zona verde è più ampia.",
+   "nome": "Cimino",
+   "icona": "🎋",
+   "testo": "La punta della canna: la zona verde è più ampia.",
    "effetto": "zona",
    "livelli": [
     {
-     "nome": "Canna di bambù",
+     "nome": "Cimino di bambù",
      "prezzo": 15,
      "durata": 15,
      "valore": 1.05
     },
     {
-     "nome": "Canna in fibra",
+     "nome": "Cimino in fibra",
      "prezzo": 28,
      "durata": 25,
      "valore": 1.1
     },
     {
-     "nome": "Canna in carbonio",
+     "nome": "Cimino in carbonio",
      "prezzo": 55,
      "durata": 40,
      "valore": 1.15
