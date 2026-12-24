@@ -1,5 +1,41 @@
 {
 "moltiplicatoreBonus": 6,
+"onde": {
+  "Acqua": {"nome": "Cresta d'argento", "testo": "Travolge la superficie e mezz'acqua: ci si salva solo sul fondo.", "corsie": [0, 1]},
+  "Scoglio": {"nome": "Frana", "testo": "Cade in superficie e sul fondo: ci si salva solo a mezz'acqua.", "corsie": [0, 2]},
+  "Sabbia": {"nome": "Tempesta di sabbia", "testo": "Solleva il fondo fino a mezz'acqua: ci si salva solo a galla.", "corsie": [1, 2]},
+  "Profondo": {"nome": "Abisso", "testo": "Insegue il rivale fino all'ultimo: ci si sposta solo quando scatta.", "segue": true}
+},
+"giornate": {
+  "serena": {"nome": "Mare aperto", "icona": "⛵", "testo": "Bolle d'aria, plancton e qualche medusa.", "ogni": 6.5, "cose": {"bolla": 3, "plancton": 3, "alga": 1, "medusa": 2}},
+  "meduse": {"nome": "Mare di meduse", "icona": "🪼", "testo": "Pungono tutti: guarda dove nuoti!", "ogni": 3.6, "cose": {"medusa": 6, "bolla": 1, "alga": 1}},
+  "plancton": {"nome": "Fioritura di plancton", "icona": "✨", "testo": "L'Onda grande arriva prima, per tutti e due.", "ogni": 4, "cose": {"plancton": 6, "bolla": 1, "medusa": 1}},
+  "viva": {"nome": "Mare ballerino", "icona": "🎐", "testo": "La corrente cambia di continuo.", "ogni": 6, "ritmo": 0.5, "cose": {"bolla": 3, "plancton": 2, "medusa": 1}},
+  "bolle": {"nome": "Acqua frizzante", "icona": "🫧", "testo": "Tante bolle d'aria: attacca senza paura.", "ogni": 3.4, "cose": {"bolla": 6, "plancton": 1, "medusa": 1}}
+},
+"livelliTalento": [5, 10, 16, 24, 34],
+"talenti": {
+  "respiro": {"nome": "Respiro lungo", "icona": "💨", "testo": "Riprende fiato più in fretta."},
+  "scorza": {"nome": "Scorza dura", "icona": "🛡️", "testo": "Subisce meno danni."},
+  "pinna": {"nome": "Pinna svelta", "icona": "🐬", "testo": "Cambia quota più in fretta."},
+  "occhio": {"nome": "Colpo d'occhio", "icona": "🎯", "testo": "Più tempo per il colpo perfetto, che fa anche più male."},
+  "attore": {"nome": "Attore", "icona": "🎭", "testo": "La finta non costa fiato e il colpo che segue è più forte."},
+  "specchio": {"nome": "Specchio", "icona": "🪞", "testo": "La contro-onda perfetta rimanda indietro parte del colpo."},
+  "maroso": {"nome": "Maroso", "icona": "🌊", "testo": "La barra dell'Onda grande si riempie prima."},
+  "giocoliere": {"nome": "Giocoliere", "icona": "⛓️", "testo": "La catena vale di più."},
+  "goloso": {"nome": "Goloso", "icona": "🍤", "testo": "Bolle, plancton e alghe gli fanno il doppio."},
+  "marinaio": {"nome": "Lupo di mare", "icona": "🧭", "testo": "Nessun mare gli è contro, e la corrente non lo sposta."},
+  "testardo": {"nome": "Testardo", "icona": "🔥", "testo": "Quando è allo stremo colpisce più forte."},
+  "ultima": {"nome": "Ultima bolla", "icona": "🫧", "testo": "Una volta per duello resta in piedi con un filo di forze."}
+},
+"medaglie": {
+  "specchio": {"nome": "Muro d'acqua", "icona": "🌊", "testo": "Vinci facendo 3 contro-onde perfette."},
+  "finta": {"nome": "Ci è cascato!", "icona": "🎭", "testo": "Vinci dopo 2 finte andate a segno."},
+  "catena": {"nome": "Senza respiro", "icona": "⛓️", "testo": "Vinci arrivando a catena ×4."},
+  "onda": {"nome": "Gran finale", "icona": "🌟", "testo": "Chiudi il duello con l'Onda grande."},
+  "pulita": {"nome": "Tutti a casa", "icona": "💚", "testo": "Vinci senza perdere nemmeno un pesce."}
+},
+"premioMedaglia": 20,
 "borghi": {
   "riomaggiore": {"habitat": {"Acqua": 1, "Scoglio": 1.8, "Sabbia": 0.5, "Profondo": 1}, "nome": "Corrente forte", "consiglio": "Qui la corrente trascina il pesce di lato, a folate. Carica il lancio!", "corrente": 0.7, "risacca": 0, "fondale": 1, "schivi": 1, "stazza": 0},
   "manarola": {"habitat": {"Acqua": 1, "Scoglio": 2.2, "Sabbia": 0.2, "Profondo": 1.2}, "nome": "Corrente e scogli", "consiglio": "La corrente più forte delle 5 Terre: tieni la mano ferma!", "corrente": 1.05, "risacca": 0, "fondale": 1, "schivi": 1, "stazza": 0.05},

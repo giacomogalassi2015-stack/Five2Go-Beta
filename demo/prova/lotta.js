@@ -1,6 +1,6 @@
 'use strict';
 /* Duello fra pesci, dentro le Attrazioni: Lotta.apri('riomaggiore'). Qui c'è lo schermo: le regole stanno in duello.js.
-   Un dito sul mare porta il pesce a galla, a mezz'acqua o sul fondo; i pulsanti lanciano le mosse; 🌊 è la contro-onda.
+   Un dito sul mare porta il pesce a galla, a mezz'acqua o sul fondo; i pulsanti lanciano le mosse (ritoccare a tempo = affondo); 🌊 è la contro-onda.
    Dopo una vittoria chi ha livello, peso e posto giusti può evolversi (regole in pesciStore.js, strade in pesci.json). */
 const Lotta = (() => {
     const e = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -15,6 +15,17 @@ const Lotta = (() => {
     const PAROLE = {
         veleno: ['Veleno!', 'è avvelenato'], stordisce: ['Stordito!', 'ha la testa che gira'], rallenta: ['Lento…', 'si muove più piano'], indebolisce: ['Attacco ▼', 'perde forza'], scopre: ['Difesa ▼', 'abbassa la guardia'],
         acceca: ['Non vede!', 'non vede più i colpi'], corazza: ['Difesa ▲', 'si corazza'], grinta: ['Attacco ▲', 'si carica'], sprint: ['Veloce ▲', 'è un lampo']
+    };
+
+    /* ── Talenti: li usano la lotta e lo Zaino ── */
+    const talenti = {
+        icone: (p) => p.talenti.map((x) => `<span class="z-talento" title="${e(dati.talenti[x].testo)}">${dati.talenti[x].icona} ${e(dati.talenti[x].nome)}</span>`).join(''),
+        /** Le tre carte fra cui scegliere; '' se non c'è niente da imparare. */
+        scelta(p) {
+            const tre = PesciStore.offertaTalenti(p);
+            return tre ? `<div class="l-talenti">${tre.map((x) => `<button data-talento="${x}" data-di="${e(p.uid)}"><i aria-hidden="true">${dati.talenti[x].icona}</i><b>${e(dati.talenti[x].nome)}</b><small>${e(dati.talenti[x].testo)}</small></button>`).join('')}</div>` : '';
+        },
+        usaDati(x) { dati = x; }
     };
 
     /* ── Evoluzione: la usano la lotta e lo Zaino (con la Pietra) ── */
@@ -92,22 +103,35 @@ const Lotta = (() => {
         let vista = null; // quello che serve solo allo schermo
         let fermo = false; // in pausa: scelta del pesce o domanda aperta
 
+        let giornata = 'serena';
         const inizio = () => {
             l = partita = null;
+            giornata = caso(Object.keys(dati.giornate).filter((x) => x !== giornata));
             if (gara) return prossimo();
             const { squadra } = PesciStore.leggi();
             if (!squadra.length) return carta(`${allenatore}<h2>Non hai ancora pesci!</h2><p>«Senza pesci non si lotta. Vai alla <b>Spiaggia</b>, pesca il primo e torna da me!»</p><button class="btn" data-spiaggia>🎣 Vai alla Spiaggia</button><button class="btn alt" data-esci>Non ora</button>`);
             let gia = false;
             try { gia = localStorage.getItem(VISTA) === '1'; } catch { /* istruzioni aperte */ }
             carta(`${allenatore}<h2>${e(chi.nome)}</h2><p>${e(chi.titolo)}</p><p class="p-dove">«${e(caso(chi.sfida))}»</p>
-                <p>🥊 ${e(chi.come)}</p>
+                <p>🥊 ${e(chi.come)}</p>${tempo()}${medagliere()}
                 <button class="btn" data-inizia>⚔️ Inizia la sfida!</button><button class="btn alt" data-esci>Non ora</button>
                 <details class="r-tendina"${gia ? '' : ' open'}><summary>Come si lotta</summary><ul class="l-regole">
                     <li><i>👆</i><span>Scivola sul mare: il pesce va <b>a galla</b>, a <b>mezz'acqua</b> o sul <b>fondo</b>.</span></li>
                     <li><i>⚔️</i><span>I colpi prendono solo chi è alla <b>stessa quota</b>. Se il pulsante è <b>dorato</b>, da lì fa più male.</span></li>
                     <li><i>🚨</i><span>Striscia rossa? <b>Spostati</b>, oppure premi <b>🌊</b> all'ultimo momento.</span></li>
+                    <li><i>🎯</i><span><b>Affondo:</b> mentre carichi, <b>ritocca</b> quando il cerchio si chiude sul pesce.</span></li>
+                    <li><i>🎭</i><span><b>Finta:</b> mentre carichi, scivola su un'altra quota e sorprendilo lì.</span></li>
+                    <li><i>⛓️</i><span><b>Catena:</b> alterna mosse diverse e ogni colpo fa più male. Se ripeti sempre la stessa, impara a schivarla.</span></li>
+                    <li><i>🌟</i><span><b>Onda grande:</b> riempi la barra dorata giocando bene. Contro la sua, cerca la quota libera!</span></li>
                     <li><i>💨</i><span>Ogni mossa costa <b>fiato</b>. A casa sua, dove fa le bollicine, il pesce lo riprende prima.</span></li>
                     <li><i>🪢</i><span>Colpi insieme? <b>Tiro alla fune</b>: tocca più in fretta che puoi!</span></li></ul></details>${Pesca.ciclo()}`);
+        };
+
+        const tempo = () => { const g = dati.giornate[giornata]; return `<p class="l-giornata"><i aria-hidden="true">${g.icona}</i><span><b>${e(g.nome)}</b> ${e(g.testo)}</span></p>`; };
+        /** Le cinque medaglie di questo allenatore e la prossima da tentare. */
+        const medagliere = () => {
+            const mie = PesciStore.leggi().medaglie[borgo], tutte = Object.entries(dati.medaglie), manca = tutte.find(([k]) => !mie.includes(k));
+            return `<div class="l-medaglie">${tutte.map(([k, m]) => `<span class="${mie.includes(k) ? 'presa' : ''}" title="${e(m.testo)}" role="img" aria-label="${e(m.nome)}: ${mie.includes(k) ? 'presa' : 'da prendere'}">${m.icona}</span>`).join('')}</div><p class="l-obiettivo">${manca ? `<b>${e(manca[1].nome)}</b> ${e(manca[1].testo)}` : '<b>Tutte le medaglie!</b>'}</p>`;
         };
 
         /* ── Torneo (tornei.js): turni di fila, la squadra si riprende solo in parte ── */
@@ -149,13 +173,13 @@ const Lotta = (() => {
             if (!squadra.length) return inizio();
             try { localStorage.setItem(VISTA, '1'); } catch { /* si rivedranno */ }
             if (gara && !gara.inCorso) { gara.inCorso = true; gara.parte(); }
-            l = partita = Duello.nuovo(squadra, gara ? gara.turni[giro].rivali : Duello.squadraRivale(borgo, squadra[0].livello, squadra.length), borgo);
+            l = partita = Duello.nuovo(squadra, gara ? gara.turni[giro].rivali : Duello.squadraRivale(borgo, squadra[0].livello, squadra.length), borgo, gara ? Object.keys(dati.giornate)[Object.keys(dati.regioni).indexOf(borgo)] : giornata);
             l.miei.forEach((x, i) => { x.ps = Math.max(1, Math.round(x.psMax * (salute[i] ?? 1))); });
             fermo = false;
-            vista = { gocce: [], onde: [], scossa: 0, blocco: 0, attesa: 0, finito: false, msg: 0, dito: null, io: { lampo: 0 }, lui: { lampo: 0 } };
+            vista = { gocce: [], onde: [], scossa: 0, blocco: 0, attesa: 0, finito: false, msg: 0, dito: null, zoom: 0, rallenta: 0, buio: 0, coda: null, io: { lampo: 0 }, lui: { lampo: 0 } };
             campo.innerHTML = `<div class="l-gioco"><div class="l-mare"><canvas class="l-tela" aria-hidden="true"></canvas>
-                    <div class="l-box io"></div><div class="l-box lui"></div><p class="l-corrente"></p><p class="l-msg" role="status"></p><div class="l-fune" hidden><i></i></div></div>
-                <div class="l-plancia"><div class="l-mosse"></div><div class="l-lato"><button class="l-onda" data-para aria-label="Contro-onda: premi quando il colpo sta arrivando"><i>🌊</i><b>Contro-onda</b></button><button class="l-cambia" data-cambio>🔄 Cambia</button></div></div></div>`;
+                    <div class="l-box io"></div><div class="l-box lui"></div><p class="l-corrente"></p><p class="l-catena" hidden></p><p class="l-msg" role="status"></p><div class="l-fune" hidden><i></i></div></div>
+                <div class="l-plancia"><button class="l-grande" data-onda><i></i><b></b></button><div class="l-mosse"></div><div class="l-lato"><button class="l-onda" data-para aria-label="Contro-onda: premi quando il colpo sta arrivando"><i>🌊</i><b>Contro-onda</b></button><button class="l-cambia" data-cambio>🔄 Cambia</button></div></div></div>`;
             tela = q('.l-tela'); c = tela.getContext('2d'); mare = q('.l-mare');
             occhio.disconnect(); occhio.observe(mare);
             misura();
@@ -171,10 +195,12 @@ const Lotta = (() => {
         const scheda = (lato) => {
             const x = Duello.attivo(l, lato), tutti = lato === 'io' ? l.miei : l.suoi, v = PesciStore.vantaggioRegione(x.regione, Duello.attivo(l, lato === 'io' ? 'lui' : 'io').regione), r = dati.regioni[x.regione];
             q(`.l-box.${lato}`).innerHTML = `<b>${e(x.specie.nome)}</b><span class="l-dati"><small>Liv. ${x.livello}</small>${r ? `<small class="r-borgo" style="--rc:${r.colore};--rt:${r.testo}" title="${e(r.nome)}">${r.icona}${v > 1 ? '▲' : v < 1 ? '▼' : ''}</small>` : ''}<small class="z-tipo" data-tipo="${e(x.specie.tipo)}">${e(x.specie.tipo)}</small></span>
-                <div class="l-ps"><i></i><b></b></div><div class="l-fiato" title="Fiato"><i></i></div><span class="l-palle" aria-label="Pesci ancora in forze: ${tutti.filter((y) => y.ps > 0).length} su ${tutti.length}">${tutti.map((y) => `<i${y.ps > 0 ? '' : ' class="ko"'}></i>`).join('')}<em></em></span>`;
+                <div class="l-ps"><i></i><b></b></div><div class="l-fiato" title="Fiato"><i></i></div><div class="l-marea" title="Onda grande"><i></i></div><span class="l-palle" aria-label="Pesci ancora in forze: ${tutti.filter((y) => y.ps > 0).length} su ${tutti.length}">${tutti.map((y) => `<i${y.ps > 0 ? '' : ' class="ko"'}></i>`).join('')}<em></em></span>`;
         };
         const mosse = () => {
-            const x = Duello.attivo(l, 'io'), a = Duello.attivo(l, 'lui');
+            const x = Duello.attivo(l, 'io'), a = Duello.attivo(l, 'lui'), grande = dati.onde[x.specie.tipo];
+            q('.l-grande b').textContent = `🌟 ${grande.nome}`;
+            q('.l-grande').title = grande.testo;
             q('.l-mosse').innerHTML = x.specie.mosse.map((m, i) => {
                 const v = m.potenza ? PesciStore.vantaggioTipo(m.tipo, a.specie.tipo) : 1;
                 return `<button data-mossa="${i}" data-tipo="${e(m.tipo)}"><b>${e(m.nome)}</b><small>${m.potenza ? `<span class="l-quota" data-q="${m.quota}"><i></i><i></i><i></i></span><span class="l-dove">${e(dati.mare.quote[m.quota])}</span>${v > 1 ? ' <u>▲</u>' : v < 1 ? ' <u class="giu">▼</u>' : ''}` : e(dati.effetti[m.effetto].nome)}</small><i class="l-costo" style="--v:${Duello.costo(m)}%"></i></button>`;
@@ -192,9 +218,19 @@ const Lotta = (() => {
             mare.append(n);
         };
         const schizza = (lato, n, col = '#ffffff') => { const [x, y] = posto[lato]; for (let i = 0; i < n && vista.gocce.length < 90; i++) vista.gocce.push([x + fra(-6, 6), y + fra(-6, 6), fra(-60, 60), fra(-60, 30), fra(0.3, 0.7), col]); };
+        const COSE = { bolla: ['+fiato', 'parato'], plancton: ['+onda', 'forte'], alga: ['Alga!', 'cura'], medusa: ['Medusa!', 'rosso'] };
         const FATTI = {
             carica: (v) => { if (v.chi === 'lui' && v.m.potenza) { dici(`${nome('lui')}: ${v.m.nome}!`, 'rosso'); suoni.allarme(); } },
-            scatto: () => suoni.mulinello(),
+            scatto: (v) => { suoni.mulinello(); if (Duello.attivo(l, v.chi).mossa?.onda) { suoni.tuffo(); vibra(60); vista.scossa = Math.max(vista.scossa, quieto ? 0 : 0.8); } },
+            onda: (v) => { vista.buio = 1; suoni.strappo(1.5); suoni.abbocca(); vibra([40, 30, 40]); if (!quieto) vista.blocco = 0.12; dici(v.chi === 'io' ? `${v.m.nome}!` : v.m.segue ? `${v.m.nome}! Ti insegue: spostati all'ultimo!` : `${v.m.nome}! Cerca la quota libera!`, v.chi === 'io' ? 'buono' : 'rosso'); },
+            piena: (v) => { fluttua(v.chi, '🌟', 'buono'); if (v.chi === 'io') { suoni.preso(); vibra(30); dici('Onda grande pronta!', 'buono'); } else dici(`${nome('lui')} ha l'Onda grande pronta!`, 'rosso'); },
+            affondo: (v) => { suoni.abbocca(); vibra(25); vista.onde.push([...posto[v.chi], 0.4]); fluttua(v.chi, 'Perfetto!', 'buono'); },
+            presto: (v) => { suoni.mulinello(); fluttua(v.chi, 'Presto!', 'parato'); },
+            finta: (v) => { suoni.tuffo(); schizza(v.chi, 8); fluttua(v.chi, 'Finta!', v.chi === 'io' ? 'buono' : 'rosso'); },
+            catena: (v) => { if (v.chi === 'io') suoni.catena(v.n); },
+            spezzata: () => {},
+            ultima: (v) => { fluttua(v.chi, 'Ultima bolla!', 'buono'); dici(`${nome(v.chi)} resta in piedi per un soffio!`); suoni.abbocca(); },
+            cosa: (v) => { const x = COSE[v.tipo]; fluttua(v.chi, x[0], x[1]); if (v.tipo !== 'medusa') suoni.abbocca(); if (v.chi === 'io') vibra(v.tipo === 'medusa' ? 60 : 15); },
             colpo: (v) => {
                 fluttua(v.chi, `-${v.quanto}`, v.veleno ? 'veleno' : v.parato ? 'parato' : v.tipo > 1 || v.giusta ? 'forte' : '');
                 if (v.veleno) return;
@@ -202,8 +238,9 @@ const Lotta = (() => {
                 vista[v.chi].lampo = 0.3;
                 if (v.parato) return;
                 suoni.strappo(v.tipo > 1 || v.giusta ? 1.4 : 0.8);
-                if (!quieto) { vista.scossa = v.chi === 'io' ? 1 : 0.6; vista.blocco = 0.07; }
+                if (!quieto) { const forte = v.onda || v.perfetto; vista.scossa = v.onda ? 1.6 : v.chi === 'io' ? 1 : 0.6; vista.blocco = v.onda ? 0.16 : forte ? 0.11 : 0.07; vista.zoom = v.onda ? 1 : forte ? 0.6 : 0.25; vista.fuoco = v.chi; }
                 if (v.chi === 'io') vibra(45);
+                else if (v.finta) dici('Ci è cascato!', 'buono');
                 else if (v.tipo > 1) dici('Molto efficace!', 'buono'); else if (v.scoperto) dici('Colpito mentre era scoperto!', 'buono');
             },
             schivato: (v) => { fluttua(v.chi, 'Schivato!', 'buono'); if (v.chi === 'io') dici('Schivato! Adesso è scoperto: colpisci!', 'buono'); },
@@ -225,7 +262,7 @@ const Lotta = (() => {
             mareArriva: corrente,
             mare: (v) => { corrente(); dici(CORRENTI[v.tipo].testo); suoni.tuffo(); },
             ondata: () => { suoni.tuffo(); vista.scossa = Math.max(vista.scossa, 0.4); },
-            ko: (v) => { suoni.perso(); schizza(v.chi, 24); vista[v.chi].ko = 0; scheda(v.chi); dici(`${nome(v.chi)} non ha più forze!`, v.chi === 'lui' ? 'buono' : 'rosso'); },
+            ko: (v) => { suoni.perso(); if (l.esito && !quieto) vista.rallenta = 0.9; schizza(v.chi, 24); vista[v.chi].ko = 0; scheda(v.chi); dici(`${nome(v.chi)} non ha più forze!`, v.chi === 'lui' ? 'buono' : 'rosso'); },
             entra: (v) => { vista[v.chi] = { lampo: 0 }; scheda('io'); scheda('lui'); mosse(); suoni.tuffo(); dici(v.chi === 'io' ? `Vai, ${nome('io')}!` : `${chi.nome} manda in acqua ${nome('lui')}!`); }
         };
 
@@ -235,6 +272,11 @@ const Lotta = (() => {
         const gioca = (b) => {
             if (!attivi()) return;
             if (l.presa) { Duello.para(l, 'io'); suoni.mulinello(); vibra(12); if (!quieto) vista.scossa = Math.max(vista.scossa, 0.25); return; }
+            const io = Duello.attivo(l, 'io');
+            if (b?.dataset.mossa && io.stato === 'carica') { Duello.affonda(l, 'io'); return; } // ritocco: affondo
+            // Premuto un attimo prima di poterlo fare: parte appena si può.
+            if (b && ('mossa' in b.dataset || 'onda' in b.dataset) && ['scatto', 'rientro', 'stordito', 'entra'].includes(io.stato)) { vista.coda = { b, resta: 0.4 }; return; }
+            if (b && 'onda' in b.dataset) { if (!Duello.onda(l, 'io') && io.stato === 'libero') dici('Si riempie con colpi diversi, schivate e contro-onde.'); return; }
             if (b?.dataset.mossa) {
                 const m = Duello.attivo(l, 'io').specie.mosse[b.dataset.mossa];
                 if (!Duello.attacca(l, 'io', Number(b.dataset.mossa)) && Duello.attivo(l, 'io').stato === 'libero') dici(Duello.usiRimasti(Duello.attivo(l, 'io'), m) > 0 ? 'Poco fiato: aspetta un attimo!' : 'Questa mossa è finita.');
@@ -256,6 +298,7 @@ const Lotta = (() => {
             if (!attivi() || ev.repeat) return;
             const x = Duello.attivo(l, 'io');
             if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') Duello.muovi(l, 'io', x.vuole + (ev.key === 'ArrowUp' ? -1 : 1));
+            else if (ev.key === '5') gioca(q('.l-grande'));
             else if (/^[1-4]$/.test(ev.key)) gioca(q(`[data-mossa="${ev.key - 1}"]`));
             else if (ev.key === ' ' && !ev.target.closest('.p-testa')) gioca(q('.l-onda'));
             else return;
@@ -277,7 +320,7 @@ const Lotta = (() => {
         /* ── Fine: XP, livelli, evoluzioni e cura ── */
         const conclusione = () => {
             if (gara) return turnoFinito();
-            const vinta = l.esito === 'vinta', xp = Duello.premio(l);
+            const vinta = l.esito === 'vinta', xp = Duello.premio(l), voto = Duello.stile(l), nuove = PesciStore.medaglie(borgo, Duello.medaglie(l));
             const cresciuti = [...l.scesi].map((i) => PesciStore.aggiungiXp(l.miei[i].uid, xp)).filter((r) => r.ok);
             PesciStore.cura();
             document.dispatchEvent(new CustomEvent('villaggio', { detail: ['sfida', `${l.esito} ${regione.nome}`] }));
@@ -286,16 +329,23 @@ const Lotta = (() => {
             const pronti = vinta ? cresciuti.filter((r) => PesciStore.evoluzionePronta(r.pesce.uid, borgo)).map((r) => r.pesce.uid) : [];
             l = partita = null;
             const riassunto = () => carta(`${allenatore}<b class="p-nuovo">${vinta ? '🏆 Hai vinto!' : 'Hai perso…'}</b><p class="p-dove">«${e(vinta ? chi.perde : chi.vince)}»</p>
+                ${vinta ? `<p class="l-voto" data-voto="${voto.voto}"><b>${voto.voto}</b><span>Stile${voto.bonus ? ` · +${Math.round(voto.bonus * 100)}% XP` : ': varia i colpi, usa finte e affondi'}</span></p>` : ''}${nuove.nuove.map((k) => `<p class="l-nuova"><i aria-hidden="true">${dati.medaglie[k].icona}</i><span><b>Medaglia: ${e(dati.medaglie[k].nome)}</b> +${dati.premioMedaglia} 🪙</span></p>`).join('')}${nuove.tutte ? '<p class="l-nuova"><i aria-hidden="true">🍬</i><span><b>Tutte le medaglie!</b> Una Caramella rara è nello zaino.</span></p>' : ''}
                 ${xp ? `<ul class="l-crescita">${cresciuti.map(({ pesce: p, da, a }) => {
                     const s = PesciStore.specie(p.specieId);
                     return `<li>${Pesca.figura(s, false, p.borgoCattura)}<div><b>${e(s.nome)}</b> <span>+${xp} XP</span>${a.livello > da.livello ? `<strong>⬆️ Livello ${da.livello} → ${a.livello}!</strong><small>${STATISTICHE.filter(([k]) => a.stat[k] > da.stat[k]).map(([k, n]) => `${n} +${a.stat[k] - da.stat[k]}`).join(' · ')}</small>`
                         : p.livello < dati.crescita.livelloMax ? `<small>Al livello ${p.livello + 1} mancano ${PesciStore.xpPerLivello(s, p.livello + 1) - p.xp} XP</small>` : '<small>Livello massimo!</small>'}</div></li>`;
                 }).join('')}</ul>` : ''}
-                <p>💚 La squadra è di nuovo in piena forma.</p>${pronti.length ? '<button class="btn" data-evolvi>✨ Sta succedendo qualcosa…</button>' : '<button class="btn" data-ancora>⚔️ Altra sfida</button><button class="btn alt" data-esci>Torna al borgo</button>'}`);
-            poi = () => { if (pronti.length) trasforma(pronti.shift()); else inizio(); };
+                <p>💚 La squadra è di nuovo in piena forma.</p>${pronti.length ? '<button class="btn" data-evolvi>✨ Sta succedendo qualcosa…</button>' : daImparare().length ? '<button class="btn" data-evolvi>🎓 Talento nuovo!</button>' : '<button class="btn" data-ancora>⚔️ Altra sfida</button><button class="btn alt" data-esci>Torna al borgo</button>'}`);
+            poi = () => { if (pronti.length) trasforma(pronti.shift()); else if (daImparare().length) insegna(daImparare()[0]); else inizio(); };
             riassunto();
         };
         let poi = null, scelta = null;
+        /** Chi in squadra può imparare un talento. */
+        const daImparare = () => PesciStore.leggi().squadra.filter((p) => PesciStore.offertaTalenti(p));
+        const insegna = (p) => {
+            const s = PesciStore.specie(p.specieId);
+            carta(`${Pesca.figura(s, false, p.borgoCattura)}<h2>${e(s.nome)} impara qualcosa</h2><p>Scegli un talento: resta per sempre.</p>${talenti.scelta(p)}<button class="btn alt" data-esci>Decido dopo</button>`);
+        };
         /** Il momento dell'evoluzione: prima si chiede, poi la sagoma cambia. */
         const trasforma = (uid) => {
             const strada = PesciStore.evoluzionePronta(uid, borgo), { squadra, deposito } = PesciStore.leggi(), p = [...squadra, ...deposito].find((x) => x.uid === uid);
@@ -331,6 +381,7 @@ const Lotta = (() => {
             else if ('resta' in d) { if (l.cambio) vediCambio(); else riprendi(); }
             else if ('fuga' in d) chiudi();
             else if ('evolvi' in d || 'poi' in d) poi();
+            else if (d.talento) { if (PesciStore.impara(d.di, d.talento).ok) { suoni.preso(); vibra([30, 30, 60]); } poi(); }
             else if ('si' in d) scelta(true);
             else if ('no' in d) scelta(false);
         };
@@ -364,6 +415,20 @@ const Lotta = (() => {
             c.drawImage(vasca, -23, -22);
             c.restore();
         };
+        /** Quello che passa in acqua: bolla, plancton, alga, medusa. */
+        const cosa = ({ tipo, q: n, x: dove }, o) => {
+            const x = dove * L, y = corsia(n) + Math.sin(o * 2.4 + n) * 3;
+            if (tipo === 'bolla') { c.globalAlpha = 0.35; c.fillStyle = '#e8fbff'; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.globalAlpha = 1; anello(x, y, 8, '#ffffff', 1.5); riquadro(x - 4, y - 4, 3, 2, '#ffffff'); anello(x + 8, y - 8, 3, '#ffffff'); }
+            else if (tipo === 'plancton') for (let i = 0; i < 11; i++) { const g = o * 1.6 + i * 2.4, r = 3 + (i * 5) % 9; riquadro(x + Math.cos(g) * r, y + Math.sin(g) * r * 0.7, 2 + i % 2, 2 + i % 2, i % 3 ? '#ffe15a' : '#fff8cf'); }
+            else if (tipo === 'alga') for (let i = 0; i < 9; i++) { const a = Math.sin(o * 3 + i * 0.7) * 2.5; riquadro(x - 1 + a, y + 9 - i * 2, 3, 3, '#1f6b46'); if (i % 2) riquadro(x + a + (i % 4 === 1 ? 2 : -5), y + 8 - i * 2, 5, 3, '#5fc27e'); }
+            else {
+                const p = 1 + Math.sin(o * 4) * 0.12;
+                for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) riquadro(x - 6 + i * 4 + Math.sin(o * 4 + k * 0.8 + i) * 1.6, y + 2 + k * 2, 1, 2, '#f7b6e6');
+                c.fillStyle = SCURO; c.beginPath(); c.ellipse(x, y + 2, 10 * p, 9, 0, Math.PI, 0); c.fill();
+                c.fillStyle = '#e07ac8'; c.beginPath(); c.ellipse(x, y + 1.5, 9 * p, 8, 0, Math.PI, 0); c.fill();
+                riquadro(x - 5, y - 3, 3, 2, '#ffd9f3'); riquadro(x + 2, y - 4, 2, 2, '#ffd9f3');
+            }
+        };
         const taglia = (s) => stringi(1.42 + 0.2 * Math.log10(s.pesoMax) + (s.evoluta ? 0.1 : 0), 1.08, 1.78);
         /** Dove si trova un pesce sullo schermo, secondo quello che sta facendo. */
         const figura = (lato, o) => {
@@ -384,6 +449,7 @@ const Lotta = (() => {
         const disegna = (ora, s) => {
             const o = ora / 1000, m = l.mare, cima = tetto + 12;
             c.save();
+            if (vista.zoom > 0.01 && !quieto) { const z = 1 + 0.14 * vista.zoom, [fx, fy] = posto[vista.fuoco ?? 'lui']; c.translate(fx, fy); c.scale(z, z); c.translate(-fx, -fy); }
             if (vista.scossa > 0) c.translate(Math.round(fra(-2, 2) * vista.scossa), Math.round(fra(-2, 2) * vista.scossa));
             // Sopra: il borgo. Sotto: l'acqua, sempre più scura.
             riquadro(-4, -4, L + 8, cima + 8, '#6fbfe2');
@@ -404,7 +470,21 @@ const Lotta = (() => {
             // Le tre quote, e quella dove sta andando il mio pesce
             for (let n = 0; n < 3; n++) for (let x = (n * 4) % 9; x < L; x += 9) riquadro(x, corsia(n) + 17, 3, 1, '#ffffff38');
             // Striscia del colpo in arrivo: si riempie finché parte
+            if (vista.buio > 0) { c.globalAlpha = 0.45 * vista.buio; riquadro(-4, cima, L + 8, H, '#071c33'); c.globalAlpha = 1; }
+            for (const o2 of l.cose) cosa(o2, o);
             for (const [lato, x, col] of [['io', io, '#ffe08a'], ['lui', lui, '#ff4a3a']]) {
+                // Onda grande: una striscia per ogni quota colpita, e la schiuma che l'attraversa
+                if (['carica', 'scatto'].includes(x.stato) && x.mossa.onda) {
+                    const via = x.stato === 'scatto', p = stringi(1 - x.resta / x.durata);
+                    for (const n of x.mossa.corsie ?? [x.mira]) {
+                        const y = corsia(n), a = Math.max(cima + 2, y - passoQ * 0.47), b = Math.min(H, y + passoQ * 0.47), fronte = lato === 'io' ? L * p : L * (1 - p);
+                        c.globalAlpha = via ? 0.5 : 0.22 + 0.16 * Math.sin(o * 22); riquadro(0, a, L, b - a, col);
+                        c.globalAlpha = 0.95; riquadro(0, a, L, 1, col); riquadro(0, b - 1, L, 1, col);
+                        if (via) for (let k = a; k < b; k += 4) { const w = 16 + Math.sin(k + o * 30) * 7; riquadro(lato === 'io' ? fronte - w : fronte, k, w, 4, '#ffffff'); riquadro(lato === 'io' ? fronte - w - 14 : fronte + w, k, 10, 2, '#bff4ff'); }
+                        c.globalAlpha = 1;
+                    }
+                    continue;
+                }
                 if (!['carica', 'scatto'].includes(x.stato) || !x.mossa.potenza || (lato === 'lui' && cieco)) continue;
                 const p = x.stato === 'scatto' ? 1 : stringi(1 - x.resta / x.durata), meta = Math.min(passoQ * (x.mossa.larga ? 1.35 : 0.46), passoQ * 1.4), y = corsia(x.y), a = Math.max(cima + 2, y - meta), b = Math.min(H, y + meta);
                 c.globalAlpha = lato === 'lui' ? 0.2 + 0.12 * Math.sin(o * 20) : 0.14; riquadro(0, a, L, b - a, col);
@@ -413,6 +493,11 @@ const Lotta = (() => {
             }
             if (io.stato === 'libero' && Math.abs(io.vuole - io.y) > 0.1) { c.globalAlpha = 0.7; anello(42, corsia(io.vuole), 9 + Math.sin(o * 12), '#ffffff'); c.globalAlpha = 1; }
 
+            // Il cerchio dell'affondo: quando tocca il bordo del pesce si ritocca
+            if (io.stato === 'carica' && io.mossa.potenza && !io.provato) {
+                const ora2 = io.resta <= Duello.finestra(io), [x, y] = posto.io, r = 17 * taglia(io.specie) * 0.8;
+                anello(x, y, r, ora2 ? '#8dff9a' : '#ffffff', 1); anello(x, y, r + Math.max(0, io.resta - 0.06) * 46, ora2 ? '#8dff9a' : '#ffe08a', ora2 ? 3.5 : 2);
+            }
             const ordine = lui.stato === 'scatto' ? ['io', 'lui'] : ['lui', 'io'];
             for (const lato of ordine) {
                 const x = Duello.attivo(l, lato), f = figura(lato, o), segno = lato === 'io' ? 1 : -1, v = vista[lato];
@@ -421,6 +506,7 @@ const Lotta = (() => {
                 if (x.stato === 'scatto') for (let i = 1; i < 9; i++) { c.globalAlpha = 0.6 - i * 0.06; riquadro(f.x - segno * (i * 6 + 8), f.y + Math.sin(i * 2.3) * 7, 7, 1, '#ffffff'); c.globalAlpha = 1; }
                 if (x.effetti.dif?.valore > 1 && x.effetti.dif.resta > 0) { c.globalAlpha = 0.5; anello(f.x, f.y, 21 * f.k, '#ffe08a', 1.5); c.globalAlpha = 1; }
                 if (v.lampo <= 0 || Math.floor(o * 24) % 2) nuota(Pesca.sprite(x.specie, false, x.regione), { x: f.x, y: f.y, kx: f.k * f.sx, ky: f.k * f.sy, verso: segno, china: segno > 0 ? f.china * -1 : f.china, guizzo: f.guizzo, alfa: f.alfa, o });
+                if (l.marea[lato] >= 100) for (let i = 0; i < 5; i++) { const g = o * 3 + i * 1.26; riquadro(f.x + Math.cos(g) * 23 * f.k, f.y + Math.sin(g) * 13 * f.k, 2, 2, '#ffe15a'); }
                 if (x.veleno) for (let i = 0; i < 3; i++) { const p = (o * 0.7 + i / 3) % 1; c.globalAlpha = 1 - p; anello(f.x - 8 + i * 8, f.y - 6 - p * 14, 1.5, '#b56ad8', 1.4); c.globalAlpha = 1; }
                 if (x.effetti.att?.valore > 1 && x.effetti.att.resta > 0) for (let i = 0; i < 3; i++) { const p = (o * 1.6 + i / 3) % 1; riquadro(f.x - 10 + i * 10, f.y + 12 - p * 26, 2, 3, '#ffb03a'); }
                 // A casa sua riprende fiato: bollicine
@@ -440,6 +526,7 @@ const Lotta = (() => {
             for (const lato of ['io', 'lui']) {
                 const x = Duello.attivo(l, lato), b = q(`.l-box.${lato}`), w = x.ps / x.psMax;
                 b.style.setProperty('--ps', `${(w * 100).toFixed(1)}%`);
+                b.style.setProperty('--marea', `${l.marea[lato]}%`);
                 b.style.setProperty('--fiato', `${stringi(x.fiato, 0, 100).toFixed(0)}%`);
                 metti(b, 'ps', w > 0.5 ? 'bene' : w > 0.2 ? 'meta' : 'poco');
                 metti(b, 'fiato', x.stato === 'affanno' ? 'zero' : x.fiato < 30 ? 'poco' : '');
@@ -451,9 +538,16 @@ const Lotta = (() => {
             el.querySelectorAll('[data-mossa]').forEach((b, i) => {
                 const m = io.specie.mosse[i];
                 if (!m) return;
-                metti(b, 'stato', !Duello.puo(l, 'io', m) ? 'no' : m.potenza && m.quota === qui ? 'oro' : '');
+                metti(b, 'stato', io.stato === 'carica' && io.mossa === m && m.potenza && !io.provato ? (io.resta <= Duello.finestra(io) ? 'ora' : 'carica') : !Duello.puo(l, 'io', m) ? 'no' : m.potenza && m.quota === qui ? 'oro' : '');
                 metti(b, 'rischio', io.fiato < Duello.costo(m) ? 'si' : '');
             });
+            const grande = q('.l-grande');
+            grande.style.setProperty('--v', `${l.marea.io}%`);
+            metti(grande, 'stato', l.marea.io < 100 ? '' : io.stato === 'libero' ? 'pronta' : 'aspetta');
+            const k = l.catena.io, chip = q('.l-catena');
+            chip.hidden = !k.n;
+            if (k.n && chip.dataset.n !== String(k.n)) { chip.dataset.n = k.n; chip.textContent = `⛓️ Catena ×${k.n + 1}`; chip.style.animation = 'none'; void chip.offsetWidth; chip.style.animation = ''; }
+            chip.style.setProperty('--v', `${stringi(k.resta / 7) * 100}%`);
             metti(q('.l-onda'), 'stato', l.presa ? 'tira' : io.stato !== 'libero' || io.ripara > 0 || io.fiato < 8 ? 'no' : '');
             const scritta = l.presa ? 'TIRA!' : 'Contro-onda', b = q('.l-onda b');
             if (b.textContent !== scritta) b.textContent = scritta;
@@ -473,6 +567,11 @@ const Lotta = (() => {
             prima = ora;
             if (l && !fermo) {
                 if (vista.blocco > 0) vista.blocco -= s; else Duello.avanza(l, s);
+                if (vista.coda && Duello.attivo(l, 'io').stato === 'libero') { const { b } = vista.coda; vista.coda = null; gioca(b); }
+                else if (vista.coda && (vista.coda.resta -= s) <= 0) vista.coda = null;
+                vista.zoom = Math.max(0, vista.zoom - s * 3.2 * (vista.rallenta > 0 ? 0.4 : 1));
+                vista.rallenta -= s;
+                vista.buio = ['io', 'lui'].some((x) => Duello.attivo(l, x).mossa?.onda) ? 1 : Math.max(0, vista.buio - s * 3);
                 for (const v of l.eventi.splice(0)) FATTI[v.che]?.(v);
                 for (const lato of ['io', 'lui']) { vista[lato].lampo -= s; if (vista[lato].ko !== undefined) vista[lato].ko += s; }
                 vista.scossa = Math.max(0, vista.scossa - s * 4);
@@ -491,5 +590,5 @@ const Lotta = (() => {
         inizio();
     }
 
-    return { apri, evoluzione, get aperta() { return aperta; }, get partita() { return partita; } };
+    return { apri, evoluzione, talenti, get aperta() { return aperta; }, get partita() { return partita; } };
 })();

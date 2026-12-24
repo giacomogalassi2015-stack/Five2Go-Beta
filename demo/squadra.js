@@ -35,7 +35,7 @@ const Squadra = (() => {
         addEventListener('hashchange', chiudi); // cambiata pagina con il tasto Indietro
         el.showModal();
         let dati;
-        try { dati = await Pesca.carica(); } catch (errore) {
+        try { dati = await Pesca.carica(); Lotta.talenti.usaDati(dati); } catch (errore) {
             console.error(errore);
             if (!el.open) return;
             el.innerHTML = '<p class="p-attendi">Lo zaino non si apre. Controlla la connessione e riprova.<button class="btn">Chiudi</button></p>';
@@ -123,6 +123,12 @@ const Squadra = (() => {
             mostra(`<article class="p-scheda">${Lotta.evoluzione.nuovaForma(r)}<button class="btn" data-scheda="${e(uid)}">Avanti</button></article>`, '.btn');
         };
 
+        /** Talenti: quelli che ha, quello da scegliere e a che livello arriva il prossimo. */
+        const talenti = (p) => {
+            const scelta = Lotta.talenti.scelta(p), prossimo = dati.livelliTalento.find((x) => x > p.livello);
+            return `<h3>🎓 Talenti</h3>${p.talenti.length ? `<p class="z-talenti">${Lotta.talenti.icone(p)}</p>` : ''}${scelta ? `<p>Può imparare un talento: resta per sempre.</p>${scelta}` : prossimo ? `<p><small>Il prossimo al livello ${prossimo}.</small></p>` : ''}`;
+        };
+
         /* ── Scheda di un pesce ── */
         const vediScheda = (uid) => {
             const { squadra, deposito } = PesciStore.leggi();
@@ -134,7 +140,7 @@ const Squadra = (() => {
                 ${barraPs(p)}${barraXp(p)}${p.livello < 100 ? `<p><small>Al livello ${p.livello + 1} mancano ${manca} XP</small></p>` : ''}
                 <dl><div><dt>Peso</dt><dd>${Pesca.peso(p.peso)}</dd></div><div><dt>Pescato a</dt><dd>${e(dati.regioni[p.borgoCattura]?.nome ?? '—')}</dd></div></dl>${Pesca.forteDebole(p.borgoCattura)}
                 <ul class="p-stats">${STATISTICHE.map(([k, n]) => `<li><span>${n}</span><i style="--v:${forza[k] / massima * 100}%"></i><b>${forza[k]}</b></li>`).join('')}</ul>
-                ${crescita(p)}<h3>Mosse</h3><ul class="z-elenco">${s.mosse.map((m) => `<li data-tipo="${e(m.tipo)}"><b>${e(m.nome)}</b>${tipo(m.tipo)}<small>${m.potenza ? `Forza ${m.potenza} · ${e(dati.mare.quote[m.quota])}${m.larga ? ' · larga' : ''} · ` : ''}fiato ${Duello.costo(m)}${m.effetto ? `<br>${e(dati.effetti[m.effetto].testo)}` : ''}</small></li>`).join('')}</ul>
+                ${talenti(p)}${crescita(p)}<h3>Mosse</h3><ul class="z-elenco">${s.mosse.map((m) => `<li data-tipo="${e(m.tipo)}"><b>${e(m.nome)}</b>${tipo(m.tipo)}<small>${m.potenza ? `Forza ${m.potenza} · ${e(dati.mare.quote[m.quota])}${m.larga ? ' · larga' : ''} · ` : ''}fiato ${Duello.costo(m)}${m.effetto ? `<br>${e(dati.effetti[m.effetto].testo)}` : ''}</small></li>`).join('')}</ul>
                 <div class="z-comandi">${premi(p)}${posto < 0 ? `<button class="forte" data-schiera="${e(uid)}">🎒 Metti in squadra</button>` : `${posto ? `<button data-primo="${e(uid)}">👑 Metti primo</button>` : ''}<button data-deposita="${e(uid)}">📦 Deposito</button>`}<button data-libera="${e(uid)}">🌊 Libera</button></div></article>`, '.z-torna');
         };
         const vediCambio = (uid) => {
@@ -149,11 +155,12 @@ const Squadra = (() => {
         el.onclick = ({ target }) => {
             const b = target.closest('button');
             if (!b) return;
-            const { tab, scheda, primo, deposita, schiera, libera, fuori, entra, caramella, pietra, di } = b.dataset;
+            const { tab, scheda, primo, deposita, schiera, libera, fuori, entra, caramella, pietra, di, talento } = b.dataset;
             if (b.matches('.p-chiudi')) return chiudi();
             avvisa();
             if (tab) (tab === 'squadra' ? vediSquadra : vediDeposito)();
             else if (scheda) vediScheda(scheda);
+            else if (talento) { const r = PesciStore.impara(di, talento); if (r.ok) { Pesca.suoni.sveglia(); Pesca.suoni.preso(); } vediScheda(di); avvisa(r.ok ? `${nome(di)} ha imparato ${dati.talenti[talento].nome}!` : r.motivo); }
             else if (primo) { const n = nome(primo); esito(PesciStore.riordina(primo, 0), `${n} è il nuovo caposquadra!`); }
             else if (deposita) { const n = nome(deposita); esito(PesciStore.inDeposito(deposita), `${n} riposa nel deposito.`); }
             else if (schiera) {

@@ -119,7 +119,10 @@ let inTreno = false;
 const ICONE = { attrazioni: '🏛️', spiagge: '🏖️', ristoranti: '🍽️', farmacie: '💊', servizi: 'ℹ️', sentieri: '🥾' };
 
 const CELLA = 16;
-const VELOCITA = 92;
+const VELOCITA = 92, CORSA = 138;
+/** Levetta: raggio in pixel dello schermo, e quanto si deve trascinare perché non sia un tocco. */
+const LEVA = 46, TRASCINA = 10;
+const CAMMINA = 'five2go-cammina'; // il suggerimento si vede solo la prima volta
 /** Distanza in celle a cui un punto si attiva. */
 const VICINO = 1.4;
 const TASTI = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] };
@@ -246,13 +249,14 @@ function vistaVillaggio(b) {
         <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png?v=8384c426" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''} <span class="v-ora"></span></small><h1>${esc(b.nome)}</h1></div>
             <button class="v-passaporto"><span aria-hidden="true">📖</span> <span class="v-conto"></span></button>
         </div>
-        <div class="v-gioco" tabindex="0" role="application" aria-label="Villaggio di ${esc(b.nome)}. Frecce per camminare, Invio per aprire il punto vicino.">
+        <div class="v-gioco" tabindex="0" role="application" aria-label="Villaggio di ${esc(b.nome)}. Trascina il dito o usa le frecce per camminare, Invio per aprire il punto vicino.">
             <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png?v=8384c426)">
                 ${punti.filter((p) => p.img[0]).map((p) => oggetto(p.img, p.id)).join('')}${gente.map(([id, posto]) => oggetto([...chiSta(id, b.id), ...posto, 'v-oste'], id)).join('')}${PIANTA.decori.map((d) => oggetto(d, d[6])).join('')}
                 ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png?v=8384c426)"></i>`; }).join('')}
                 <canvas class="v-notte" aria-hidden="true" hidden></canvas><i class="v-meta" hidden></i><i class="v-cosa v-eroe" style="--w:16;--h:26"></i>
                 ${punti.map(({ id, nome, icona, img: [, w, h, x, y], lato = '', giu = 0, cartello }) => `<button class="v-punto${cartello ? ' v-cartello' : ''}" data-p="${id}" data-lato="${lato}" style="--w:${w};--h:${h};--x:${x};--y:${y};--giu:${giu}"><span><i aria-hidden="true">${icona}</i> ${esc(nome)}</span></button>`).join('')}
             </div>
+            <i class="v-leva" aria-hidden="true" hidden><b></b></i>
             <p class="v-nota" role="status" hidden></p>
         </div>
         <div class="v-azioni"><button class="v-tasto v-zaino"><i aria-hidden="true">🎒</i>Zaino</button><button class="v-tasto v-lista"><i aria-hidden="true">🗺️</i>Borghi</button><button class="btn v-apri" disabled></button></div>
@@ -337,6 +341,7 @@ function vistaVillaggio(b) {
     };
     const aggiornaPassaporto = () => {
         el('.v-conto').textContent = `${diario.timbri.size + diario.limoni.size}/${daTimbro.length + LIMONI.length}`;
+        PesciStore.carica().then(() => { const z = el('.v-zaino'); if (z) z.toggleAttribute('data-premio', PesciStore.leggi().squadra.some((p) => PesciStore.offertaTalenti(p))); }).catch(() => { /* senza rete niente pallino */ }); // c'è un talento da scegliere
         el('.v-passaporto').toggleAttribute('data-premio', Obiettivi.daScegliere); // pallino: c'è un premio da scegliere
         el('.v-passaporto').setAttribute('aria-label', `Passaporto: ${diario.timbri.size} timbri su ${daTimbro.length}, ${diario.limoni.size} limoni su ${LIMONI.length}`);
         app.querySelectorAll('[data-l]').forEach((x) => { x.hidden = diario.limoni.has(Number(x.dataset.l)); });
@@ -377,7 +382,11 @@ function vistaVillaggio(b) {
     /* ── Personaggio ── */
     const [x0, y0] = piedi(inTreno ? punti.find((p) => p.id === 'stazione').posto : PARTENZA);
     inTreno = false;
-    const io = { x: x0, y: y0, strada: [], verso: 0, specchio: false, passo: 0 };
+    const io = { x: x0, y: y0, strada: [], verso: 0, specchio: false, passo: 0, vx: 0, vy: 0, veloce: 0 };
+    const camera = { x: null, y: null }, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    /* Levetta: compare dove si appoggia il dito e lo segue se si allontana. Un tocco breve resta un tocco: porta al punto. */
+    const leva = { dito: null, x: 0, y: 0, dx: 0, dy: 0, attiva: false, finita: 0 }, pomello = el('.v-leva');
+    const lasciaLeva = () => { if (leva.attiva) leva.finita = performance.now(); Object.assign(leva, { dito: null, dx: 0, dy: 0, attiva: false }); pomello.hidden = true; };
     const premuti = new Set();
     let scelto = null; // punto toccato, anche se lontano
     let attivo; // punto che il pulsante apre adesso; null se non ce n'è, undefined prima del primo disegno
@@ -407,20 +416,39 @@ function vistaVillaggio(b) {
         const [x, y] = piedi(cellaMeta);
         meta.style.cssText = `--x:${x};--y:${y}`;
     };
-    const fermati = () => { premuti.clear(); io.strada = []; scelto = null; };
-    const muovi = (sec) => {
-        const somma = [...premuti].reduce(([x, y], k) => [x + TASTI[k][0], y + TASTI[k][1]], [0, 0]).map(Math.sign);
-        let resta = VELOCITA * sec;
-        if (somma[0] || somma[1]) {
-            // Libero, un asse alla volta: così scivola lungo i muri.
-            io.strada = [];
-            scelto = null;
-            const passo = resta / Math.hypot(...somma);
-            if (ok(io.x + somma[0] * passo, io.y)) io.x += somma[0] * passo;
-            if (ok(io.x, io.y + somma[1] * passo)) io.y += somma[1] * passo;
-            gira(...somma);
-            return true;
+    const fermati = () => { premuti.clear(); lasciaLeva(); io.vx = io.vy = 0; io.strada = []; scelto = null; };
+    /** Un passo, un asse alla volta: lungo i muri si scivola, e contro uno spigolo si gira da soli attorno. */
+    const cammina = (dx, dy) => {
+        const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 3)), [ax, ay] = [dx / n, dy / n];
+        for (let i = 0; i < n; i++) {
+            const spinge = (x, y, lato, fino, forza) => { // cerca il varco più vicino di fianco
+                for (let k = 1; k <= fino; k++) for (const s of [1, -1]) if (lato === 'x' ? ok(x + s * k, y) && ok(x + s * Math.min(k, 2), io.y) : ok(x, y + s * k) && ok(io.x, y + s * Math.min(k, 2))) { const q = s * Math.min(k, forza); if (lato === 'x') { if (ok(io.x + q, io.y)) io.x += q; } else if (ok(io.x, io.y + q)) io.y += q; return; }
+            };
+            const x = ok(io.x + ax, io.y), dritto = Math.abs(ax) > Math.abs(ay) * 2 ? 'x' : Math.abs(ay) > Math.abs(ax) * 2 ? 'y' : '';
+            if (x) io.x += ax; else if (dritto === 'x') spinge(io.x + ax, io.y, 'y', 13, Math.abs(ax));
+            if (ok(io.x, io.y + ay)) io.y += ay; else if (dritto === 'y') spinge(io.x, io.y + ay, 'x', 13, Math.abs(ay));
         }
+    };
+    const muovi = (sec) => {
+        const tasti = [...premuti].reduce(([x, y], k) => [x + TASTI[k][0], y + TASTI[k][1]], [0, 0]).map(Math.sign);
+        let [mx, my] = tasti;
+        if (leva.attiva) [mx, my] = [leva.dx, leva.dy]; else if (mx && my) { mx *= 0.707; my *= 0.707; }
+        const forza = Math.hypot(mx, my), comanda = forza > 0.16;
+        // Poco inclinata si cammina, fino in fondo si corre. Partenza e arresto sono morbidi ma brevi.
+        const mira = comanda ? (leva.attiva ? VELOCITA * 0.5 + (CORSA - VELOCITA * 0.5) * Math.min(1, (forza - 0.16) / 0.74) : VELOCITA * 1.2) / forza : 0, q = 1 - Math.exp(-sec * (comanda ? 16 : 26));
+        if (comanda || (!io.strada.length && Math.hypot(io.vx, io.vy) > 6)) {
+            io.vx += (mx * mira - io.vx) * q; io.vy += (my * mira - io.vy) * q;
+            if (comanda) { io.strada = []; scelto = null; gira(mx, my); }
+            const [px, py] = [io.x, io.y];
+            cammina(io.vx * sec, io.vy * sec);
+            io.veloce = sec ? Math.hypot(io.x - px, io.y - py) / sec : 0;
+            return comanda || io.veloce > 20;
+        }
+        io.vx = io.vy = 0;
+        // Verso un punto toccato: se è lontano si va di corsa.
+        const manca = io.strada.reduce(([n, a], t) => [n + Math.hypot(t[0] - a[0], t[1] - a[1]), t], [0, [io.x, io.y]])[0];
+        io.veloce = VELOCITA + (CORSA - VELOCITA) * Math.min(1, Math.max(0, (manca - 24) / 60));
+        let resta = io.veloce * sec;
         if (!io.strada.length) return false;
         while (resta > 0 && io.strada.length) {
             const [mx, my] = io.strada[0];
@@ -435,11 +463,15 @@ function vistaVillaggio(b) {
     };
 
     const disegna = (cammina, sec) => {
-        io.passo = cammina ? io.passo + sec : 0;
+        io.passo = cammina ? io.passo + sec * Math.max(0.6, io.veloce / VELOCITA) : 0;
         const quadro = io.verso + (cammina ? 1 + Math.floor(io.passo / 0.16) % 2 : 0);
         eroe.style.cssText = `--w:16;--h:26;--x:${io.x.toFixed(2)};--y:${io.y.toFixed(2)};--q:${quadro};--lato:${io.specchio ? -1 : 1};z-index:${Math.round(io.y)}`;
+        // La telecamera guarda un po' avanti e segue con dolcezza; `sec` a zero = subito a posto.
+        const avanti = cammina && !quieto ? 0.34 : 0, [vx, vy] = io.strada.length ? [io.strada[0][0] - io.x, io.strada[0][1] - io.y].map((v, _, d) => v / (Math.hypot(...d) || 1) * io.veloce) : [io.vx, io.vy], segue = sec && !quieto ? 1 - Math.exp(-sec * 6) : 1;
+        camera.x = camera.x === null ? io.x : camera.x + (io.x + vx * avanti - camera.x) * segue;
+        camera.y = camera.y === null ? io.y : camera.y + (io.y + vy * avanti - camera.y) * segue;
         const centra = (p, vista, tutto) => Math.round(Math.max(Math.min(0, vista - tutto), Math.min(0, vista / 2 - p)));
-        mondo.style.transform = `translate(${centra(io.x * zoom, gioco.clientWidth, mondo.offsetWidth)}px,${centra(io.y * zoom, gioco.clientHeight, mondo.offsetHeight)}px)`;
+        mondo.style.transform = `translate(${centra(camera.x * zoom, gioco.clientWidth, mondo.offsetWidth)}px,${centra(camera.y * zoom, gioco.clientHeight, mondo.offsetHeight)}px)`;
 
         const distanza = (p) => { const [x, y] = piedi(p.posto); return Math.hypot(x - io.x, y - io.y) / CELLA; };
         const vicino = punti.filter((p) => distanza(p) <= VICINO).sort((p, q) => distanza(p) - distanza(q))[0] ?? null;
@@ -448,6 +480,7 @@ function vistaVillaggio(b) {
         attivo?.cose.forEach((c) => c.classList.remove('attivo'));
         attivo = nuovo;
         attivo?.cose.forEach((c) => c.classList.add('attivo'));
+        if (attivo && leva.attiva) Pesca.vibra(12); // si sente quando si arriva da qualcuno
         bottone.disabled = !attivo;
         bottone.textContent = attivo ? `Apri: ${attivo.nome.replace(/[←→]/g, '').trim()}` : 'Avvicinati a un luogo';
     };
@@ -468,7 +501,12 @@ function vistaVillaggio(b) {
     el('.v-zaino').onclick = () => { fermati(); Squadra.apri(sopra); };
     el('.v-lista').onclick = () => { fermati(); mostraFoglio(sceltaBorghi(b.id)); };
 
+    gioco.addEventListener('pointerdown', (e) => {
+        if (leva.dito !== null || e.button || occupato()) return;
+        Object.assign(leva, { dito: e.pointerId, x: e.clientX, y: e.clientY });
+    });
     mondo.onclick = (e) => {
+        if (performance.now() - leva.finita < 300) return; // era un trascinamento, non un tocco
         chiudiNota();
         if (occupato()) return;
         const toccato = e.target.closest('.v-punto')?.dataset.p ?? e.target.closest('.v-oste')?.dataset.o;
@@ -503,7 +541,19 @@ function vistaVillaggio(b) {
         }
     });
     ascolta('keyup', (e) => premuti.delete(e.key.toLowerCase()));
-    ascolta('blur', () => premuti.clear());
+    ascolta('blur', () => { premuti.clear(); lasciaLeva(); });
+    ascolta('pointermove', (e) => {
+        if (e.pointerId !== leva.dito) return;
+        if (occupato()) return lasciaLeva();
+        let [dx, dy] = [e.clientX - leva.x, e.clientY - leva.y], d = Math.hypot(dx, dy);
+        if (!leva.attiva) { if (d < TRASCINA) return; leva.attiva = true; pomello.hidden = false; chiudiNota(); try { localStorage.setItem(CAMMINA, '1'); } catch { /* si rivedrà */ } }
+        // Il dito è uscito dalla levetta: la base gli va dietro, così cambiare direzione è immediato.
+        if (d > LEVA) { leva.x += dx * (1 - LEVA / d); leva.y += dy * (1 - LEVA / d); dx *= LEVA / d; dy *= LEVA / d; }
+        leva.dx = dx / LEVA; leva.dy = dy / LEVA;
+        const r = gioco.getBoundingClientRect();
+        pomello.style.cssText = `--x:${(leva.x - r.left).toFixed(1)}px;--y:${(leva.y - r.top).toFixed(1)}px;--dx:${dx.toFixed(1)}px;--dy:${dy.toFixed(1)}px`;
+    });
+    for (const n of ['pointerup', 'pointercancel']) ascolta(n, (e) => { if (e.pointerId === leva.dito) lasciaLeva(); });
 
     const misura = () => {
         zoom = Math.max(gioco.clientWidth / (GRIGLIA[0].length * CELLA), gioco.clientHeight / (GRIGLIA.length * CELLA));
@@ -517,11 +567,14 @@ function vistaVillaggio(b) {
     misura();
     racconta('borgo', b.nome);
     Obiettivi.segna('borgo', { id: b.id });
-    if (Obiettivi.daAnnunciare()) annuncia('<b>🎯 Tre obiettivi per oggi</b> Li trovi nel passaporto 📖: monete e premi per tutta la settimana.');
+    let sa = true;
+    try { sa = localStorage.getItem(CAMMINA) === '1'; } catch { /* niente suggerimento */ }
+    if (!sa) annuncia('<b>👆 Trascina il dito per camminare</b> Più lo sposti, più corri. Oppure tocca un luogo per andarci.');
+    else if (Obiettivi.daAnnunciare()) annuncia('<b>🎯 Tre obiettivi per oggi</b> Li trovi nel passaporto 📖: monete e premi per tutta la settimana.');
     let prima = performance.now();
     requestAnimationFrame(function ciclo(ora) {
         if (!gioco.isConnected) return fine.abort();
-        const sec = Math.min(0.1, Math.max(0, (ora - prima) / 1000));
+        const sec = Math.min(0.05, Math.max(0, (ora - prima) / 1000));
         prima = ora;
         if (!occupato()) {
             disegna(muovi(sec), sec);

@@ -28,7 +28,7 @@ const Obiettivi = (() => {
         [ // serve un po' di mestiere
             { id: 'borgo', icona: '📍', t: (b) => `Pesca 2 pesci a ${b}`, su: 'pesca', quanti: 2, se: (x, b) => x.borgo === b },
             { id: 'stelle', icona: '⭐', t: 'Pesca un pesce da 2 stelle in su', su: 'pesca', quanti: 1, se: (x) => x.stelle > 1 },
-            { id: 'grosso', icona: '🐋', t: 'Pesca un bestione', su: 'pesca', quanti: 1, se: (x) => x.taglia > 0.6 },
+            { id: 'grosso', icona: '🐋', t: 'Pesca un bestione: almeno 1 kg', su: 'pesca', quanti: 1, se: (x) => Pesca.bestione(x.kg) },
             { id: 'tempo', icona: '🌦️', t: 'Pesca un pesce che ama il tempo di oggi', su: 'pesca', quanti: 1, se: (x) => x.gradito > 0 },
             { id: 'sabbia', icona: '🏖️', t: 'Pesca un pesce di tipo Sabbia', su: 'pesca', quanti: 1, se: (x) => x.tipo === 'Sabbia' }
         ],

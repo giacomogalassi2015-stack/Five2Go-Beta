@@ -1,7 +1,7 @@
 'use strict';
 /* Archivio dei pesci catturati: squadra (massimo 5, il primo è il caposquadra) e deposito (massimo 100).
    Solo dati e regole, niente schermo. Tutto resta su questo dispositivo, in localStorage.
-   Un pesce: { uid, specieId, livello, xp, psAttuali, psMax, peso, borgoCattura }. xp è il totale guadagnato,
+   Un pesce: { uid, specieId, livello, xp, psAttuali, psMax, peso, borgoCattura, talenti }. xp è il totale guadagnato,
    borgoCattura è anche la regione del pesce: decide colori e vantaggi in lotta.
    Le funzioni che cambiano qualcosa rispondono { ok: true, ... } oppure { ok: false, motivo }.
    Regola: finché c'è almeno un pesce, la squadra non resta mai vuota. */
@@ -14,7 +14,7 @@ const PesciStore = (() => {
     let riserva = null; // se il browser non salva, vale fino alla chiusura della pagina
     const carica = async () => {
         if (dati) return dati;
-        const r = await fetch('data/pesci.json');
+        const r = await fetch('data/pesci.json?v=66f851e5');
         if (!r.ok) throw Error(r.status);
         return (dati = await r.json());
     };
@@ -32,7 +32,38 @@ const PesciStore = (() => {
 
     const crea = ({ specieId, livello, peso, borgoCattura }) => {
         const s = specie(specieId), { ps } = statistiche(s, livello);
-        return { uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), specieId, livello, xp: xpPerLivello(s, livello), psAttuali: ps, psMax: ps, peso, borgoCattura };
+        return { uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), specieId, livello, xp: xpPerLivello(s, livello), psAttuali: ps, psMax: ps, peso, borgoCattura, talenti: [] };
+    };
+
+    /* ── Talenti: a certi livelli un pesce ne impara uno, scelto fra tre. È quello che rende diversi due pesci uguali ── */
+    const posti = (livello) => dati.livelliTalento.filter((l) => l <= livello).length;
+    /** I tre fra cui scegliere adesso, sempre gli stessi per quel pesce e quel livello; null se non c'è niente da imparare. */
+    const offertaTalenti = (p) => {
+        const n = p.talenti.length;
+        if (n >= posti(p.livello)) return null;
+        let h = 2166136261;
+        for (const x of `${p.uid}|${n}`) h = Math.imul(h ^ x.charCodeAt(0), 16777619) >>> 0;
+        const liberi = Object.keys(dati.talenti).filter((x) => !p.talenti.includes(x)), tre = [];
+        while (tre.length < 3 && liberi.length) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 3266489917) >>> 0; tre.push(...liberi.splice(h % liberi.length, 1)); }
+        return tre;
+    };
+    const impara = (uid, talento) => {
+        const a = leggi(), p = [...a.squadra, ...a.deposito].find((x) => x.uid === uid);
+        if (!p || !offertaTalenti(p)?.includes(talento)) return no('Questo talento non si può imparare adesso.');
+        p.talenti.push(talento);
+        salva(a);
+        return { ok: true, pesce: p };
+    };
+    /** Medaglie vinte contro l'allenatore di un borgo: segna le nuove, dà le monete e risponde con quelle. Con tutte arriva una Caramella rara. */
+    const medaglie = (borgo, ids) => {
+        const a = leggi(), nuove = ids.filter((x) => dati.medaglie[x] && !a.medaglie[borgo].includes(x));
+        if (!nuove.length) return { nuove, tutte: false };
+        a.medaglie[borgo].push(...nuove);
+        const tutte = a.medaglie[borgo].length === Object.keys(dati.medaglie).length;
+        a.monete = Math.min(999999, a.monete + nuove.length * dati.premioMedaglia);
+        if (tutte) a.tesori.caramella = Math.min(99, a.tesori.caramella + 1);
+        salva(a);
+        return { nuove, tutte };
     };
 
     /* ── Memoria: si rilegge ogni volta, così due schede aperte non si cancellano i pesci a vicenda ── */
@@ -45,7 +76,8 @@ const PesciStore = (() => {
         return {
             uid: p.uid, specieId: s.id, livello, xp: stringi(Math.floor(Number(p.xp)) || 0, daQui, fin),
             psAttuali: stringi(Number.isFinite(p.psAttuali) ? Math.floor(p.psAttuali) : psMax, 0, psMax), psMax,
-            peso: Number(p.peso) > 0 ? Number(p.peso) : s.pesoMin, borgoCattura: Object.hasOwn(dati.borghi, p.borgoCattura) ? p.borgoCattura : null
+            peso: Number(p.peso) > 0 ? Number(p.peso) : s.pesoMin, borgoCattura: Object.hasOwn(dati.borghi, p.borgoCattura) ? p.borgoCattura : null,
+            talenti: [...new Set(Array.isArray(p.talenti) ? p.talenti : [])].filter((x) => typeof x === 'string' && Object.hasOwn(dati.talenti, x)).slice(0, posti(livello))
         };
     };
     /** I due pesci regalati dalla prima versione (riconoscibili dall'xp a metà livello): ora si parte da zero. */
@@ -72,10 +104,11 @@ const PesciStore = (() => {
         const canne = Object.keys(dati.canne).filter((k) => !dati.canne[k].prezzo || (Array.isArray(salvato?.canne) && salvato.canne.includes(k)));
         const canna = canne.includes(salvato?.canna) ? salvato.canna : canne[0];
         const tesori = { caramella: intero(salvato?.tesori?.caramella, 99), pietra: intero(salvato?.tesori?.pietra, 99) }; // premi del pass (obiettivi.js)
-        return { squadra, deposito, monete: Math.min(999999, intero(salvato?.monete, 999999) + resto), borsa, attrezzi, tesori, canne, canna };
+        const vinte = Object.fromEntries(Object.keys(dati.regioni).map((b) => [b, Object.keys(dati.medaglie).filter((x) => Array.isArray(salvato?.medaglie?.[b]) && salvato.medaglie[b].includes(x))]));
+        return { medaglie: vinte, squadra, deposito, monete: Math.min(999999, intero(salvato?.monete, 999999) + resto), borsa, attrezzi, tesori, canne, canna };
     };
-    const salva = ({ squadra, deposito, monete, borsa, attrezzi, tesori, canne, canna }) => {
-        const tutto = { versione: 2, squadra, deposito, monete, borsa, attrezzi, tesori, canne, canna };
+    const salva = ({ medaglie: vinte, squadra, deposito, monete, borsa, attrezzi, tesori, canne, canna }) => {
+        const tutto = { versione: 2, medaglie: vinte, squadra, deposito, monete, borsa, attrezzi, tesori, canne, canna };
         try { localStorage.setItem(CHIAVE, JSON.stringify(tutto)); riserva = null; } catch { riserva = tutto; }
     };
     const posto = (lista, uid) => lista.findIndex((p) => p.uid === uid);
@@ -281,5 +314,5 @@ const PesciStore = (() => {
     /** Moltiplicatore fra il tipo della mossa e il tipo di chi la riceve. */
     const vantaggioTipo = (da, a) => { const x = dati.efficacia; return x.tipi[da] === a ? x.tipoForte : x.tipi[a] === da ? x.tipoDebole : 1; };
 
-    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, potenzia, compraCanna, impugna, effettiAttrezzi, usaAttrezzi, premia, consuma, aggiungiXp, cura, caramella, requisiti, evoluzionePronta, stradePietra, evolvi, vantaggioRegione, vantaggioTipo };
+    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, offertaTalenti, impara, medaglie, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, potenzia, compraCanna, impugna, effettiAttrezzi, usaAttrezzi, premia, consuma, aggiungiXp, cura, caramella, requisiti, evoluzionePronta, stradePietra, evolvi, vantaggioRegione, vantaggioTipo };
 })();

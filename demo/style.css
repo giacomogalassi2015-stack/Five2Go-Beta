@@ -69,7 +69,10 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .v-barra h1 { margin: 0; overflow: hidden; font: 700 1.2rem/1.15 var(--titoli); text-overflow: ellipsis; white-space: nowrap; }
 .v-barra small { display: block; overflow: hidden; color: var(--sole); font-size: .78rem; font-weight: 800; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .v-passaporto { flex: none; min-height: 44px; padding: 0 10px; border: 0; border-radius: 22px; background: var(--sole); color: var(--ink); font: 700 .85rem/1 var(--testo); white-space: nowrap; cursor: pointer; }
-.v-gioco { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #1f4f8a; outline: none; }
+.v-gioco { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #1f4f8a; outline: none; touch-action: none; }
+.v-leva { position: absolute; z-index: 1; left: var(--x); top: var(--y); width: 104px; height: 104px; margin: -52px; border: 2px solid #fff9; border-radius: 50%; background: #26313b40; pointer-events: none; }
+.v-leva[hidden] { display: none; }
+.v-leva b { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border: 2px solid var(--ink); border-radius: 50%; background: #fffaf0e6; transform: translate(var(--dx), var(--dy)); }
 .v-gioco:focus-visible { box-shadow: inset 0 0 0 3px #f0a93b; }
 /* --s: pixel dello schermo per ogni pixel del disegno */
 .v-notte { position: absolute; z-index: 1000; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -239,7 +242,10 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .p-mare[data-allarme] .p-msg { border-color: #a3281f; background: #a3281f; color: #fff; }
 .p-mare[data-allarme]::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 40px 12px #d8463caa; pointer-events: none; }
 .p-luogo { position: absolute; top: 76px; left: 10px; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; padding: 4px 10px; border-radius: var(--r3); background: #26313bcc; color: #fff; font-size: .8rem; pointer-events: none; }
-.p-suono { position: absolute; right: 10px; bottom: max(18px, env(safe-area-inset-bottom)); width: 46px; height: 46px; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: var(--carta); font-size: 1.15rem; cursor: pointer; }
+/* Radiolina: il disegno è nella scena, qui c'è solo l'area da toccare */
+.p-radio { position: absolute; left: 0; top: 0; width: 52px; height: 52px; padding: 0; border: 0; border-radius: var(--r2); background: none; cursor: pointer; touch-action: manipulation; }
+.p-radio:focus-visible { outline: 3px solid var(--sole); }
+:is(.p-mare[data-stato=cattura], .p-mare[data-stato=carica], .p-mare[data-stato=salpo], .p-mare[data-stato=preso]) .p-radio { visibility: hidden; } /* un dito fuori posto non deve far perdere il pesce */
 .villaggio .p-azione { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); min-width: 190px; min-height: 54px; margin: 0; transform: translateX(-50%); border: 2px solid var(--ink); background: var(--here); box-shadow: 0 4px 0 #26313b88; font-size: 1.05rem; touch-action: none; }
 /* In lotta il pulsante diventa il mulinello, con la tensione tutta intorno */
 .p-comando { position: absolute; left: 60%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 32px); width: 200px; height: 108px; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
@@ -253,8 +259,7 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .p-comando[data-tono=rosso] svg { animation: p-trema .12s linear infinite; }
 @keyframes p-trema { 50% { transform: translate(2px, -1px); } }
 :is(.p-mare[data-stato=cattura], .p-mare[data-stato=carica]) .p-comando { opacity: 1; }
-:is(.p-mare[data-stato=cattura], .p-mare[data-stato=carica], .p-mare[data-stato=salpo]) .p-suono { visibility: hidden; }
-.p-freccia { position: absolute; bottom: -12px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fffaf0cc; color: var(--ink); font: 700 1rem/1 var(--testo); opacity: 0; }
+:is(.p-mare[data-stato=cattura], .p-mare[data-stato=carica], .p-mare[data-stato=salpo]) .p-freccia { position: absolute; bottom: -12px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fffaf0cc; color: var(--ink); font: 700 1rem/1 var(--testo); opacity: 0; }
 .p-freccia.sx { left: 22px; } .p-freccia.dx { right: 22px; }
 .p-mare[data-stato=cattura] .p-freccia { opacity: .45; }
 .p-mare[data-stato=cattura] :is([data-verso=sx] .sx, [data-verso=dx] .dx) { background: var(--sole); opacity: 1; animation: p-spinta .4s ease-in-out infinite alternate; }
@@ -552,7 +557,8 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 @keyframes o-scende { 0% { transform: translate(-50%, -130%); } 8%, 92% { transform: translate(-50%, 0); } 100% { transform: translate(-50%, -130%); } }
 @media (prefers-reduced-motion: reduce) { .o-avviso { animation: none; } }
 .v-passaporto { position: relative; }
-.v-passaporto[data-premio]::after { content: ""; position: absolute; top: 0; right: 0; width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: #d8463c; }
+.v-zaino { position: relative; }
+:is(.v-passaporto, .v-zaino)[data-premio]::after { content: ""; position: absolute; top: 0; right: 0; width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: #d8463c; }
 .p-ama { font-size: .92rem; font-weight: 700; }
 .zaino .l-muta { margin: 20px auto; }
 @media (max-width: 345px) { .o-linguette { gap: 4px; } .o-linguette button { padding: 0 2px; font-size: .78rem; } }
@@ -567,3 +573,42 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .p-mare[data-canna=bolentino] .p-cartellino i { background: linear-gradient(#4c9a54 0 0) 0 / var(--v) 100% no-repeat #fff; } /* qui è la salute della lenza */
 .m-tua { color: #2f7038; font-size: .9rem; white-space: nowrap; }
 .p-mare[data-canna=bolentino]:not([data-stato=pronto], [data-stato=fuga], [data-stato=salpo], [data-stato=preso]) .p-luogo { display: none; } /* lì c'è il gozzo */
+
+/* ── Duello: affondo, catena, Onda grande, medaglie e talenti ── */
+.l-plancia { grid-template-rows: auto 1fr; }
+.l-plancia .l-grande { position: relative; grid-column: 1 / -1; height: 44px; padding: 0 10px; overflow: hidden; border-radius: var(--r2); background: #fff; font-size: .9rem; }
+.l-grande i { position: absolute; inset: 0; background: linear-gradient(#ffe08a, #e9b53c); transform: scaleX(var(--v)); transform-origin: 0 0; transition: transform .25s; }
+.l-grande b { position: relative; }
+.l-grande[data-stato=pronta] { box-shadow: 0 0 0 3px #fff, 0 0 14px 5px #ffcf3a; animation: l-pulsa .5s ease-in-out infinite alternate; }
+.l-grande[data-stato=aspetta] { opacity: .75; }
+@keyframes l-pulsa { to { transform: scale(1.02); filter: brightness(1.12); } }
+.l-marea { height: 5px; overflow: hidden; border-radius: 3px; background: #26313b33; }
+.l-marea i { display: block; height: 100%; background: #e9b53c; transform: scaleX(var(--marea, 0)); transform-origin: 0 0; }
+.l-mosse button[data-stato=carica] { background: #fff1c2; }
+.l-mosse button[data-stato=ora] { background: #8fe39a; box-shadow: 0 0 0 3px #2f7038; }
+.l-catena { position: absolute; bottom: 38px; left: 8px; margin: 0; padding: 4px 10px 7px; border: 2px solid var(--ink); border-radius: var(--r2); background: linear-gradient(var(--here) 0 0) 0 100% / var(--v) 4px no-repeat var(--sole); font-size: .88rem; font-weight: 800; pointer-events: none; animation: l-anello .3s ease-out; }
+.l-catena[hidden] { display: none; }
+@keyframes l-anello { from { transform: scale(1.5) rotate(-6deg); } }
+.l-giornata, .l-nuova { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r2); background: var(--avorio); font-size: .9rem; line-height: 1.3; text-align: left; }
+.l-giornata i, .l-nuova i { font-size: 1.6rem; font-style: normal; } .l-giornata b { display: block; }
+.l-nuova { background: #ffe9a8; }
+.l-medaglie { display: flex; justify-content: center; gap: 8px; }
+.l-medaglie span { display: grid; place-items: center; width: 40px; height: 40px; border: 2px dashed #26313b55; border-radius: 50%; font-size: 1.15rem; filter: grayscale(1); opacity: .55; }
+.l-medaglie .presa { border: 2px solid var(--ink); background: var(--sole); filter: none; opacity: 1; }
+.l-obiettivo { margin-top: 6px; font-size: .88rem; }
+.l-voto { display: flex; justify-content: center; align-items: center; gap: 10px; font-weight: 700; }
+.l-voto b { display: grid; place-items: center; width: 46px; height: 46px; border: 2px solid var(--ink); border-radius: 50%; background: var(--avorio); font: 800 1.5rem/1 var(--titoli); }
+.l-voto:is([data-voto=S], [data-voto=A]) b { background: var(--sole); }
+.l-talenti { display: grid; gap: 8px; margin: 10px 0; }
+.l-talenti button { display: grid; grid-template-columns: 40px 1fr; column-gap: 8px; align-items: center; min-height: 60px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: var(--r2); background: var(--avorio); box-shadow: 0 3px 0 var(--ink); color: var(--ink); font: 500 .88rem/1.3 var(--testo); text-align: left; cursor: pointer; }
+.l-talenti button:active { box-shadow: none; transform: translateY(3px); }
+.l-talenti i { grid-row: 1 / 3; font-size: 1.7rem; font-style: normal; text-align: center; } .l-talenti b { font-size: 1rem; }
+.z-talenti { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.z-talento { padding: 4px 10px; border-radius: var(--r3); background: var(--avorio); font-size: .88rem; font-weight: 700; }
+@media (max-height: 640px) { .l-plancia .l-onda { min-height: 60px; } .l-mosse button { min-height: 52px; } .l-plancia { gap: 6px; padding-top: 6px; } }
+@media (prefers-reduced-motion: reduce) { .l-grande, .l-catena { animation: none !important; } }
+/* Schermi bassi: il pulsante d'inizio resta visibile e la catena non copre il pesce */
+@media (max-height: 640px) {
+    .l-carta .l-allenatore { zoom: .55; } .l-carta .l-medaglie span { width: 32px; height: 32px; font-size: .95rem; }
+    .l-catena { bottom: 6px; padding: 2px 7px 5px; font-size: .74rem; } .l-corrente { left: auto; right: 6px; transform: none; }
+}

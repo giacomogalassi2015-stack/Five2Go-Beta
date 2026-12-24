@@ -147,7 +147,7 @@ function naviga() {
     scrollTo(0, 0);
 }
 
-fetch('data/five2go.json').then((r) => { if (!r.ok) throw Error(r.status); return r.json(); }).then((d) => {
+fetch('data/five2go.json?v=5824aaf8').then((r) => { if (!r.ok) throw Error(r.status); return r.json(); }).then((d) => {
     D = d;
     addEventListener('hashchange', () => { naviga(); app.focus({ preventScroll: true }); });
     naviga();
