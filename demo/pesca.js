@@ -557,6 +557,7 @@ const Pesca = (() => {
         mare.addEventListener('touchstart', (ev) => { if (io.stato !== 'preso' && !suPulsante(ev.target)) ev.preventDefault(); }, { passive: false, signal: fine.signal });
         ascolta(el, 'selectstart', (ev) => ev.preventDefault());
         for (const n of ['pointerup', 'pointercancel', 'blur']) ascolta(window, n, lascia);
+        ascolta(window, 'pointerup', () => { suoni.sveglia(); radio.sveglia(); }); // col dito il browser dà il permesso all'audio solo quando si alza
         ascolta(el, 'contextmenu', (ev) => ev.preventDefault());
         const tasto = (ev) => [' ', 'Enter'].includes(ev.key);
         const frecce = { ArrowLeft: -1, ArrowRight: 1 };
