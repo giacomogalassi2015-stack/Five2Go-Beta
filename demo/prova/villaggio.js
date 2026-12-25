@@ -41,7 +41,7 @@ const PIANTE = {
         gente: { info: [151, 172], farmacia: [104, 236], ristoranti: [72, 332], mercato: [134, 380], stazione: [72, 460], molo: [168, 590], spiaggia: [72, 640] },
         decori: [['arco', 28, 44, 40, 180], ['arco-largo', 60, 54, 104, 446], ['autobus', 48, 28, 154, 64, '', 'bus'],
             ['gozzo-rosso', 31, 14, 138, 530, 'v-onda'], ['gozzo-azzurro', 31, 14, 136, 552, 'v-onda'], ['gozzo-rosso', 31, 14, 70, 690, 'v-onda'],
-            ['lampione', 12, 32, 88, 174], ['lampione', 12, 32, 134, 270], ['lampione', 12, 32, 134, 478], ['lampione', 12, 32, 199, 574], ['fioriera', 18, 16, 200, 494]]
+            ['lampione', 12, 32, 133, 175], ['lampione', 12, 32, 75, 382], ['lampione', 12, 32, 75, 560], ['lampione', 12, 32, 199, 662], ['lampione', 12, 32, 88, 174], ['lampione', 12, 32, 134, 270], ['lampione', 12, 32, 134, 478], ['lampione', 12, 32, 199, 574], ['fioriera', 18, 16, 200, 494]]
     },
     // Il presepe sulla collina, le barche in secco lungo la strada, le case ammassate sulla rupe sopra il porticciolo e gli scogli dove si fa il bagno.
     manarola: {
@@ -59,7 +59,7 @@ const PIANTE = {
         },
         gente: { info: [57, 156], stazione: [134, 156], farmacia: [151, 236], ristoranti: [72, 332], mercato: [134, 332], spiaggia: [72, 462], molo: [152, 510] },
         decori: [['chiesa-lorenzo', 72, 80, 48, 254], ['gozzo-azzurro', 31, 14, 78, 520, 'v-onda'], ['gozzo-rosso', 31, 14, 60, 540, 'v-onda'], ['gozzo-azzurro', 31, 14, 34, 566, 'v-onda'],
-            ['lampione', 12, 32, 72, 79], ['lampione', 12, 32, 134, 222], ['lampione', 12, 32, 58, 414], ['lampione', 12, 32, 118, 446], ['fioriera', 18, 16, 200, 350]]
+            ['lampione', 12, 32, 8, 254], ['lampione', 12, 32, 199, 440], ['lampione', 12, 32, 72, 79], ['lampione', 12, 32, 134, 222], ['lampione', 12, 32, 58, 414], ['lampione', 12, 32, 118, 446], ['fioriera', 18, 16, 200, 350]]
     },
     // Il paese in cima alla rupe con il mare a picco di lato, la piazzetta con il belvedere, la Lardarina fra le vigne, stazione e pulmino in basso.
     // Niente molo: oltre i binari ci sono solo gli scogli per pescare.
@@ -79,7 +79,7 @@ const PIANTE = {
         },
         gente: { info: [151, 188], farmacia: [102, 268], ristoranti: [138, 268], mercato: [134, 364], stazione: [134, 556], spiaggia: [88, 638] },
         decori: [['chiesa-pietro', 72, 80, 50, 110], ['arco', 28, 44, 120, 230], ['autobus', 48, 28, 32, 540, '', 'bus'], ['albero', 20, 24, 136, 302],
-            ['gozzo-rosso', 31, 14, 182, 640, 'v-onda'], ['lampione', 12, 32, 42, 382], ['lampione', 12, 32, 91, 110], ['lampione', 12, 32, 73, 190], ['lampione', 12, 32, 59, 508]]
+            ['gozzo-rosso', 31, 14, 182, 640, 'v-onda'], ['lampione', 12, 32, 86, 366], ['lampione', 12, 32, 199, 430], ['lampione', 12, 32, 59, 430], ['lampione', 12, 32, 134, 494], ['lampione', 12, 32, 150, 600], ['lampione', 12, 32, 42, 382], ['lampione', 12, 32, 91, 110], ['lampione', 12, 32, 73, 190], ['lampione', 12, 32, 59, 508]]
     },
     // Dalle foto: il caruggio stretto fra le case ammassate, la piazzetta sul porto, la chiesa sull'acqua, la torre sullo scoglio, il molo che gira.
     vernazza: {
@@ -98,7 +98,7 @@ const PIANTE = {
         gente: { stazione: [72, 108], info: [88, 190], farmacia: [151, 236], ristoranti: [71, 380], mercato: [134, 380], spiaggia: [104, 446], molo: [57, 588] },
         decori: [['chiesa', 56, 104, 28, 486], ['arco', 28, 44, 40, 242], ['arco-largo', 60, 54, 88, 334], ['autobus', 48, 28, 152, 78, '', 'bus'],
             ['gozzo-azzurro', 31, 14, 92, 498, 'v-onda'], ['gozzo-rosso', 31, 14, 88, 516, 'v-onda'], ['gozzo-azzurro', 31, 14, 74, 536, 'v-onda'], ['gozzo-rosso', 31, 14, 62, 556, 'v-onda'],
-            ['lampione', 12, 32, 149, 285], ['lampione', 12, 32, 200, 414], ['lampione', 12, 32, 151, 446], ['lampione', 12, 32, 151, 562]]
+            ['lampione', 12, 32, 199, 526], ['lampione', 12, 32, 149, 285], ['lampione', 12, 32, 200, 414], ['lampione', 12, 32, 151, 446], ['lampione', 12, 32, 151, 562]]
     },
     // Dalle foto: in alto il borgo storico con la chiesa a righe e il ponte della ferrovia, il colle con il convento e la galleria,
     // poi Fegina che si apre sulla spiaggia lunga, lo scoglio in mare e il Gigante sulla rupe.
@@ -119,7 +119,7 @@ const PIANTE = {
         gente: { info: [57, 140], farmacia: [151, 140], mercato: [73, 204], stazione: [134, 492], ristoranti: [137, 588], spiaggia: [73, 588], molo: [57, 350] },
         decori: [['autobus', 48, 28, 73, 62, '', 'bus'], ['chiesa-righe', 96, 100, 160, 222], ['ponte-ferrovia', 208, 50, 104, 288], ['galleria-via', 76, 54, 112, 418],
             ['gozzo-rosso', 31, 14, 22, 452, 'v-onda'], ['gozzo-azzurro', 31, 14, 66, 322, 'v-onda'],
-            ['lampione', 12, 32, 102, 142], ['lampione', 12, 32, 133, 318], ['lampione', 12, 32, 134, 526], ['lampione', 12, 32, 134, 626], ['fioriera', 18, 16, 198, 302]]
+            ['lampione', 12, 32, 133, 420], ['lampione', 12, 32, 42, 694], ['lampione', 12, 32, 102, 142], ['lampione', 12, 32, 133, 318], ['lampione', 12, 32, 134, 526], ['lampione', 12, 32, 134, 626], ['fioriera', 18, 16, 198, 302]]
     }
 };
 /** Chi sta in ogni luogo: [file, larghezza, altezza]. Toccarlo è come toccare il luogo. */
@@ -253,6 +253,53 @@ function percorso(da, a) {
     return null;
 }
 
+/** Fili di lampadine sopra le vie, accesi solo di notte: da un muro all'altro. */
+const LUMINARIE = {
+    riomaggiore: [[111, 196, 145, 196], [79, 354, 129, 350]], manarola: [[63, 112, 113, 112], [79, 284, 113, 284]], corniglia: [[79, 162, 113, 162], [50, 280, 128, 276], [128, 276, 206, 280]],
+    vernazza: [[111, 222, 145, 222], [66, 392, 140, 392]], monterosso: [[79, 172, 113, 172], [95, 548, 129, 548], [95, 632, 129, 632]]
+};
+/** Luci della notte su un borgo: aloni che bucano il velo scuro, finestre, lampadine e riflessi. `c` è in unità della mappa. */
+function accendi(c, borgo, punti) {
+    const { decori, gente } = PIANTE[borgo], ora = new Date().getHours(), notti = Math.floor(Date.now() / 36e5);
+    // [x, y, raggio, forza]: vetrine piene, monumenti illuminati da sotto, spiaggia e molo più tenui
+    const TENUI = { simbolo: [18, 50, 0.7], sentieri: [14, 24, 0.5], spiaggia: [20, 40, 0.45], molo: [48, 40, 0.6], bus: [22, 34, 0.8] };
+    const lumi = punti.map(({ id, img: [, , , x, y] }) => { const [su, r, forza] = TENUI[id] ?? [14, 48, 0.85]; return [x, y - su, r, forza]; });
+    for (const [file, , , x, y] of decori) {
+        if (file === 'lampione') lumi.push([x, y - 25, 44, 0.9], [x, y - 2, 24, 0.4]);
+        else if (file.startsWith('chiesa')) lumi.push([x, y - 14, 44, 0.65], [x, y - 52, 34, 0.5]);
+        else if (file.startsWith('gozzo')) lumi.push([x, y - 8, 17, 0.7]);
+        else if (file === 'ponte-ferrovia') for (const q of [12, 56, 152, 198]) lumi.push([q, y - 20, 28, 0.75]);
+        else if (/^(arco|galleria)/.test(file)) lumi.push([x, y - 16, 26, 0.6]);
+    }
+    // Finestre accese: cambiano ogni ora e a notte fonda sono meno. Quelle coperte da un edificio o da una persona restano spente.
+    const davanti = [...punti.map((p) => p.img), ...decori, ...Object.values(gente).map(([x, y]) => [0, 16, 26, x, y])];
+    const quante = ora >= 1 && ora < 6 ? 0.3 : ora >= 23 || ora < 1 ? 0.5 : 0.7;
+    const caso = (n) => { const x = Math.sin(n * 127.1 + notti * 11.7) * 43758.5453; return x - Math.floor(x); };
+    const SOPRA = { info: [[-11.5, -43], [11.5, -42.5]], ristoranti: [[-20, -45], [20, -44.5]], arco: [[-20, -41], [0, -40.5], [20, -41]] }; // finestre dei negozi e del passaggio, dai piedi
+    SOPRA.farmacia = SOPRA.info; SOPRA.alloggi = SOPRA.ristoranti;
+    const case_ = [...punti.map(({ id, img }) => [SOPRA[id], ...img.slice(3)]), ...decori.filter(([f]) => f === 'arco-largo').map((d) => [SOPRA.arco, d[3], d[4]])];
+    const vetri = [...FINESTRE[borgo].split(' ').map((q) => [...q.split(',').map(Number), 0]), ...case_.flatMap(([f, x, y]) => (f ?? []).map(([a, b]) => [x + a, y + b, y]))];
+    const finestre = vetri.filter(([x, y, base], n) => caso(n) < (base ? quante + 0.2 : quante) && !davanti.some(([, w, h, cx, piedi]) => piedi > base && y < piedi && y > piedi - h && Math.abs(x - cx) < w / 2 + 1));
+    const fili = LUMINARIE[borgo].flatMap(([x0, y0, x1, y1]) => { const n = Math.round((x1 - x0) / 6); return Array.from({ length: n + 1 }, (_, i) => { const k = i / n; return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + Math.sin(Math.PI * k) * 6, i]; }); });
+    const alone = (x, y, r, colore, forza) => { const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(${colore},${forza})`); g.addColorStop(0.45, `rgba(${colore},${forza * 0.5})`); g.addColorStop(1, `rgba(${colore},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+    c.globalCompositeOperation = 'destination-out';
+    for (const [x, y, r, k] of lumi) alone(x, y, r, '0,0,0', k);
+    for (const [x, y] of finestre) alone(x, y, 13, '0,0,0', 0.45);
+    for (const [x, y, i] of fili) if (i % 2) alone(x, y + 6, 22, '0,0,0', 0.22);
+    c.globalCompositeOperation = 'source-over';
+    for (const [x, y, r, k] of lumi) alone(x, y, r, '255,184,74', k * 0.3);
+    for (const [x, y] of finestre) {
+        alone(x, y, 11, '255,190,90', 0.3);
+        c.fillStyle = '#ffdc86'; c.fillRect(x - 2, y - 3.5, 4, 7);
+        c.fillStyle = '#a8703c'; c.fillRect(x - 0.25, y - 3.5, 0.5, 7); c.fillRect(x - 2, y - 0.25, 4, 0.5);
+    }
+    c.strokeStyle = '#2a2438'; c.lineWidth = 0.5;
+    c.beginPath(); fili.forEach(([x, y, i]) => (i ? c.lineTo(x, y - 1) : c.moveTo(x, y - 1))); c.stroke();
+    fili.forEach(([x, y, i]) => { const col = ['255,214,110', '255,140,110', '150,232,190', '255,244,214'][i % 4]; alone(x, y, 5, col, 0.55); c.fillStyle = `rgb(${col})`; c.fillRect(x - 1, y - 1, 2, 2.5); });
+    // Barche: la lampara a bordo e il suo riflesso sull'acqua
+    for (const [file, , , x, y] of decori) if (file.startsWith('gozzo')) { c.fillStyle = '#fff2b8'; c.fillRect(x + 5, y - 10, 2, 3); for (let i = 0; i < 4; i++) { c.fillStyle = `rgba(255,214,120,${0.55 - i * 0.12})`; c.fillRect(x + 2 - i % 2 * 2, y + 2 + i * 3, 8 - i, 1); } }
+}
+
 function vistaVillaggio(b) {
     PIANTA = PIANTE[b.id];
     ({ griglia: GRIGLIA, limoni: LIMONI, partenza: PARTENZA } = PIANTA);
@@ -289,20 +336,17 @@ function vistaVillaggio(b) {
     }
 
     /* ── Luce del momento: velo sul borgo, con porte e lampioni accesi quando fa buio ── */
-    const BUI = ['simbolo', 'sentieri', 'spiaggia', 'molo']; // qui non c'è una vetrina
     const luce = () => {
         const buio = Momento.buio(), tela = el('.v-notte');
         el('.v-ora').textContent = Momento.icona;
         tela.hidden = !buio;
         if (!buio) return;
-        const [w, h] = [GRIGLIA[0].length * CELLA, GRIGLIA.length * CELLA], c = Object.assign(tela, { width: w, height: h }).getContext('2d');
+        const [w, h] = [GRIGLIA[0].length * CELLA, GRIGLIA.length * CELLA], c = Object.assign(tela, { width: w * 2, height: h * 2 }).getContext('2d');
+        c.scale(2, 2);
         c.fillStyle = Momento.velo(buio, 0.62);
         c.fillRect(0, 0, w, h);
         if (buio < 0.4) return;
-        const lumi = [...punti.filter((p) => !BUI.includes(p.id)).map(({ img: [, , , x, y] }) => [x, y - 12, 40]), ...PIANTA.decori.filter(([f]) => f === 'lampione').map(([, , , x, y]) => [x, y - 24, 36])];
-        const alone = (colore, modo) => { c.globalCompositeOperation = modo; for (const [x, y, r] of lumi) { const g = c.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, colore); g.addColorStop(1, `${colore.slice(0, 7)}00`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); } };
-        alone('#000000d0', 'destination-out');
-        alone('#ffb84a50', 'source-over');
+        accendi(c, b.id, punti);
     };
     luce();
     const orologio = setInterval(() => (gioco.isConnected ? luce() : clearInterval(orologio)), 60000);
