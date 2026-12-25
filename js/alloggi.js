@@ -46,7 +46,7 @@
             segnaposto: './icons/alloggio-ca-de-carme.svg',
             indirizzo: 'Via Colombo 128, Riomaggiore',
             lat: 44.1001495, lon: 9.7393206,
-            whatsapp: '39360860366',
+            whatsapp: '393201114856',
             sito: { it: 'https://cadecarme5terre.com/', en: 'https://cadecarme5terre.com/en/' },
             cin: 'IT011024B45WVNBRQL',
             servizi: ['bagno', 'aria', 'wifi', 'cucina'],
