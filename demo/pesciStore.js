@@ -14,7 +14,7 @@ const PesciStore = (() => {
     let riserva = null; // se il browser non salva, vale fino alla chiusura della pagina
     const carica = async () => {
         if (dati) return dati;
-        const r = await fetch('data/pesci.json?v=66f851e5');
+        const r = await fetch('data/pesci.json?v=8c00df3b');
         if (!r.ok) throw Error(r.status);
         return (dati = await r.json());
     };
@@ -105,12 +105,21 @@ const PesciStore = (() => {
         const canna = canne.includes(salvato?.canna) ? salvato.canna : canne[0];
         const tesori = { caramella: intero(salvato?.tesori?.caramella, 99), pietra: intero(salvato?.tesori?.pietra, 99) }; // premi del pass (obiettivi.js)
         const vinte = Object.fromEntries(Object.keys(dati.regioni).map((b) => [b, Object.keys(dati.medaglie).filter((x) => Array.isArray(salvato?.medaglie?.[b]) && salvato.medaglie[b].includes(x))]));
-        return { medaglie: vinte, squadra, deposito, monete: Math.min(999999, intero(salvato?.monete, 999999) + resto), borsa, attrezzi, tesori, canne, canna };
+        // Carte (carte.js): { mie: { chiave: quante }, scaglie, gratis: data dell'ultima bustina gratis, attesa: bustine senza speciali, bustine: vinte e ancora chiuse }.
+        const k = salvato?.carte, mie = {};
+        for (const [c, n] of Object.entries(k?.mie && typeof k.mie === 'object' ? k.mie : {})) { const [id, v] = c.split('*'), s = specie(id); if (s && !(v && s.leggenda) && intero(n, 999) && (v === undefined || (['s', 'a', 'm'].includes(v) && ['raro', 'leggendario'].includes(s.rarita)))) mie[v ? `${id}*${v}` : id] = intero(n, 999); }
+        const carte = { mie, scaglie: intero(k?.scaglie, 99999), gratis: /^\d{4}-\d\d-\d\d$/.test(k?.gratis) ? k.gratis : null, attesa: intero(k?.attesa, 99), bustine: intero(k?.bustine, 99) };
+        // Leggende e pesce del giorno (leggende.js): storia sentita, lanci giusti a vuoto; data dell'ultima consegna.
+        const leggende = Object.fromEntries(Object.keys(dati.regioni).map((b) => { const x = salvato?.leggende?.[b]; return [b, { sentita: x?.sentita === true, prove: intero(x?.prove, 99) }]; }));
+        const richiesta = /^\d{4}-\d\d-\d\d$/.test(salvato?.richiesta) ? salvato.richiesta : null;
+        return { leggende, richiesta, carte, medaglie: vinte, squadra, deposito, monete: Math.min(999999, intero(salvato?.monete, 999999) + resto), borsa, attrezzi, tesori, canne, canna };
     };
-    const salva = ({ medaglie: vinte, squadra, deposito, monete, borsa, attrezzi, tesori, canne, canna }) => {
-        const tutto = { versione: 2, medaglie: vinte, squadra, deposito, monete, borsa, attrezzi, tesori, canne, canna };
+    const salva = ({ leggende, richiesta, carte, medaglie: vinte, squadra, deposito, monete, borsa, attrezzi, tesori, canne, canna }) => {
+        const tutto = { versione: 2, leggende, richiesta, carte, medaglie: vinte, squadra, deposito, monete, borsa, attrezzi, tesori, canne, canna };
         try { localStorage.setItem(CHIAVE, JSON.stringify(tutto)); riserva = null; } catch { riserva = tutto; }
     };
+    /** Legge, lascia cambiare a `f` e salva solo se risponde ok. */
+    const cambia = (f) => { const a = leggi(), r = f(a); if (r.ok) salva(a); return r; };
     const posto = (lista, uid) => lista.findIndex((p) => p.uid === uid);
 
     /** In squadra se c'è posto, altrimenti nel deposito. */
@@ -160,6 +169,17 @@ const PesciStore = (() => {
         const [pesce] = lista.splice(i, 1);
         salva(a);
         return { ok: true, pesce };
+    };
+
+    /** Il pesce di una specie da cedere: il meno allenato, prima dal deposito; null se non c'è o se è l'unico rimasto. */
+    const daDare = (id) => { const a = leggi(), meno = (l) => l.filter((p) => p.specieId === id).sort((x, y) => x.livello - y.livello)[0]; return a.squadra.length + a.deposito.length < 2 ? null : meno(a.deposito) ?? (a.squadra.length > 1 ? meno(a.squadra) : null) ?? null; };
+    /** Pesce del giorno: si dà il pesce e si riceve una bustina, una volta al giorno. */
+    const consegna = (uid, oggi) => {
+        const a = leggi();
+        if (!oggi || a.richiesta === oggi) return no('Per oggi basta così. Torna domani!');
+        const r = libera(uid);
+        if (!r.ok) return r;
+        return cambia((x) => { x.richiesta = oggi; x.carte.bustine = Math.min(99, x.carte.bustine + 1); return { ok: true }; });
     };
 
     /* ── Mercato (mercato.js): monete di gioco e aiutini per la pesca ── */
@@ -314,5 +334,5 @@ const PesciStore = (() => {
     /** Moltiplicatore fra il tipo della mossa e il tipo di chi la riceve. */
     const vantaggioTipo = (da, a) => { const x = dati.efficacia; return x.tipi[da] === a ? x.tipoForte : x.tipi[a] === da ? x.tipoDebole : 1; };
 
-    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, offertaTalenti, impara, medaglie, crea, leggi, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, potenzia, compraCanna, impugna, effettiAttrezzi, usaAttrezzi, premia, consuma, aggiungiXp, cura, caramella, requisiti, evoluzionePronta, stradePietra, evolvi, vantaggioRegione, vantaggioTipo };
+    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, statistiche, xpPerLivello, livelloCattura, offertaTalenti, impara, medaglie, tutte: () => dati.pesci, daDare, consegna, crea, leggi, cambia, aggiungi, inDeposito, inSquadra, riordina, libera, prezzo, vendi, compra, potenzia, compraCanna, impugna, effettiAttrezzi, usaAttrezzi, premia, consuma, aggiungiXp, cura, caramella, requisiti, evoluzionePronta, stradePietra, evolvi, vantaggioRegione, vantaggioTipo };
 })();

@@ -39,7 +39,7 @@ const Duello = (() => {
     /** Pesci dell'allenatore: tipici del borgo, al livello del caposquadra o quasi, mai più di quanti ne ha il giocatore. Se sono cresciuti, sono già evoluti. */
     const squadraRivale = (borgo, livelloCapo, quantiMiei, { rnd = Math.random, esatti = false } = {}) => {
         const caso = (lista) => lista[Math.floor(rnd() * lista.length)]; // nei tornei il caso ha un seme: stessa data, stessi avversari
-        const pronte = dati.pesci.filter((p) => p.borghiBonus.includes(borgo) && livelloCapo >= DA_LIVELLO[p.rarita]);
+        const pronte = dati.pesci.filter((p) => !p.leggenda && p.borghiBonus.includes(borgo) && livelloCapo >= DA_LIVELLO[p.rarita]);
         const facile = livelloCapo < PRINCIPIANTE;
         if (facile) pronte.sort((a, b) => a.xp_base - b.xp_base).splice(3);
         const quanti = esatti ? quantiMiei : facile ? 1 + Math.floor(rnd() * Math.min(3, quantiMiei)) : Math.min(quantiMiei, caso([2, 3, 3]));

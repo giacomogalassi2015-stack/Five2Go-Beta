@@ -151,6 +151,7 @@ fetch('data/five2go.json?v=5824aaf8').then((r) => { if (!r.ok) throw Error(r.sta
     D = d;
     addEventListener('hashchange', () => { naviga(); app.focus({ preventScroll: true }); });
     naviga();
+    if (document.body.classList.contains('in-villaggio')) Copertina.mostra();
     aggiornaDati().catch(console.warn); // dal database, senza far aspettare chi gioca
 }).catch((e) => {
     console.error(e);

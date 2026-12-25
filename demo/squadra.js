@@ -74,7 +74,7 @@ const Squadra = (() => {
                 return `<li class="z-pesce${i ? '' : ' capo'}"><button class="z-foto" data-scheda="${e(p.uid)}" aria-label="Scheda di ${e(s.nome)}">${Pesca.figura(s, false, p.borgoCattura)}</button>
                     <div class="z-dati">${i ? '' : '<b class="z-capo">👑 Caposquadra</b>'}<h2>${e(s.nome)} <small>Liv. ${p.livello}</small></h2>${Pesca.badge(p.borgoCattura)} ${tipo(s.tipo)}${barraPs(p)}${barraXp(p)}</div>
                     <p class="z-mosse" aria-label="Mosse">${s.mosse.map((m) => `<span data-tipo="${e(m.tipo)}">${e(m.nome)}</span>`).join('')}</p>
-                    <div class="z-comandi">${i ? `<button data-primo="${e(p.uid)}" aria-label="Metti primo ${e(s.nome)}">👑 Primo</button>` : ''}<button data-deposita="${e(p.uid)}">📦 Deposito</button><button data-scheda="${e(p.uid)}">🔍 Scheda</button></div></li>`;
+                    ${PesciStore.offertaTalenti(p) ? `<button class="z-impara" data-scheda="${e(p.uid)}">🎓 Può imparare un talento: scegli</button>` : ''}<div class="z-comandi">${i ? `<button data-primo="${e(p.uid)}" aria-label="Metti primo ${e(s.nome)}">👑 Primo</button>` : ''}<button data-deposita="${e(p.uid)}">📦 Deposito</button><button data-scheda="${e(p.uid)}">🔍 Scheda</button></div></li>`;
             }).join('')}${vuoti ? `<li class="z-vuoto">${vuoti === 1 ? '1 posto libero' : `${vuoti} posti liberi`}${deposito.length ? '<button data-tab="deposito">Scegli dal deposito</button>' : '<span>Vai in spiaggia e pesca!</span>'}</li>` : ''}</ol>${Pesca.ciclo()}`);
         };
 
@@ -159,7 +159,7 @@ const Squadra = (() => {
             if (b.matches('.p-chiudi')) return chiudi();
             avvisa();
             if (tab) (tab === 'squadra' ? vediSquadra : vediDeposito)();
-            else if (scheda) vediScheda(scheda);
+            else if (scheda) (vediScheda(scheda), b.matches('.z-impara') && corpo.querySelector('.l-talenti')?.scrollIntoView({ block: 'center' }));
             else if (talento) { const r = PesciStore.impara(di, talento); if (r.ok) { Pesca.suoni.sveglia(); Pesca.suoni.preso(); } vediScheda(di); avvisa(r.ok ? `${nome(di)} ha imparato ${dati.talenti[talento].nome}!` : r.motivo); }
             else if (primo) { const n = nome(primo); esito(PesciStore.riordina(primo, 0), `${n} è il nuovo caposquadra!`); }
             else if (deposita) { const n = nome(deposita); esito(PesciStore.inDeposito(deposita), `${n} riposa nel deposito.`); }

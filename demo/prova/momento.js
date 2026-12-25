@@ -16,5 +16,7 @@ const Momento = (() => {
     const buio = (quando) => Math.min(1, Math.max(0, (4 - altezza(quando)) / 12));
     /** Colore da stendere sulla scena: aranciato al tramonto, blu di notte. `forza` = opacità di notte fonda. */
     const velo = (b, forza) => { const k = Math.min(1, b * 1.6), m = (a, z) => Math.round(a + (z - a) * k); return `rgba(${m(224, 14)},${m(110, 22)},${m(60, 66)},${(forza * b ** 0.7).toFixed(3)})`; };
-    return { altezza, buio, velo, get notte() { return notte(); }, /** Alba o tramonto: il sole è basso, i pesci mangiano. */ get crepuscolo() { return Math.abs(altezza()) < 6; }, get icona() { return notte() ? '🌙' : '☀️'; }, get nome() { return notte() ? 'Notte' : 'Giorno'; } };
+    /** Fase della luna: { luce: da 0 (nuova) a 1 (piena), icona }. Contata dalla luna nuova del 6 gennaio 2000, sbaglia di qualche ora. */
+    const luna = (quando = new Date()) => { const f = ((quando.getTime() - 947182440000) / 864e5 / 29.530588853 % 1 + 1) % 1; return { luce: (1 - Math.cos(2 * Math.PI * f)) / 2, icona: ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'][Math.round(f * 8) % 8] }; };
+    return { altezza, luna, buio, velo, get notte() { return notte(); }, /** Alba o tramonto: il sole è basso, i pesci mangiano. */ get crepuscolo() { return Math.abs(altezza()) < 6; }, get icona() { return notte() ? luna().icona : '☀️'; }, get nome() { return notte() ? 'Notte' : 'Giorno'; } };
 })();

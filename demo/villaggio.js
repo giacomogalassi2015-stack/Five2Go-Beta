@@ -7,8 +7,8 @@ const SIMBOLI = {
     riomaggiore: { nome: 'Il Castello', icona: '🏰', immagine: 'simbolo-castello', voce: /castello/i, presenta: 'Questo è il Castello, il simbolo di Riomaggiore.' },
     manarola: { nome: 'Il Presepe luminoso', icona: '✨', voce: /presepe/i, presenta: 'Questo è il Presepe luminoso, il simbolo di Manarola.' },
     corniglia: { nome: 'La scalinata Lardarina', icona: '🧱', presenta: 'Questa è la Lardarina, la lunga scalinata che sale dalla stazione a Corniglia.' },
-    vernazza: { nome: 'La Torre Doria', icona: '🗼', immagine: 'simbolo-torre', voce: /doria/i, presenta: 'Questa è la Torre dei Doria, il simbolo di Vernazza.' },
-    monterosso: { nome: 'Il Gigante', icona: '🔱', immagine: 'simbolo-gigante', voce: /gigante/i, presenta: 'Questo è il Gigante, il Nettuno di Monterosso.' }
+    vernazza: { nome: 'La Torre Doria', icona: '🗼', immagine: 'simbolo-torre', misure: [60, 88], voce: /doria/i, presenta: 'Questa è la Torre dei Doria, il simbolo di Vernazza.' },
+    monterosso: { nome: 'Il Gigante', icona: '🔱', immagine: 'simbolo-gigante', misure: [72, 76], voce: /gigante/i, presenta: 'Questo è il Gigante, il Nettuno di Monterosso.' }
 };
 /** Disegno della spiaggia: ciottoli se non si dice altro. */
 const SPIAGGE = { manarola: 'scogli', corniglia: 'scogli', vernazza: 'sabbia', monterosso: 'sabbia' };
@@ -23,85 +23,103 @@ const lungomare = (r, ...fioriere) => [...fioriere.map((x) => ['fioriera', 18, 1
  * cosa cambia rispetto a puntiVillaggio. `decori`: [file, larghezza, altezza, x, y, classe, luogo].
  */
 const PIANTE = {
-    // Il castello in alto di lato, la via principale che scende dritta alla marina, la stazione a fianco.
+    // Dalle foto: la via stretta fra le case alte della valle, la casa rossa sul bastione, la rampa delle barche e la diga di massi.
     riomaggiore: {
-        griglia: ['#############', '#############', '#############', '#####........', '#####..#...#.', '#####........', '.............',
-            '###.......###', '###.......###', '###...#...###', '###.......###', '###.......###', '####.....####', '.............',
-            '####.....####', '####.....####', '####.....####', '####....#####', '####....#####', '#####...#####', '.............',
-            '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####',
-            '#...........#', '#####...#####', '#####...#####', '###.....#####', '####....#####', '#############'],
-        limoni: [[12, 5], [3, 10], [12, 20], [1, 28], [6, 31]], partenza: [6, 13],
+        griglia: ['#############', '#############', '#############', '#############', '#####..#...#.', '#####........', '.............',
+            '##.###..#####', '##.###..#####', '##.###..#####', '##.###..#####', '##.###.......', '##.####..####', '##.####..####',
+            '##.####..####', '.........####', '#####...#####', '#####...#####', '#####........', '#####..######', '#####..######',
+            '.......######', '#####...#####', '#####...#####', '.............', '#####...#####', '#####...#####', '#####...#####',
+            '#####...#####', '#####...#####', '#####.......#', '#####..###..#', '#####..###..#', '#####..###..#', '#####..###..#',
+            '#####..###..#', '#####..####.#', '###....###..#', '###..#####..#', '##########..#', '##########..#', '##########..#',
+            '##########..#', '#############', '#############', '#############', '#############', '#############'],
+        limoni: [[12, 4], [2, 9], [0, 15], [12, 24], [11, 42]], partenza: [7, 13],
         punti: {
-            simbolo: [44, 88, [4, 6]], bus: [120, 78, [6, 5]], sentieri: [190, 78, [11, 5]], info: [24, 206, [3, 13]], farmacia: [184, 206, [9, 13]],
-            ristoranti: [33, 318, [4, 20]], mercato: [173, 318, [8, 20]], stazione: [33, 430, [5, 26]], alloggi: [173, 446, [8, 28]],
-            molo: [24, 572, [3, 31], { lato: 'sinistra' }], spiaggia: [173, 526, [10, 28], { lato: 'destra', file: 'spiaggia-destra' }]
+            simbolo: [44, 94, [4, 6]], bus: [120, 78, [6, 5]], sentieri: [190, 78, [11, 5]], info: [184, 174, [10, 11]], farmacia: [72, 238, [4, 15]],
+            alloggi: [175, 286, [9, 18]], ristoranti: [33, 334, [4, 21]], mercato: [173, 382, [9, 24]], stazione: [33, 462, [5, 28]],
+            molo: [134, 664, [10, 40]], spiaggia: [36, 652, [4, 38], { file: 'scogli' }]
         },
-        gente: { info: [57, 204], farmacia: [151, 204], ristoranti: [75, 316], mercato: [132, 316], stazione: [76, 428], molo: [57, 524], spiaggia: [184, 528] },
-        decori: [['gozzo-rosso', 31, 14, 66, 486, 'v-onda'], ['albero', 20, 24, 104, 158], ...lungomare(29, 10, 198)]
+        gente: { info: [151, 172], farmacia: [104, 236], ristoranti: [72, 332], mercato: [134, 380], stazione: [72, 460], molo: [168, 590], spiaggia: [72, 640] },
+        decori: [['arco', 28, 44, 40, 180], ['arco-largo', 60, 54, 104, 446], ['autobus', 48, 28, 154, 64, '', 'bus'],
+            ['gozzo-rosso', 31, 14, 138, 530, 'v-onda'], ['gozzo-azzurro', 31, 14, 136, 552, 'v-onda'], ['gozzo-rosso', 31, 14, 70, 690, 'v-onda'],
+            ['lampione', 12, 32, 88, 174], ['lampione', 12, 32, 134, 270], ['lampione', 12, 32, 134, 478], ['lampione', 12, 32, 199, 574], ['fioriera', 18, 16, 200, 494]]
     },
-    // La collina del presepe in alto, la stazione a destra, la strada che scende sullo sperone fino all'approdo.
+    // Il presepe sulla collina, le barche in secco lungo la strada, le case ammassate sulla rupe sopra il porticciolo e gli scogli dove si fa il bagno.
     manarola: {
-        griglia: ['#############', '#############', '#############', '#############', '#############', '.............', '###......####',
-            '###......####', '###...#..####', '###......####', '###......####', '####....#####', '###.....#####', '.............',
-            '####......###', '####......###', '####......###', '####......###', '####......###', '#####....####', '.............',
-            '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#........####', '#####...#####',
-            '#####...#####', '#####.....###', '#####....####', '#############'],
-        limoni: [[7, 5], [4, 10], [6, 17], [12, 20], [5, 30]], partenza: [6, 13],
+        griglia: ['#############', '#############', '#############', '#############', '#############', '.............', '####...######',
+            '####...######', '####...######', '####...######', '.............', '######..#####', '######..#####', '######..#####',
+            '######..#####', '######.......', '........#####', '#####..######', '#####..######', '#####..######', '#####..######',
+            '............#', '####..#######', '####..#######', '####..#######', '####..#######', '###....######', '.......######',
+            '#####..######', '#####..######', '#####...#####', '######...####', '######....###', '#############', '#############',
+            '#############', '#############', '#############', '#############'],
+        limoni: [[7, 5], [12, 15], [0, 16], [0, 27], [7, 30]], partenza: [6, 13],
         punti: {
-            simbolo: [104, 82, [6, 5], { giu: 17 }], bus: [44, 80, [3, 5]], sentieri: [190, 80, [11, 5]], info: [24, 204, [3, 12]], stazione: [175, 190, [8, 13]],
-            ristoranti: [33, 318, [4, 20]], farmacia: [184, 318, [9, 20]], mercato: [37, 414, [4, 26]],
-            spiaggia: [33, 494, [2, 26]], molo: [184, 540, [9, 29]]
+            simbolo: [104, 82, [6, 5], { giu: 17 }], bus: [44, 80, [3, 5]], sentieri: [190, 80, [11, 5]], info: [24, 158, [3, 10]], stazione: [174, 158, [9, 10]],
+            farmacia: [184, 238, [10, 15]], ristoranti: [33, 334, [4, 21]], mercato: [173, 334, [9, 21]],
+            spiaggia: [36, 498, [3, 27]], molo: [184, 608, [9, 32]]
         },
-        gente: { info: [57, 188], stazione: [132, 188], ristoranti: [75, 316], farmacia: [151, 316], mercato: [78, 412], spiaggia: [24, 496], molo: [151, 492] },
-        decori: [['gozzo-azzurro', 31, 14, 66, 510, 'v-onda'], ['albero', 20, 24, 104, 142], ...lungomare(27, 10)]
+        gente: { info: [57, 156], stazione: [134, 156], farmacia: [151, 236], ristoranti: [72, 332], mercato: [134, 332], spiaggia: [72, 462], molo: [152, 510] },
+        decori: [['chiesa-lorenzo', 72, 80, 48, 254], ['gozzo-azzurro', 31, 14, 78, 520, 'v-onda'], ['gozzo-rosso', 31, 14, 60, 540, 'v-onda'], ['gozzo-azzurro', 31, 14, 34, 566, 'v-onda'],
+            ['lampione', 12, 32, 72, 79], ['lampione', 12, 32, 134, 222], ['lampione', 12, 32, 58, 414], ['lampione', 12, 32, 118, 446], ['fioriera', 18, 16, 200, 350]]
     },
-    // Il borgo arroccato in alto, stazione e pulmino in basso; li unisce la Lardarina. Niente molo: oltre i binari ci sono solo gli scogli per pescare.
+    // Il paese in cima alla rupe con il mare a picco di lato, la piazzetta con il belvedere, la Lardarina fra le vigne, stazione e pulmino in basso.
+    // Niente molo: oltre i binari ci sono solo gli scogli per pescare.
     corniglia: {
-        griglia: ['#############', '#############', '#############', '#...#####...#', '....#####....', '....#####....', '###.......###',
-            '###.......###', '###.......###', '###...#...###', '###.......###', '####.....####', '.............', '#####........',
-            '#####........', '#####........', '#####.....#..', '#####........', '.............', '########.####', '####.....####',
-            '####.########', '####.....####', '########.####', '####.....####', '####.########', '........#####', '####....#####',
-            '####..#.#####', '........#####', '.............', '##..#########', '##..#########', '#############', '#############'],
-        limoni: [[1, 4], [11, 4], [12, 17], [8, 22], [1, 30]], partenza: [8, 30],
+        griglia: ['#############', '#############', '#############', '######.....#.', '######.......', '######..#####', '######..#####',
+            '.............', '#####..#.####', '#####..#.####', '#####..#.####', '#####..#.####', '#####........', '#######.#####',
+            '#######.#####', '#######.#####', '#######.#####', '###..........', '#####...#..##', '###..........', '###..########',
+            '###..########', '###..########', '###..........', '##########.##', '####.......##', '####.########', '####.......##',
+            '##########.##', '####.......##', '####.########', '####....#####', '####....#####', '####....#####', '####....#####',
+            '####.........', '#####..######', '#####..######', '#####.....###', '######....###', '#############', '#############',
+            '#############'],
+        limoni: [[7, 3], [12, 7], [3, 22], [4, 26], [9, 39]], partenza: [7, 12],
         punti: {
-            ristoranti: [104, 88, [6, 6]], sentieri: [190, 66, [11, 5]], info: [24, 190, [3, 12]], farmacia: [184, 190, [9, 12]], mercato: [37, 286, [4, 18]],
-            simbolo: [33, 374, [4, 22], { lato: 'sinistra', giu: 14 }],
-            bus: [104, 462, [6, 29]], stazione: [172, 478, [10, 30]], spiaggia: [33, 558, [2, 32]]
+            sentieri: [190, 62, [11, 4]], info: [184, 190, [10, 12]], farmacia: [71, 270, [4, 17]], ristoranti: [177, 270, [10, 17]], mercato: [173, 366, [9, 23]],
+            simbolo: [120, 456, [7, 27], { giu: 14 }],
+            bus: [56, 558, [4, 34]], stazione: [174, 558, [9, 35]], spiaggia: [48, 642, [5, 38], { lato: '' }]
         },
-        gente: { ristoranti: [143, 86], info: [57, 188], farmacia: [151, 188], mercato: [78, 284], stazione: [130, 476], spiaggia: [16, 552] },
-        decori: [['gozzo-rosso', 31, 14, 112, 556, 'v-onda'], ['albero', 20, 24, 104, 158], ['autobus', 48, 28, 32, 460, '', 'bus'], ['fioriera', 18, 16, 168, 270]]
+        gente: { info: [151, 188], farmacia: [102, 268], ristoranti: [138, 268], mercato: [134, 364], stazione: [134, 556], spiaggia: [88, 638] },
+        decori: [['chiesa-pietro', 72, 80, 50, 110], ['arco', 28, 44, 120, 230], ['autobus', 48, 28, 32, 540, '', 'bus'], ['albero', 20, 24, 136, 302],
+            ['gozzo-rosso', 31, 14, 182, 640, 'v-onda'], ['lampione', 12, 32, 42, 382], ['lampione', 12, 32, 91, 110], ['lampione', 12, 32, 73, 190], ['lampione', 12, 32, 59, 508]]
     },
-    // La stazione in cima al paese, la via che scende in piazzetta, la Torre Doria sul promontorio in mare.
+    // Dalle foto: il caruggio stretto fra le case ammassate, la piazzetta sul porto, la chiesa sull'acqua, la torre sullo scoglio, il molo che gira.
     vernazza: {
-        griglia: ['#############', '#############', '#############', '#####........', '#####........', '#####..#...#.', '#####........',
-            '#####...#####', '.............', '###.......###', '###.......###', '###...#...###', '###.......###', '###.......###',
-            '####.....####', '.............', '####.....####', '####.....####', '####.....####', '####....#####', '####....#####',
-            '#####...#####', '.............', '#...........#', '#####...#####', '#####...#####', '#####...#####', '#####...#####',
-            '#####...#####', '###.....#####', '####....#####', '#############', '#############'],
-        limoni: [[9, 3], [3, 12], [12, 15], [1, 22], [7, 29]], partenza: [6, 15],
+        griglia: ['#############', '#############', '#############', '#############', '#####..####..', '#####..#...#.', '#####........',
+            '#####...#####', '#####...#####', '#####...#####', '######...####', '######...####', '##.......####', '##.####..####',
+            '##.####..####', '##.####......', '##.####..####', '##.####..####', '##.......####', '####...######', '####...######',
+            '####....#####', '#####...#####', '#####...#####', '.............', '#####.....###', '####..#..####', '#######..####',
+            '#######..####', '#######..####', '#######..####', '#######......', '#######..####', '######...####', '######...####',
+            '#####...#####', '####....#####', '###....######', '#############', '#############', '#############'],
+        limoni: [[12, 4], [2, 15], [12, 15], [0, 24], [11, 31]], partenza: [7, 12],
         punti: {
-            stazione: [33, 110, [5, 6]], bus: [120, 94, [7, 6]], sentieri: [190, 94, [11, 6]], info: [24, 238, [3, 15]], farmacia: [184, 238, [9, 15]],
-            ristoranti: [33, 350, [4, 22]], mercato: [173, 350, [8, 22]], simbolo: [168, 462, [10, 23]],
-            spiaggia: [33, 434, [2, 23]], molo: [24, 540, [3, 29], { lato: 'sinistra' }]
+            stazione: [33, 110, [5, 6]], bus: [120, 94, [7, 6]], sentieri: [190, 94, [11, 6]], info: [57, 190, [3, 12]], farmacia: [184, 238, [10, 15]],
+            ristoranti: [33, 382, [3, 24]], mercato: [173, 382, [9, 24]], simbolo: [172, 494, [10, 31]],
+            spiaggia: [84, 470, [5, 26], { lato: '' }], molo: [24, 612, [3, 37], { lato: 'sinistra' }]
         },
-        gente: { stazione: [76, 108], info: [57, 236], farmacia: [151, 236], ristoranti: [75, 348], mercato: [132, 348], spiaggia: [24, 436], molo: [57, 492] },
-        decori: [['gozzo-azzurro', 31, 14, 62, 440, 'v-onda'], ['albero', 20, 24, 104, 190], ...lungomare(24, 10)]
+        gente: { stazione: [72, 108], info: [88, 190], farmacia: [151, 236], ristoranti: [71, 380], mercato: [134, 380], spiaggia: [104, 446], molo: [57, 588] },
+        decori: [['chiesa', 56, 104, 28, 486], ['arco', 28, 44, 40, 242], ['arco-largo', 60, 54, 88, 334], ['autobus', 48, 28, 152, 78, '', 'bus'],
+            ['gozzo-azzurro', 31, 14, 92, 498, 'v-onda'], ['gozzo-rosso', 31, 14, 88, 516, 'v-onda'], ['gozzo-azzurro', 31, 14, 74, 536, 'v-onda'], ['gozzo-rosso', 31, 14, 62, 556, 'v-onda'],
+            ['lampione', 12, 32, 149, 285], ['lampione', 12, 32, 200, 414], ['lampione', 12, 32, 151, 446], ['lampione', 12, 32, 151, 562]]
     },
-    // A sinistra Fegina con stazione, Gigante e spiaggia; a destra, oltre il colle, il borgo storico con il molo.
+    // Dalle foto: in alto il borgo storico con la chiesa a righe e il ponte della ferrovia, il colle con il convento e la galleria,
+    // poi Fegina che si apre sulla spiaggia lunga, lo scoglio in mare e il Gigante sulla rupe.
     monterosso: {
-        griglia: ['#############', '#############', '#############', '..#........#.', '.............', '###..###..###', '###..###..###',
-            '###..###..###', '###..###..###', '###..###..###', '####.###.####', '.............', '#####....####', '#####....####',
-            '#####.#..####', '#####....####', '#####....####', '#####...#####', '#####........', '.............', '#####...#####',
-            '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#####...#####', '#...........#', '#####...#####',
-            '#####...#####', '#####.....###', '#####....####', '#############'],
-        limoni: [[6, 3], [3, 8], [12, 19], [6, 15], [5, 30]], partenza: [6, 19],
+        griglia: ['#############', '#############', '#############', '..####.###.#.', '.............', '####..##.####', '####..##.####',
+            '####..##.####', '####..##.####', '.............', '#####..######', '#####..######', '#####..######', '.......######',
+            '.............', '#####...#####', '#####...#####', '#####...#####', '..........###', '#####...#####', '######..#####',
+            '####....#####', '###.....#####', '######..#####', '######..#####', '######..#####', '######..#####', '######..#####',
+            '#####...#####', '######..#####', '######..#####', '#####........', '######..#####', '####....#####', '####....#####',
+            '####....#####', '#####...#####', '###.......###', '####....#####', '#####...#####', '####....#####', '####....#####',
+            '###..........', '###..........', '#############', '#############', '#############'],
+        limoni: [[6, 3], [8, 7], [9, 18], [4, 40], [12, 43]], partenza: [6, 13],
         punti: {
-            bus: [40, 64, [2, 4]], sentieri: [190, 64, [11, 4]], info: [24, 174, [3, 11]], farmacia: [184, 174, [9, 11]],
-            stazione: [33, 286, [5, 17]], ristoranti: [175, 286, [8, 18]], simbolo: [38, 414, [4, 26]], mercato: [173, 414, [8, 26]],
-            spiaggia: [33, 494, [2, 26]], molo: [184, 540, [9, 29]]
+            bus: [40, 64, [2, 4]], sentieri: [190, 64, [11, 4]], info: [24, 142, [3, 9]], farmacia: [184, 142, [10, 9]], mercato: [37, 206, [4, 13]],
+            molo: [24, 398, [3, 22], { lato: 'sinistra' }], stazione: [174, 494, [9, 31]], ristoranti: [175, 590, [9, 37]],
+            spiaggia: [62, 580, [4, 35]], simbolo: [172, 670, [10, 42]]
         },
-        gente: { info: [57, 172], farmacia: [151, 172], stazione: [76, 284], ristoranti: [137, 284], mercato: [132, 412], spiaggia: [24, 496], molo: [151, 492] },
-        decori: [['gozzo-rosso', 31, 14, 66, 506, 'v-onda'], ['albero', 20, 24, 104, 238], ...lungomare(27, 10, 198)]
+        gente: { info: [57, 140], farmacia: [151, 140], mercato: [73, 204], stazione: [134, 492], ristoranti: [137, 588], spiaggia: [73, 588], molo: [57, 350] },
+        decori: [['autobus', 48, 28, 73, 62, '', 'bus'], ['chiesa-righe', 96, 100, 160, 222], ['ponte-ferrovia', 208, 50, 104, 288], ['galleria-via', 76, 54, 112, 418],
+            ['gozzo-rosso', 31, 14, 22, 452, 'v-onda'], ['gozzo-azzurro', 31, 14, 66, 322, 'v-onda'],
+            ['lampione', 12, 32, 102, 142], ['lampione', 12, 32, 133, 318], ['lampione', 12, 32, 134, 526], ['lampione', 12, 32, 134, 626], ['fioriera', 18, 16, 198, 302]]
     }
 };
 /** Chi sta in ogni luogo: [file, larghezza, altezza]. Toccarlo è come toccare il luogo. */
@@ -149,12 +167,12 @@ function puntiVillaggio(b) {
     const haMolo = Object.values(D.trasporti_mappa).some((x) => x.partenza === b.id && x.battello.disponibile);
     return [
         b.sentieri.length && { id: 'sentieri', nome: 'Sentieri', icona: '🥾', img: ['cartello', 24, 30], lato: 'destra', cartello: true, parla: () => battutaSentieri(b) },
-        { id: 'simbolo', nome: 'Attrazioni', icona: s.icona, img: s.immagine ? [s.immagine, 72, 68] : [null, 60, 34], giu: -5, parla: () => battutaSimbolo(b, s) },
+        { id: 'simbolo', nome: 'Attrazioni', icona: s.icona, img: s.immagine ? [s.immagine, ...(s.misure ?? [72, 68])] : [null, 60, 34], giu: -5, parla: () => battutaSimbolo(b, s) },
         D.bus_lista.zone.some((z) => slug(z.zona) === b.id) && { id: 'bus', nome: 'Bus', icona: '🚌', img: ['fermata', 16, 34], parla: () => battutaBus(b) },
         { id: 'info', nome: 'Info Point', icona: 'ℹ️', img: ['info', 46, 62], lato: 'sinistra', parla: () => battutaInfo(b) },
-        { id: 'mercato', nome: 'Mercato', icona: '🧺', img: ['mercato', 66, 48], parla: battutaMercato },
+        { id: 'mercato', nome: 'Mercato', icona: '🧺', img: ['mercato', 66, 48], parla: () => battutaMercato(b) },
         { id: 'farmacia', nome: 'Farmacia', icona: '💊', img: ['farmacia', 46, 62], lato: 'destra', parla: () => battutaFarmacia(b) },
-        { id: 'ristoranti', nome: 'Ristoranti', icona: '🍽️', img: [`ristoranti-${b.id}`, 60, 64], giu: 8, parla: () => battutaLista(b, 'ristoranti', 'oste', 'Fame? Ti dico io dove mangiare! Scegli un posto.') },
+        { id: 'ristoranti', nome: 'Ristoranti', icona: '🍽️', img: [`ristoranti-${b.id}`, 60, 64], giu: 8, parla: () => battutaRistoranti(b) },
         { id: 'stazione', nome: 'Stazione', icona: '🚆', img: ['stazione', 66, 65], giu: 12, parla: () => battutaTreno(b) },
         ALLOGGI.some((x) => x.borgo === b.id) && { id: 'alloggi', nome: 'Dove dormire', icona: '🛏️', img: ['alloggi', 60, 64], giu: 8, extra: true, parla: () => battutaAlloggi(b) }, // niente timbro: non serve per completare il borgo
         { id: 'spiaggia', nome: SCOGLI.includes(b.id) ? 'Scogli' : 'Spiaggia', icona: '🏖️', img: [SPIAGGE[b.id] ?? 'spiaggia', 66, 48], lato: 'sinistra', giu: 5, parla: () => battutaSpiaggia(b) },
@@ -210,7 +228,7 @@ function progressi(b) {
 const sceltaBorghi = (qui) => `<h2 id="foglio-titolo">Dove andiamo?</h2><div class="v-borghi">${D.borghi.map((b) => {
     const [fatti, tutti] = progressi(b);
     const { immagine, nome } = SIMBOLI[b.id];
-    return `<button data-borgo="${b.id}"${b.id === qui ? ' aria-current="location"' : ''}><i class="v-cartolina" data-di="${b.id}" style="background-image:${immagine ? `url(assets/${immagine}.png?v=8384c426),` : ''}url(assets/villaggio-${b.id}.png?v=8384c426)" aria-hidden="true"></i>
+    return `<button data-borgo="${b.id}"${b.id === qui ? ' aria-current="location"' : ''}><i class="v-cartolina" data-di="${b.id}" style="background-image:${immagine ? `url(assets/${immagine}.png?v=f4cf9786),` : ''}url(assets/villaggio-${b.id}.png?v=f4cf9786)" aria-hidden="true"></i>
         <span><b>${esc(b.nome)}</b><small>${esc(nome)}</small><small class="v-fatti">${fatti === tutti ? '🎉 Completato' : `📖 ${fatti}/${tutti}`}</small></span><em>${b.id === qui ? 'Sei qui' : '🚆'}</em></button>`;
 }).join('')}</div>`;
 
@@ -243,16 +261,16 @@ function vistaVillaggio(b) {
     const fatti = curiosita(b);
     const diario = leggiPassaporto(b.id), daTimbro = punti.filter((p) => !p.extra);
     const finito = () => daTimbro.every((p) => diario.timbri.has(p.id)) && diario.limoni.size >= LIMONI.length;
-    const oggetto = ([file, w, h, x, y, classe = ''], id = '') => `<i class="v-cosa ${classe}" data-o="${id}" style="--w:${w};--h:${h};--x:${x};--y:${y};z-index:${y};background-image:url(assets/${file}.png?v=8384c426)"></i>`;
+    const oggetto = ([file, w, h, x, y, classe = ''], id = '') => `<i class="v-cosa ${classe}" data-o="${id}" style="--w:${w};--h:${h};--x:${x};--y:${y};z-index:${y};background-image:url(assets/${file}.png?v=f4cf9786)"></i>`;
 
     app.innerHTML = `<div class="villaggio">
-        <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png?v=8384c426" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''} <span class="v-ora"></span></small><h1>${esc(b.nome)}</h1></div>
+        <div class="v-barra">${DEMO ? '<a href="../" aria-label="Esci dalla demo">‹</a>' : ''}<button class="v-chicco" aria-label="Chiedi il meteo a Chicco"><img src="assets/chicco.png?v=f4cf9786" alt=""></button><div><small>Five2Go${DEMO ? ' · Demo' : ''} <span class="v-ora"></span></small><h1>${esc(b.nome)}</h1></div>
             <button class="v-passaporto"><span aria-hidden="true">📖</span> <span class="v-conto"></span></button>
         </div>
         <div class="v-gioco" tabindex="0" role="application" aria-label="Villaggio di ${esc(b.nome)}. Trascina il dito o usa le frecce per camminare, Invio per aprire il punto vicino.">
-            <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png?v=8384c426)">
+            <div class="v-mondo" style="background-image:url(assets/villaggio-${b.id}.png?v=f4cf9786)">
                 ${punti.filter((p) => p.img[0]).map((p) => oggetto(p.img, p.id)).join('')}${gente.map(([id, posto]) => oggetto([...chiSta(id, b.id), ...posto, 'v-oste'], id)).join('')}${PIANTA.decori.map((d) => oggetto(d, d[6])).join('')}
-                ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png?v=8384c426)"></i>`; }).join('')}
+                ${LIMONI.map((posto, n) => { const [x, y] = piedi(posto); return `<i class="v-cosa v-limone" data-l="${n}" style="--w:14;--h:14;--x:${x};--y:${y};z-index:${y};background-image:url(assets/limone.png?v=f4cf9786)"></i>`; }).join('')}
                 <canvas class="v-notte" aria-hidden="true" hidden></canvas><i class="v-meta" hidden></i><i class="v-cosa v-eroe" style="--w:16;--h:26"></i>
                 ${punti.map(({ id, nome, icona, img: [, w, h, x, y], lato = '', giu = 0, cartello }) => `<button class="v-punto${cartello ? ' v-cartello' : ''}" data-p="${id}" data-lato="${lato}" style="--w:${w};--h:${h};--x:${x};--y:${y};--giu:${giu}"><span><i aria-hidden="true">${icona}</i> ${esc(nome)}</span></button>`).join('')}
             </div>
@@ -290,7 +308,7 @@ function vistaVillaggio(b) {
     const orologio = setInterval(() => (gioco.isConnected ? luce() : clearInterval(orologio)), 60000);
 
     /* ── Dialogo con chi sta nel luogo; il pannello resta per borghi, passaporto e tabelloni ── */
-    const occupato = () => foglio.open || dialogo.open || Boolean(Pesca.partita) || Squadra.aperta || Lotta.aperta || Tornei.aperto || Mercato.aperto;
+    const occupato = () => foglio.open || dialogo.open || Boolean(Pesca.partita) || Squadra.aperta || Lotta.aperta || Tornei.aperto || Mercato.aperto || Carte.aperto;
     /** In treno verso un altro borgo. */
     const parti = (id) => {
         dialogo.close();
@@ -301,7 +319,7 @@ function vistaVillaggio(b) {
     };
     /** Finestre a tutto schermo: dove aprirle e cosa fare quando si chiudono. */
     const sopra = { dove: app.querySelector('.villaggio'), chiusa: () => { if (gioco.isConnected) chiuso(); } };
-    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome), suViaggio: parti, suLotta: () => { dialogo.close(); Lotta.apri(b.id, { ...sopra, suSpiaggia: () => vaiAlPunto(punti.find((p) => p.id === 'spiaggia')) }); }, suTornei: () => { dialogo.close(); Tornei.apri(b.id, { ...sopra, suSpiaggia: () => vaiAlPunto(punti.find((p) => p.id === 'spiaggia')) }); }, suPesca: () => { dialogo.close(); Pesca.apri(b.id, sopra); }, suMercato: (scheda) => { dialogo.close(); Mercato.apri(scheda, sopra); } });
+    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome), suViaggio: parti, suLotta: () => { dialogo.close(); Lotta.apri(b.id, { ...sopra, suSpiaggia: () => vaiAlPunto(punti.find((p) => p.id === 'spiaggia')) }); }, suTornei: () => { dialogo.close(); Tornei.apri(b.id, { ...sopra, suSpiaggia: () => vaiAlPunto(punti.find((p) => p.id === 'spiaggia')) }); }, suPesca: () => { dialogo.close(); Pesca.apri(b.id, sopra); }, suCarte: () => { dialogo.close(); Carte.apri(sopra); }, suMercato: (scheda) => { dialogo.close(); Mercato.apri(scheda, sopra); } });
     const mostraFoglio = (html) => {
         foglio.innerHTML = `<div class="f-corpo"><button class="f-chiudi" aria-label="Chiudi">✕</button>${html}</div>`;
         if (!foglio.open) foglio.showModal();
@@ -327,7 +345,7 @@ function vistaVillaggio(b) {
 
     /* ── Passaporto ── */
     /** Tre linguette: oggi (obiettivi e pass), timbri del borgo, salva (codice). */
-    const passaporto = (quale = 'timbri') => `<div class="o-linguette" role="tablist">${[['oggi', '🎯 Oggi'], ['timbri', '📖 Timbri'], ['salva', '💾 Salva']].map(([k, n]) => `<button role="tab" data-linguetta="${k}" aria-selected="${k === quale}">${n}</button>`).join('')}</div>${{ oggi: () => `<h2 id="foglio-titolo">Obiettivi di oggi</h2>${Obiettivi.pagina()}`, timbri, salva: () => `<h2 id="foglio-titolo">Salva i progressi</h2>${Salvataggio.pagina()}` }[quale]()}`;
+    const passaporto = (quale = 'timbri') => `<div class="o-linguette" role="tablist">${[['oggi', '🎯 Oggi'], ['timbri', '📖 Timbri'], ['salva', '💾 Salva']].map(([k, n]) => `<button role="tab" data-linguetta="${k}" aria-selected="${k === quale}">${n}</button>`).join('')}</div>${{ oggi: () => `<h2 id="foglio-titolo">Obiettivi di oggi</h2>${Leggende.riga(b.id)}${Obiettivi.pagina()}`, timbri, salva: () => `<h2 id="foglio-titolo">Salva i progressi</h2>${Salvataggio.pagina()}` }[quale]()}`;
     const timbri = () => {
         const dopo = D.borghi.find((x) => x.ordine === b.ordine + 1);
         return `<h2 id="foglio-titolo">${finito() ? `${esc(b.nome)} esplorata! 🎉` : `Passaporto di ${esc(b.nome)}`}</h2>
@@ -341,8 +359,8 @@ function vistaVillaggio(b) {
     };
     const aggiornaPassaporto = () => {
         el('.v-conto').textContent = `${diario.timbri.size + diario.limoni.size}/${daTimbro.length + LIMONI.length}`;
-        PesciStore.carica().then(() => { const z = el('.v-zaino'); if (z) z.toggleAttribute('data-premio', PesciStore.leggi().squadra.some((p) => PesciStore.offertaTalenti(p))); }).catch(() => { /* senza rete niente pallino */ }); // c'è un talento da scegliere
-        el('.v-passaporto').toggleAttribute('data-premio', Obiettivi.daScegliere); // pallino: c'è un premio da scegliere
+        PesciStore.carica().then(() => { const z = el('.v-zaino'); if (!z) return; const n = PesciStore.leggi().squadra.filter((p) => PesciStore.offertaTalenti(p)).length; if (n) { z.dataset.premio = '🎓'; z.setAttribute('aria-label', `Zaino: ${n} ${n > 1 ? 'pesci possono' : 'pesce può'} imparare un talento`); } else { delete z.dataset.premio; z.removeAttribute('aria-label'); } }).catch(() => { /* senza rete niente segno */ }); // c'è un talento da scegliere
+        if (Obiettivi.daScegliere) el('.v-passaporto').dataset.premio = '🎁'; else delete el('.v-passaporto').dataset.premio; // c'è un premio da scegliere
         el('.v-passaporto').setAttribute('aria-label', `Passaporto: ${diario.timbri.size} timbri su ${daTimbro.length}, ${diario.limoni.size} limoni su ${LIMONI.length}`);
         app.querySelectorAll('[data-l]').forEach((x) => { x.hidden = diario.limoni.has(Number(x.dataset.l)); });
     };
@@ -385,7 +403,7 @@ function vistaVillaggio(b) {
     const io = { x: x0, y: y0, strada: [], verso: 0, specchio: false, passo: 0, vx: 0, vy: 0, veloce: 0 };
     const camera = { x: null, y: null }, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
     /* Levetta: compare dove si appoggia il dito e lo segue se si allontana. Un tocco breve resta un tocco: porta al punto. */
-    const leva = { dito: null, x: 0, y: 0, dx: 0, dy: 0, attiva: false, finita: 0 }, pomello = el('.v-leva');
+    const leva = { dito: null, x: 0, y: 0, dx: 0, dy: 0, attiva: false, finita: -300 }, pomello = el('.v-leva');
     const lasciaLeva = () => { if (leva.attiva) leva.finita = performance.now(); Object.assign(leva, { dito: null, dx: 0, dy: 0, attiva: false }); pomello.hidden = true; };
     const premuti = new Set();
     let scelto = null; // punto toccato, anche se lontano
