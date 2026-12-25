@@ -237,18 +237,26 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .p-testa .p-chiudi { flex: none; width: 44px; padding: 0; background: none; font-size: 1.1rem; }
 .p-mare { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #3f9fd0; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .p-tela { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-.p-msg { position: absolute; top: 10px; left: 10px; right: 10px; margin: 0; padding: 8px 12px; border: 2px solid var(--ink); border-radius: var(--r2); background: var(--carta); font-size: .95rem; font-weight: 700; line-height: 1.3; text-align: center; pointer-events: none; }
-.p-mare[data-stato=abbocca] .p-msg { background: var(--sole); }
-.p-mare[data-allarme] .p-msg { border-color: #a3281f; background: #a3281f; color: #fff; }
+/* Le frasi stanno sul cielo, senza riquadro: una grande e una piccola, col bordo scuro come le scritte della slot */
+.p-msg { position: absolute; z-index: 1; top: 12px; left: 12px; right: 12px; margin: 0; color: #fff; text-align: center; text-shadow: 0 2px 5px #101820b0; pointer-events: none; }
+.p-msg b, .p-msg span { display: block; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; stroke-linejoin: round; text-wrap: balance; }
+.p-msg b { font: 700 1.9rem/1.12 var(--titoli); } .p-msg b.lunga { font-size: 1.5rem; } .p-msg span { margin-top: 5px; font-size: 1.05rem; font-weight: 800; line-height: 1.25; letter-spacing: .015em; word-spacing: .14em; -webkit-text-stroke-width: 4px; }
+.p-mare[data-stato=abbocca] .p-msg b { color: #ffe15a; font-size: 2.3rem; animation: p-salta .3s ease-in-out infinite alternate; } @keyframes p-salta { to { transform: scale(1.07); } }
+.p-mare[data-allarme] .p-msg b { color: #ffd0c4; -webkit-text-stroke-color: #a3281f; font-size: 2.3rem; }
 .p-mare[data-allarme]::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 40px 12px #d8463caa; pointer-events: none; }
-.p-luogo { position: absolute; top: 76px; left: 10px; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; padding: 4px 10px; border-radius: var(--r3); background: #26313bcc; color: #fff; font-size: .8rem; pointer-events: none; }
+.p-luogo { position: absolute; top: calc(var(--frase, 60px) + 24px); left: 50%; width: max-content; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; padding: 4px 12px; border-radius: 14px; background: #26313bcc; text-align: center; transform: translateX(-50%); color: #fff; font-size: .8rem; pointer-events: none; }
 /* Radiolina: il disegno è nella scena, qui c'è solo l'area da toccare */
 .p-radio { position: absolute; left: 0; top: 0; width: 52px; height: 52px; padding: 0; border: 0; border-radius: var(--r2); background: none; cursor: pointer; touch-action: manipulation; }
 .p-radio:focus-visible { outline: 3px solid var(--sole); }
 :is(.p-mare[data-stato=cattura], .p-mare[data-stato=carica], .p-mare[data-stato=salpo], .p-mare[data-stato=preso]) .p-radio { visibility: hidden; } /* un dito fuori posto non deve far perdere il pesce */
-.villaggio .p-azione { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); min-width: 190px; min-height: 54px; margin: 0; transform: translateX(-50%); border: 2px solid var(--ink); background: var(--here); box-shadow: 0 4px 0 #26313b88; font-size: 1.05rem; touch-action: none; }
+/* Un tasto solo, tondo, sempre nello stesso posto sotto il pollice destro: cambiano colore e parola */
+.p-mare { --tasto: calc(100% - 112px); --sotto: calc(40px + env(safe-area-inset-bottom)); }
+.villaggio .p-azione { position: absolute; left: var(--tasto); bottom: var(--sotto); display: grid; place-content: center; justify-items: center; gap: 1px; width: 108px; height: 108px; min-width: 0; min-height: 0; margin: 0; padding: 0; transform: translateX(-50%); border: 3px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 50% 22%, #f08a5a, var(--here) 62%); box-shadow: 0 6px 0 #26313bcc, inset 0 0 0 4px #ffffff40; color: #fff; touch-action: none; transition: background .15s; }
+.p-azione b { font: 800 1.3rem/1.1 var(--testo); } .p-azione small { font-size: .74rem; font-weight: 700; line-height: 1.2; }
+.p-mare:is([data-stato=pronto], [data-stato=fuga]) .p-azione { animation: p-respira 1.5s ease-in-out infinite; } @keyframes p-respira { 50% { box-shadow: 0 6px 0 #26313bcc, inset 0 0 0 4px #ffffff40, 0 0 0 9px #ffe08a59; } }
+.villaggio .p-mare[data-stato=abbocca] .p-azione { background: radial-gradient(circle at 50% 22%, #fff3b0, #ffc93c 65%); color: var(--ink); animation: p-tira .28s ease-in-out infinite alternate; } .p-mare[data-stato=abbocca] .p-azione b { font-size: 1.65rem; } @keyframes p-tira { to { transform: translateX(-50%) scale(1.12); box-shadow: 0 6px 0 #26313bcc, 0 0 0 14px #ffe15a66; } }
 /* In lotta il pulsante diventa il mulinello, con la tensione tutta intorno */
-.p-comando { position: absolute; left: 60%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 32px); width: 200px; height: 108px; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.p-comando { position: absolute; left: var(--tasto); bottom: calc(var(--sotto) + 36px); width: 200px; height: 108px; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .p-comando svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 3px 0 #26313b66); }
 .p-comando path { fill: none; stroke-linecap: butt; stroke-width: 15; }
 .p-comando .fondo { stroke: var(--carta); stroke-width: 21; stroke-linecap: round; paint-order: stroke; }
@@ -264,12 +272,12 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .p-mare[data-stato=cattura] .p-freccia { opacity: .45; }
 .p-mare[data-stato=cattura] :is([data-verso=sx] .sx, [data-verso=dx] .dx) { background: var(--sole); opacity: 1; animation: p-spinta .4s ease-in-out infinite alternate; }
 @keyframes p-spinta { to { transform: scale(1.25); } }
-.villaggio .p-mare[data-stato=carica] .p-azione { left: 60%; min-width: 92px; width: 92px; height: 92px; padding: 0; border-radius: 50%; box-shadow: none; font-size: .9rem; }
-.villaggio .p-mare[data-stato=cattura] .p-azione { left: 60%; min-width: 0; width: 88px; height: 88px; padding: 0; border-radius: 50%; background: var(--carta); transform: translateX(calc(-50% + var(--canna, 0) * 26px)); }
+.villaggio .p-mare:is([data-stato=carica], [data-stato=cattura], [data-canna=spinning][data-stato=attesa]) .p-azione { bottom: calc(var(--sotto) + 8px); width: 92px; height: 92px; box-shadow: none; } .p-mare:is([data-stato=carica], [data-canna=spinning][data-stato=attesa]) .p-azione b { font-size: 1.15rem; }
+.villaggio .p-mare[data-stato=cattura] .p-azione { background: var(--carta); transform: translateX(calc(-50% + var(--canna, 0) * 26px)); }
 .p-rocchetto { display: block; width: 68px; height: 68px; margin: auto; border: 2px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 50% 12%, var(--here) 0 9px, var(--ink) 9px 11px, #0000 11px), radial-gradient(#26313b 0 9px, #dfe6ea 9px 17px, #26313b 17px 19px, #0000 19px), repeating-conic-gradient(#b9c5cc 0 22deg, #8d9ca6 22deg 45deg); transform: rotate(var(--giro, 0deg)); }
 .p-cartellino { position: absolute; left: 0; top: 0; width: 84px; padding: 3px 7px 6px; border: 2px solid var(--ink); border-radius: var(--r2); background: var(--carta); font: 800 .8rem/1.2 var(--testo); text-align: center; pointer-events: none; will-change: transform; }
 .p-cartellino i { display: block; height: 7px; border: 1.5px solid var(--ink); border-radius: 4px; background: linear-gradient(#e2703f 0 0) 0 / var(--v) 100% no-repeat #fff; }
-.p-mare[data-stato=attesa] .p-azione, .p-mare[data-stato=lancio] .p-azione { background: #5c6670; }
+.villaggio .p-mare:is([data-stato=attesa], [data-stato=lancio]):not([data-canna=spinning][data-stato=attesa]) .p-azione { background: #26313bb8; box-shadow: inset 0 0 0 4px #ffffff33; }
 .p-preso { position: absolute; inset: 0; display: flex; padding: 12px; overflow-y: auto; background: #26313baa; cursor: default; touch-action: pan-y; }
 .p-preso .p-scheda { margin: auto; }
 .p-scheda { width: 100%; max-width: 380px; padding: 16px; border: 2px solid var(--ink); border-radius: var(--r1); background: var(--carta); box-shadow: var(--ombra); text-align: center; }
@@ -500,12 +508,11 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 @media (max-width: 345px) { .z-box .r-borgo { padding: 1px 3px; font-size: .64rem; } .v-barra { gap: 5px; } .v-barra h1 { font-size: 1rem; } .v-barra small { font-size: .7rem; } .v-chicco { width: 38px; } .v-passaporto { padding: 0 8px; font-size: .8rem; } }
 
 /* Aiutini accesi prima del lancio (pesca.js) */
-.p-aiuti { position: absolute; top: 108px; left: 10px; display: flex; gap: 6px; }
+.p-aiuti { position: absolute; top: calc(var(--frase, 60px) + 58px); left: 10px; display: flex; justify-content: center; gap: 6px; }
 .p-aiuti[hidden] { display: none; }
-.p-aiuti button { position: relative; width: 46px; height: 46px; padding: 0; border: 2px solid var(--ink); border-radius: var(--r2); background: var(--carta); font-size: 1.2rem; cursor: pointer; touch-action: manipulation; }
-.p-aiuti i { font-style: normal; }
-.p-attrezzo { position: relative; display: grid; place-items: center; width: 38px; height: 46px; border-radius: var(--r3); background: #26313b99; font-size: 1.1rem; } /* si guarda soltanto: quanti pesci regge ancora */
-.p-aiuti b { position: absolute; right: -5px; bottom: -5px; min-width: 19px; padding: 1px 4px; border-radius: 10px; background: var(--ink); color: #fff; font: 700 .7rem/1.4 var(--testo); }
+.p-aiuti button { min-height: 46px; padding: 3px 4px; border: 2px solid var(--ink); border-radius: var(--r2); background: var(--carta); color: var(--ink); font: 700 .76rem/1.15 var(--testo); cursor: pointer; touch-action: manipulation; }
+.p-aiuti i { font-size: 1.2rem; font-style: normal; line-height: 1.2; }
+.p-esca { display: flex; flex: 1; align-items: center; justify-content: center; gap: 5px; } .p-finisce { flex-basis: 100%; margin: 0; padding: 4px 10px; border-radius: var(--r3); background: #26313bcc; color: #fff; font-size: .8rem; text-align: center; }
 .p-aiuti [aria-pressed=true] { background: var(--sole); box-shadow: 0 0 0 3px var(--here); }
 
 /* Banco del pesce (mercato.js) */
@@ -565,11 +572,10 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 
 /* Canne (tecniche.js) */
 .p-aiuti { flex-wrap: wrap; right: 10px; pointer-events: none; } .p-aiuti > * { pointer-events: auto; }
-.p-canne { display: flex; flex-basis: 100%; gap: 6px; }
-.p-canne [aria-pressed=true] { background: var(--here); box-shadow: none; }
+.p-canne { display: grid; flex-basis: 100%; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; } .p-canne button { display: grid; justify-items: center; } .p-canne + .p-esca { margin-top: 0; }
+.p-canne [aria-pressed=true] { background: var(--here); box-shadow: none; color: #fff; }
 .p-mare[data-canna] .p-freccia { display: none; }
 .p-mare[data-canna=spinning][data-stato=attesa] .p-comando { opacity: 1; }
-.villaggio .p-mare[data-canna=spinning][data-stato=attesa] .p-azione { left: 60%; width: 92px; min-width: 92px; height: 92px; padding: 0; border-radius: 50%; background: var(--here); box-shadow: none; font-size: .95rem; }
 .p-mare[data-canna=bolentino] .p-cartellino i { background: linear-gradient(#4c9a54 0 0) 0 / var(--v) 100% no-repeat #fff; } /* qui è la salute della lenza */
 .m-tua { color: #2f7038; font-size: .9rem; white-space: nowrap; }
 .p-mare[data-canna=bolentino]:not([data-stato=pronto], [data-stato=fuga], [data-stato=salpo], [data-stato=preso]) .p-luogo { display: none; } /* lì c'è il gozzo */
@@ -713,3 +719,9 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .s-premi table { width: 100%; border-collapse: collapse; font-weight: 800; } .s-premi :is(td, th) { padding: 1px 4px; border-bottom: 1px solid #26313b26; } .s-premi canvas { display: block; height: 24px; margin: auto; image-rendering: pixelated; } .s-premi p { margin: 6px 0 0; font-size: .84rem; line-height: 1.3; text-align: left; }
 @media (max-width: 345px) { .slot .p-testa { gap: 4px; } .slot .p-testa button { padding: 0 9px; font-size: .82rem; } .slot .p-testa h2 { font-size: 1rem; } .slot .p-testa :is([data-audio], .p-chiudi) { width: 40px; padding: 0; } }
 @media (max-height: 640px) { .s-gira { height: 60px; } .s-sicura { margin-top: 10px; } .s-cartello { padding: 12px; } .s-cartello li { margin: 5px 0; } }
+/* Pesce preso: la figura, il nome e il peso, poi il resto */
+.p-preso .p-scheda canvas { margin: -10px 0 -18px; } .p-preso .p-scheda h2 { font-size: 1.9rem; } .p-preso .p-peso { color: var(--here); font-size: 2rem; } .p-stazza { color: var(--here); font-weight: 800; }
+.p-segni { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 8px 0; } .p-preso .p-ancora { width: 100%; min-height: 52px; margin: 12px 0 0; background: var(--here); font-size: 1.1rem; } .p-preso .p-vedi { width: 100%; margin: 8px 0 0; }
+@media (max-height: 640px) { .p-mare { --sotto: calc(28px + env(safe-area-inset-bottom)); } .p-msg { top: 8px; } .p-msg b { font-size: 1.55rem; } .p-msg b.lunga { font-size: 1.25rem; } .p-msg span { margin-top: 3px; font-size: .92rem; } .p-luogo { top: calc(var(--frase, 50px) + 14px); } .p-aiuti { top: calc(var(--frase, 50px) + 44px); } .p-preso .p-ancora { position: sticky; bottom: 0; } }
+@media (max-width: 345px) { .p-luogo { padding: 4px 8px; font-size: .72rem; } .p-aiuti button { font-size: .68rem; } .p-mare { --tasto: calc(100% - 106px); } }
+@media (prefers-reduced-motion: reduce) { .p-msg b, .p-mare .p-azione { animation: none !important; } }

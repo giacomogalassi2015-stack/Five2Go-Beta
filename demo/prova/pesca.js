@@ -456,27 +456,42 @@ const Pesca = (() => {
         const onde = []; // cerchi sull'acqua: x, y, età
         const gocce = []; // schizzi: x, y, velocità e vita
 
+        // Frasi: "grande|piccola". Quella grande dice cosa fare o cosa succede, in poche parole. Poi la parola sul tasto e la nota sotto.
         const TESTI = {
-            pronto: [mio.consiglio, 'Tieni premuto'],
-            carica: ['Più è pieno, più lanci lontano!', 'Rilascia!'],
-            lancio: ['Vola…', '…'],
-            attesa: ['Aspetta il segnale ! e non toccare prima.', 'Aspetta…'],
-            abbocca: ['Ha abboccato! Tocca adesso!', 'Ferra!'],
-            cattura: ['Tieni premuto e scivola col dito ◀ ▶ dalla parte opposta al pesce!', ''],
+            pronto: [`Lancia la lenza|${mio.consiglio}`, 'Lancia', 'tieni premuto'],
+            carica: ['Più è pieno, più va lontano', 'Lascia'],
+            lancio: ['Vola…', ''],
+            attesa: ['Aspetta…|Tocca solo quando vedi il !', 'Aspetta'],
+            abbocca: ['Ha abboccato!', 'Tira!'],
+            cattura: ['Tieni premuto|Scivola col dito dalla parte opposta al pesce', ''],
             salpo: ['Eccolo!', ''],
-            fuga: ['', 'Riprova']
+            fuga: ['', 'Riprova', 'tieni premuto']
         };
         /** Le altre canne (tecniche.js) hanno parole loro. */
         const TESTI_CANNE = {
-            spinning: { pronto: ['Tieni premuto e mira col dito a un\'ombra.', 'Tieni premuto'], carica: ['Rilascia sopra un\'ombra!', 'Rilascia!'], attesa: ['Tocca quando il cerchio si chiude sull\'esca!', 'Tocca!'], cattura: ['Tocca veloce per recuperare!', ''] },
-            surf: { pronto: ['Due tocchi per lanciare: prima la forza, poi la mira.', 'Comincia'], carica: ['Tocca per la forza!', 'Forza!'], attesa: ['Canna piantata: aspetta la campanella.', 'Aspetta…'], abbocca: ['🔔 La campanella! Tocca adesso!', 'Ferra!'], cattura: ['L\'onda lo spinge a riva: tieni premuto!', ''] },
-            bolentino: { pronto: ['Tieni premuto per calare il piombo fino al banco di pesci.', 'Tieni premuto'], carica: ['Rilascia in mezzo al banco!', 'Rilascia!'], attesa: ['Sei nel banco: aspetta il segnale !', 'Aspetta…'], cattura: ['Tocca quando la lancetta è nel verde!', ''] }
+            spinning: { pronto: ['Scegli un\'ombra|Tieni premuto e mira col dito', 'Lancia', 'tieni premuto'], carica: ['Lascia sopra un\'ombra', 'Lascia'], attesa: ['Muovi l\'esca|Tocca quando il cerchio si chiude', 'Tocca'], cattura: ['Tocca veloce!', ''] },
+            surf: { pronto: ['Due tocchi per lanciare|Prima la forza, poi la mira', 'Comincia'], carica: ['Tocca per la forza', 'Forza'], attesa: ['Aspetta…|Tocca quando suona la campanella', 'Aspetta'], abbocca: ['La campanella!', 'Tira!'], cattura: ['Tieni premuto!|L\'onda lo spinge a riva', ''], fuga: ['', 'Riprova'] },
+            bolentino: { pronto: ['Cala il piombo|Fino al banco di pesci', 'Cala', 'tieni premuto'], carica: ['Lascia nel banco', 'Lascia'], attesa: ['Sei nel banco|Tocca solo quando vedi il !', 'Aspetta'], cattura: ['Tocca nel verde!', ''] }
         };
-        const ROTTA = { spinning: 'Crac! Quando scatta non si tocca.', surf: 'Crac! Quando l\'acqua torna al largo, lascia.', bolentino: 'Crac! Troppi colpi fuori tempo.' };
+        const ROTTA = { spinning: 'Lenza spezzata!|Quando scatta non si tocca.', surf: 'Lenza spezzata!|Quando l\'acqua torna al largo, lascia.', bolentino: 'Lenza spezzata!|Troppi colpi fuori tempo.' };
         let canna = PesciStore.leggi().canna, T = Tecniche[canna]; // T manca col galleggiante, che si gioca qui
         /** Ombre fra cui scegliere con lo spinning: sono pesci veri, già decisi. */
         const nuoveOmbre = () => { io.l = T.carica([0, 1, 2].map((i) => { const p = pesca(borgo, 0.25 + i * 0.33, clima.rari * (accesi.has('lustrino') ? AIUTI.lustrino.rari : 1), tempo, canna), gradito = Cielo.gradito(p, tempo); return { p, gradito, taglia: stazza(gradito) }; })); const l = Leggende.tenta(borgo, tempo, 1); if (l) Object.assign(io.l.ombre[2], { p: l, gradito: 0 }); };
         const stazza = (gradito) => stringi(Math.random() ** 2 + mio.stazza * Math.random() + gradito * 0.06 + (T ? 0.05 : 0)); // con il suo tempo escono i più grossi
+        /** Scrive la frase in alto. Senza "|" si divide da sola alla prima pausa, se è lunga. */
+        const dici = (testo) => {
+            if (io.detto === testo) return;
+            io.detto = testo;
+            const taglio = testo.length > 26 && testo.match(/^([^!.:…]{3,34}[!.:…])\s+(.+)$/), [grande, piccola] = testo.includes('|') ? testo.split('|') : taglio ? [taglio[1].replace(/[.:]$/, ''), taglio[2][0].toUpperCase() + taglio[2].slice(1)] : [testo];
+            msg.hidden = false;
+            msg.innerHTML = !testo ? '' : `<b${grande.length > 24 ? ' class="lunga"' : ''}>${e(grande)}</b>${piccola ? ` <span>${e(piccola)}</span>` : ''}`;
+            mare.style.setProperty('--frase', `${msg.offsetHeight}px`); // meteo e canne stanno sotto, anche se la frase va a capo
+        };
+        /** I consigli servono solo fino alla prima cattura con quella canna: ognuna si usa a modo suo. */
+        const PRATICA = 'five2go-pesca-pratica';
+        const pratica = () => { try { return JSON.parse(localStorage.getItem(PRATICA)) ?? []; } catch { return []; } };
+        const esperto = () => pratica().includes(canna) || (canna === 'galleggiante' && Object.keys(collezione()).length > 0);
+        const impara = () => { if (!pratica().includes(canna)) try { localStorage.setItem(PRATICA, JSON.stringify([...pratica(), canna])); } catch { /* li rivedrà */ } };
         const passa = (stato, testo) => {
             Object.assign(io, { stato, t: 0 });
             buio = Momento.buio();
@@ -484,9 +499,10 @@ const Pesca = (() => {
             mare.toggleAttribute('data-canna', Boolean(T));
             if (T) mare.dataset.canna = canna;
             if (canna === 'spinning' && ['pronto', 'fuga'].includes(stato)) nuoveOmbre();
-            if (stato === 'pronto') TESTI.pronto[0] = io.lanci % 2 ? mio.consiglio : dati.clima.cielo[tempo.cielo].consiglio;
-            const parole = T && !(stato === 'pronto' && io.lanci > 2) ? TESTI_CANNE[canna][stato] : null, [frase, comando] = parole ?? TESTI[stato] ?? ['', ''];
-            msg.textContent = testo ?? frase;
+            if (stato === 'pronto') TESTI.pronto[0] = `Lancia la lenza|${io.lanci % 2 ? mio.consiglio : dati.clima.cielo[tempo.cielo].consiglio}`;
+            const parole = T && !(stato === 'pronto' && io.lanci > 2) ? TESTI_CANNE[canna][stato] : null, [frase, comando, nota] = parole ?? TESTI[stato] ?? ['', ''];
+            // A chi ha già pescato restano solo le parole che servono: niente frase prima del lancio, niente spiegazioni sotto.
+            dici(testo ?? (!esperto() || stato === 'cattura' ? frase : stato === 'pronto' ? '' : frase.split('|')[0]));
             msg.hidden = stato === 'preso';
             msg.setAttribute('aria-live', stato === 'cattura' ? 'off' : 'polite'); // in lotta cambia di continuo
             delete mare.dataset.allarme;
@@ -494,9 +510,10 @@ const Pesca = (() => {
             if (['pronto', 'fuga'].includes(stato) && Leggende.adesso(borgo, tempo) && !collezione()[Leggende.adesso(borgo, tempo).id]) q('.p-luogo').innerHTML += '<br><b class="p-leggenda">✨ Qualcosa si muove al largo…</b>';
             q('.p-aiuti').hidden = !['pronto', 'fuga'].includes(stato);
             if (!q('.p-aiuti').hidden) mostraAiuti();
-            azione.innerHTML = stato === 'cattura' ? '<i class="p-rocchetto"></i>' : comando;
-            azione.setAttribute('aria-label', stato === 'cattura' ? T ? 'Mulinello: segui le indicazioni' : 'Mulinello: tieni premuto per recuperare, frecce destra e sinistra per inclinare la canna' : comando);
+            azione.innerHTML = stato === 'cattura' ? '<i class="p-rocchetto"></i>' : `<b>${comando}</b>${nota ? `<small>${nota}</small>` : ''}`;
+            azione.setAttribute('aria-label', stato === 'cattura' ? T ? 'Mulinello: segui le indicazioni' : 'Mulinello: tieni premuto per recuperare, frecce destra e sinistra per inclinare la canna' : [comando, nota].filter(Boolean).join(', '));
             azione.hidden = ['preso', 'salpo'].includes(stato);
+            q('.p-luogo').hidden = !['pronto', 'fuga'].includes(stato);
             mare.dataset.stato = stato;
         };
         /* ── Aiutini comprati al mercato: si accendono prima del lancio e valgono per quel lancio ── */
@@ -507,15 +524,17 @@ const Pesca = (() => {
         const mostraAiuti = () => {
             const { borsa, attrezzi, canne } = PesciStore.leggi();
             for (const id of accesi) if (!borsa[id]) accesi.delete(id);
-            q('.p-aiuti').innerHTML = (canne.length > 1 ? `<div class="p-canne">${canne.map((id) => `<button data-canna="${id}" aria-pressed="${id === canna}" aria-label="Canna: ${e(dati.canne[id].nome)}"><i aria-hidden="true">${dati.canne[id].icona}</i></button>`).join('')}</div>` : '') + Object.entries(AIUTI).filter(([id]) => borsa[id]).map(([id, x]) => `<button data-aiuto="${id}" aria-pressed="${accesi.has(id)}" aria-label="${e(x.nome)}, ne hai ${borsa[id]}. ${e(x.testo)}"><i aria-hidden="true">${x.icona}</i><b>${borsa[id]}</b></button>`).join('')
-                + Object.entries(dati.mercato.attrezzi).filter(([id]) => attrezzi[id].livello).map(([id, x]) => `<span class="p-attrezzo" role="img" aria-label="${e(x.livelli[attrezzi[id].livello - 1].nome)}, regge ancora ${attrezzi[id].resta} pesci"><i>${x.icona}</i><b>${attrezzi[id].resta}</b></span>`).join('');
+            const finiscono = Object.entries(dati.mercato.attrezzi).filter(([id]) => attrezzi[id].livello && attrezzi[id].resta <= 2);
+            q('.p-aiuti').innerHTML = (canne.length > 1 ? `<div class="p-canne" role="group" aria-label="Canna">${canne.map((id) => `<button data-canna="${id}" aria-pressed="${id === canna}"><i aria-hidden="true">${dati.canne[id].icona}</i>${e(dati.canne[id].nome)}</button>`).join('')}</div>` : '')
+                + Object.entries(AIUTI).filter(([id]) => borsa[id]).map(([id, x]) => `<button class="p-esca" data-aiuto="${id}" aria-pressed="${accesi.has(id)}"><i aria-hidden="true">${x.icona}</i>${e(x.nome)} <b>×${borsa[id]}</b></button>`).join('')
+                + (finiscono.length ? `<p class="p-finisce">🔧 Da cambiare presto: ${finiscono.map(([, x]) => e(x.nome.toLowerCase())).join(', ')}</p>` : '');
         };
         const cambiaCanna = (id) => {
             if (!['pronto', 'fuga'].includes(io.stato)) return;
             canna = PesciStore.impugna(id);
             T = Tecniche[canna];
             io.lanci = 0;
-            passa('pronto', `${dati.canne[canna].nome}. ${T ? TESTI_CANNE[canna].pronto[0] : mio.consiglio}`);
+            passa('pronto', esperto() ? '' : `${dati.canne[canna].nome}|${dati.canne[canna].testo}`);
             azione.focus({ preventScroll: true });
         };
         const usaAiuto = (id) => {
@@ -523,7 +542,7 @@ const Pesca = (() => {
             const acceso = !accesi.delete(id);
             if (acceso) accesi.add(id);
             if (id === 'lustrino' && canna === 'spinning') nuoveOmbre();
-            msg.textContent = `${AIUTI[id].nome}: ${acceso ? AIUTI[id].testo : 'resta nello zaino.'}`;
+            dici(`${AIUTI[id].nome}|${acceso ? AIUTI[id].testo : 'Resta nello zaino.'}`);
             mostraAiuti();
             azione.focus({ preventScroll: true });
         };
@@ -542,9 +561,9 @@ const Pesca = (() => {
                 io.colpo = false;
                 passa('carica');
             }
-            else if (io.stato === 'carica' && T?.premi) { suoni.abbocca(); lanciato(T.premi(io.l)); if (io.stato === 'carica') msg.textContent = 'Ora la mira: tocca al centro!'; }
+            else if (io.stato === 'carica' && T?.premi) { suoni.abbocca(); lanciato(T.premi(io.l)); if (io.stato === 'carica') { dici('Ora la mira|Tocca quando è al centro'); azione.innerHTML = '<b>Mira</b>'; }; }
             else if (io.stato === 'attesa' && canna === 'spinning') { /* il tocco muove l'esca: vedi avanza */ }
-            else if (io.stato === 'attesa') { passa('fuga', io.t < io.finta ? 'Troppo presto! Il pesce si è spaventato.' : 'Era solo un assaggio! Aspetta il segnale !'); suoni.perso(); }
+            else if (io.stato === 'attesa') { passa('fuga', io.t < io.finta ? 'Troppo presto!|Il pesce si è spaventato' : 'Era solo un assaggio|Aspetta di vedere il !'); suoni.perso(); }
             else if (io.stato === 'abbocca') aggancia();
         };
         const aggancia = () => {
@@ -576,7 +595,7 @@ const Pesca = (() => {
             io.lanci += 1;
             io.perfetto = perfetto;
             if (perfetto) Obiettivi.segna('lancio');
-            passa('lancio', perfetto ? (canna === 'spinning' ? 'Lancio perfetto! Sei proprio sopra di lui.' : 'Lancio perfetto! I pesci rari sono più vicini.') : undefined);
+            passa('lancio', perfetto ? (canna === 'spinning' ? 'Lancio perfetto!|Sei proprio sopra di lui' : 'Lancio perfetto!|I pesci rari sono più vicini') : undefined);
         };
         const ascolta = (chi, nome, f) => chi.addEventListener(nome, f, { signal: fine.signal });
         ascolta(mare, 'pointerdown', (ev) => {
@@ -644,6 +663,7 @@ const Pesca = (() => {
             const p = io.pesce, kg = p.pesoMin + (p.pesoMax - p.pesoMin) * io.taglia;
             suoni.preso();
             vibra([60, 40, 120]);
+            impara();
             const { nuovo, primato } = registra(p, kg, borgo);
             const livello = PesciStore.livelloCattura(p, io.taglia);
             const messo = PesciStore.aggiungi(PesciStore.crea({ specieId: p.id, livello, peso: Math.round(kg * 1000) / 1000, borgoCattura: borgo }));
@@ -654,7 +674,7 @@ const Pesca = (() => {
             conta();
             document.dispatchEvent(new CustomEvent('villaggio', { detail: ['pesca', p.nome] }));
             Obiettivi.segna('pesca', { specie: p.id, tipo: p.tipo, stelle: RARITA[p.rarita].stelle, taglia: io.taglia, kg, borgo, gradito: io.gradito });
-            carta.innerHTML = `<div class="p-scheda">${vinta ? '<b class="p-nuovo">🃏 Leggenda! La sua carta è nell\'album</b>' : nuovo ? '<b class="p-nuovo">Nuova specie!</b>' : primato ? '<b class="p-nuovo">Nuovo record!</b>' : ''}${figura(p, false, borgo)}<h2>${e(p.nome)}</h2><p>${badge(borgo)}</p><p>${stelle(p)} <span class="p-tipo">${e(p.tipo)}</span></p><p class="p-peso">${peso(kg)}${bestione(kg) ? ' <small>Che bestione!</small>' : io.taglia > 0.75 ? ' <small>Grosso per la sua specie</small>' : ''}</p>${io.gradito ? `<p class="p-ama">💛 È il suo momento: ${gusti(p, tempo)}</p>` : ''}<p>${e(p.nota)}</p><p class="p-dove">${messo.ok ? `Liv. ${livello} · ${messo.dove === 'squadra' ? '🎒 è in squadra!' : '📦 è nel deposito'}` : `Torna in mare. ${e(messo.motivo)}`}</p>${messo.primo ? '<p><b>Il tuo primo pesce!</b> Ora puoi sfidare gli allenatori: li trovi nelle Attrazioni.</p>' : ''}${consumati() ? `<p class="p-dove">🔧 ${e(consumati())}</p>` : ''}<button class="btn p-ancora">🎣 Pesca ancora</button><button class="btn alt p-vedi">Vedi la scheda</button></div>`;
+            carta.innerHTML = `<div class="p-scheda">${vinta ? '<b class="p-nuovo">🃏 Leggenda! La sua carta è nell\'album</b>' : nuovo ? '<b class="p-nuovo">Nuova specie!</b>' : primato ? '<b class="p-nuovo">Nuovo record!</b>' : ''}${figura(p, false, borgo)}<h2>${e(p.nome)}</h2><p class="p-peso">${peso(kg)}</p>${bestione(kg) ? '<p class="p-stazza">Che bestione!</p>' : io.taglia > 0.75 ? '<p class="p-stazza">Grosso per la sua specie</p>' : ''}<p class="p-segni">${stelle(p)}<span class="p-tipo">${e(p.tipo)}</span>${badge(borgo)}</p>${io.gradito ? `<p class="p-ama">💛 È il suo momento: ${gusti(p, tempo)}</p>` : ''}<p>${e(p.nota)}</p><p class="p-dove">${messo.ok ? `Liv. ${livello} · ${messo.dove === 'squadra' ? '🎒 è in squadra!' : '📦 è nel deposito'}` : `Torna in mare. ${e(messo.motivo)}`}</p>${messo.primo ? '<p><b>Il tuo primo pesce!</b> Ora puoi sfidare gli allenatori: li trovi nelle Attrazioni.</p>' : ''}${consumati() ? `<p class="p-dove">🔧 ${e(consumati())}</p>` : ''}<button class="btn p-ancora">🎣 Pesca ancora</button><button class="btn alt p-vedi">Vedi la scheda</button></div>`;
             riempiFigure(carta);
         };
         const mostraPreso = () => {
@@ -692,23 +712,23 @@ const Pesca = (() => {
                 io.finta = !inUso.attesa && Math.random() < (schivi < 0.9 ? 0.8 : 0.35) ? io.aspetta * fra(0.35, 0.75) : Infinity; // assaggio senza segnale
                 suoni.tuffo();
                 schizza(8);
-                passa('attesa', io.potenza > 0.9 ? 'Lancio perfetto! Aspetta il segnale !' : undefined);
+                passa('attesa', io.potenza > 0.9 ? 'Lancio perfetto!|Ora aspetta di vedere il !' : undefined);
             } else if (io.stato === 'attesa' && canna === 'spinning') {
                 const prima = io.m.colpi, r = T.seduci(io.m, io.colpo, s);
                 io.colpo = false;
-                if (io.m.colpi !== prima) { if (io.m.ultimo > 0) { suoni.abbocca(); vibra(20); schizza(4); } else suoni.mulinello(); msg.textContent = io.m.ultimo > 0 ? 'Bene! Ti segue…' : 'Fuori tempo: aspetta il cerchio.'; }
+                if (io.m.colpi !== prima) { if (io.m.ultimo > 0) { suoni.abbocca(); vibra(20); schizza(4); } else suoni.mulinello(); dici(io.m.ultimo > 0 ? 'Bene!|Ti segue…' : 'Fuori tempo|Aspetta che il cerchio si chiuda'); }
                 quadrante(io.m.interesse, 0.92, 1, io.m.interesse < 0.25 ? 'rosso' : io.m.interesse > 0.7 ? 'verde' : 'giallo');
-                if (r === 'morde') { vibra(80); schizza(12); aggancia(); } else if (r === 'via') { suoni.perso(); passa('fuga', 'Ha perso interesse: muovi l\'esca a tempo!'); }
+                if (r === 'morde') { vibra(80); schizza(12); aggancia(); } else if (r === 'via') { suoni.perso(); passa('fuga', 'Se n\'è andato|Muovi l\'esca a tempo'); }
             } else if (io.stato === 'attesa' && io.t > io.aspetta) { vibra(80); suoni.abbocca(); schizza(10); passa('abbocca'); }
-            else if (io.stato === 'abbocca' && io.t > Math.max(FINESTRA_MINIMA, RARITA[io.pesce.rarita].finestra * schivi) * (inUso.finestra ?? 1)) { suoni.perso(); passa('fuga', 'Troppo tardi: ha mangiato l\'esca ed è scappato.'); }
+            else if (io.stato === 'abbocca' && io.t > Math.max(FINESTRA_MINIMA, RARITA[io.pesce.rarita].finestra * schivi) * (inUso.finestra ?? 1)) { suoni.perso(); passa('fuga', 'Troppo tardi!|Ha mangiato l\'esca ed è scappato'); }
             else if (io.stato === 'cattura') lotta(s);
             else if (io.stato === 'salpo' && io.t > (fermo ? 0.2 : 1.05)) mostraPreso();
         };
         const schizza = (n) => { for (let i = 0; i < n && gocce.length < 60; i++) gocce.push([io.gx ?? 98, io.gy ?? 150, fra(-32, 32), fra(-64, -20), fra(0.35, 0.75)]); };
         const LATI = { '-1': 'sinistra', 1: 'destra' };
-        const FRASI = {
-            scatto: (d) => `Scappa a ${LATI[d.dir]}! Canna a ${LATI[-d.dir]}!`, affonda: () => 'Fuga verso il largo: tieni la canna contro!', risale: () => 'Sta per saltare…', salto: () => 'Salta! Lascia!',
-            trema: () => 'Testate! Non forzare.', finta: () => 'Si è fermato… occhio.', riposo: () => 'È stanco: recupera adesso!', ondeggia: () => 'Va di qua e di là: seguilo al contrario.', nuota: () => 'Tieni la lenza nel verde.'
+        const FRASI = { // in lotta la frase grande è sempre cosa fare
+            scatto: (d) => `Canna a ${LATI[-d.dir]}!|Scappa a ${LATI[d.dir]}`, affonda: () => 'Canna contro!|Fugge verso il largo', risale: () => 'Preparati…|Sta per saltare', salto: () => 'Lascia!|Sta saltando',
+            trema: () => 'Non forzare!|Dà testate', finta: () => 'Occhio…|Si è fermato', riposo: () => 'Recupera adesso!|È stanco', ondeggia: () => 'Seguilo al contrario|Va di qua e di là', nuota: () => 'Resta nel verde|Tieni premuto per recuperare'
         };
         const [ago, giusto, valore, comando, tag] = ['.ago', '.giusto', '.valore', '.p-comando', '.p-cartellino'].map(q);
         /** Arco intorno al mulinello: `v` da 0 a 1, `da` e `a` i limiti del tratto verde. */
@@ -726,15 +746,15 @@ const Pesca = (() => {
             const limite = d.tensione > 0.86, molle = d.molle > 0.4, f = FASI[d.fase];
             if (d.fase !== prima && f.strappo) { suoni.strappo(d.forza); vibra(Math.round(25 + 30 * d.forza)); schizza(Math.round(7 + 6 * d.forza)); io.scossa = 1; if (f.aria) onde.push([io.gx, io.gy, 0]); }
             if (prima === 'salto' && d.fase !== prima) { suoni.tuffo(); schizza(16); onde.push([io.gx, io.gy, 0]); }
-            const frase = limite ? 'Lenza al limite: lascia!' : molle ? 'Lenza molle: recupera!' : d.avviso === 'scogli' ? `Sfrega sugli scogli! Riportalo a ${LATI[d.x > 0 ? -1 : 1]}!` : d.avviso === 'sabbia' ? 'Si è insabbiato: tieni premuto!' : FRASI[d.fase](d);
+            const frase = limite ? 'Lascia!|La lenza si spezza' : molle ? 'Tieni premuto!|La lenza è molle' : d.avviso === 'scogli' ? `Riportalo a ${LATI[d.x > 0 ? -1 : 1]}!|Sfrega sugli scogli` : d.avviso === 'sabbia' ? 'Tieni premuto!|Si è insabbiato' : FRASI[d.fase](d);
             if (T) {
-                const dice = limite ? (canna === 'surf' ? 'Lenza al limite: lascia!' : 'Lenza al limite: fermo!') : molle ? (canna === 'surf' ? 'Lenza molle: tieni premuto!' : 'Lenza molle: tocca!') : T.frase(d);
-                if (msg.textContent !== dice) msg.textContent = dice;
-            } else if (d.fase !== prima || limite !== erano || molle !== io.molle || d.avviso !== io.avviso || (d.dir !== lato && f.gira)) msg.textContent = frase;
+                const dice = limite ? `${canna === 'surf' ? 'Lascia!' : 'Fermo!'}|La lenza si spezza` : molle ? `${canna === 'surf' ? 'Tieni premuto!' : 'Tocca!'}|La lenza è molle` : T.frase(d);
+                dici(dice);
+            } else if (d.fase !== prima || limite !== erano || molle !== io.molle || d.avviso !== io.avviso || (d.dir !== lato && f.gira) || limite || molle) dici(frase);
             if (d.avviso === 'scogli' && io.avviso !== 'scogli') { vibra(40); schizza(6); }
             io.molle = molle;
             io.avviso = d.avviso;
-            if (limite !== erano) mare.toggleAttribute('data-allarme', limite);
+            mare.toggleAttribute('data-allarme', limite);
             // Mulinello: gira avanti quando si recupera, all'indietro quando il pesce si porta via la lenza.
             const corre = (f.fuga ?? 0) > 0 && d.contro < 0.6;
             io.giro += s * (corre ? -900 : io.tenuto ? 620 : 0);
@@ -751,7 +771,7 @@ const Pesca = (() => {
             else if (d.esito) {
                 tag.hidden = true;
                 if (d.esito === 'spezzata') { suoni.spezzata(); vibra([90, 40, 90]); } else suoni.perso();
-                const come = { spezzata: ROTTA[canna] ?? 'Crac! La lenza si è spezzata: canna dalla parte opposta, e lascia quando tira.', slamato: 'Lenza troppo molle: si è slamato!', fuggito: 'Si è portato via tutta la lenza!' }[d.esito];
+                const come = { spezzata: ROTTA[canna] ?? 'Lenza spezzata!|Canna dalla parte opposta, e lascia quando tira.', slamato: 'Si è slamato!|La lenza era troppo molle.', fuggito: 'È scappato!|Si è portato via tutta la lenza.' }[d.esito];
                 passa('fuga', [bestione(io.pesce.pesoMin + (io.pesce.pesoMax - io.pesce.pesoMin) * io.taglia) ? `${come} Ed era enorme…` : come, consumati()].filter(Boolean).join(' '));
             }
         };

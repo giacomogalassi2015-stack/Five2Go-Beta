@@ -42,7 +42,7 @@ const Tecniche = (() => {
         },
         lascia(l) {
             const lontano = (o) => Math.hypot((o.x - l.x) * 0.9, o.d - l.d), o = [...l.ombre].sort((a, b) => lontano(a) - lontano(b))[0];
-            return lontano(o) < 0.17 ? { via: true, ombra: o, potenza: l.d, perfetto: lontano(o) < 0.06 } : { manca: 'Lì non c\'è nessuno: mira a un\'ombra!' };
+            return lontano(o) < 0.17 ? { via: true, ombra: o, potenza: l.d, perfetto: lontano(o) < 0.06 } : { manca: 'Lì non c\'è nessuno|Mira a un\'ombra' };
         },
         /* L'esca torna a riva: a ogni cerchio che si chiude un tocco. */
         esca: (o, aiuti, perfetto) => ({ t: 0, giro: 0, durata: 1.05 - 0.07 * (Pesca.RARITA[o.p.rarita].stelle - 1), interesse: perfetto ? 0.5 : 0.34, margine: 0.17 * (aiuti.finestra ?? 1), passo: aiuti.attesa ? 0.32 : 0.24, toccato: false, colpi: 0, ultimo: 0 }),
@@ -81,7 +81,7 @@ const Tecniche = (() => {
             d.canna = stringi(d.canna + stringi(-d.dir * 0.6 - d.canna, -4 * s, 4 * s), -1, 1);
             return verdetto(d, s, ['riposo', 'nuota'].includes(d.fase) ? 0.06 : -1, 1.3 - 0.1 * d.duro);
         },
-        frase: (d) => (d.avviso === 'bravo' ? 'Perfetto! È stordito.' : { scatto: 'Scatta! Fermo, non toccare!', finta: 'Occhio, sta per scattare…', risale: 'Sta per saltare…', salto: 'Tocca quando è in cima!' }[d.fase] ?? 'Tocca, tocca, tocca!')
+        frase: (d) => (d.avviso === 'bravo' ? 'Perfetto!|È stordito' : { scatto: 'Fermo!|Scatta: non toccare', finta: 'Occhio…|Sta per scattare', risale: 'Preparati…|Sta per saltare', salto: 'Tocca in cima!|Sta saltando' }[d.fase] ?? 'Tocca veloce!')
     };
 
     /* ── Surfcasting: due tocchi per lanciare (forza e mira), poi si recupera insieme alle onde ── */
@@ -92,7 +92,7 @@ const Tecniche = (() => {
         premi(l) {
             if (l.forza === null) { l.forza = l.v; l.t = 0; return null; }
             const fuori = Math.abs(l.v - 0.5) * 2;
-            return fuori > 0.75 ? { manca: 'Lancio storto: è finito negli scogli!' } : { via: true, potenza: stringi(l.forza * (1 - fuori * 0.45)), perfetto: l.forza > 0.88 && fuori < 0.22 };
+            return fuori > 0.75 ? { manca: 'Lancio storto!|È finito negli scogli' } : { via: true, potenza: stringi(l.forza * (1 - fuori * 0.45)), perfetto: l.forza > 0.88 && fuori < 0.22 };
         },
         nuova: (p, taglia, luogo, aiuti = {}) => passa(sfida(p, taglia, aiuti, { dist: 0.95, zona: [0.26, 0.8], onda: 'riva', mosso: (luogo.corrente ?? 0) * 0.12 + (luogo.risacca ?? 0) * 0.3 }), 'nuota', 1.9),
         avanza(d, { giu }, s) {
@@ -117,7 +117,7 @@ const Tecniche = (() => {
             d.zona = [0.26 / larga, Math.min(0.92, 0.8 * larga)];
             return verdetto(d, s, 0.14, 0.7 - 0.08 * d.duro);
         },
-        frase: (d) => (d.fase === 'scatto' ? 'Guizza via! Lascia!' : d.onda === 'largo' ? 'L\'acqua torna al largo: lascia!' : d.avviso === 'cambia' ? 'L\'onda finisce…' : 'L\'onda lo spinge a riva: tieni premuto!')
+        frase: (d) => (d.fase === 'scatto' ? 'Lascia!|Guizza via' : d.onda === 'largo' ? 'Lascia!|L\'acqua torna al largo' : d.avviso === 'cambia' ? 'Preparati…|L\'onda finisce' : 'Tieni premuto!|L\'onda lo spinge a riva')
     };
 
     /* ── Bolentino: si cala il piombo fino al banco, poi si alza la canna a tempo ── */
@@ -128,11 +128,11 @@ const Tecniche = (() => {
             l.prof = Math.min(1, l.prof + s * (0.24 + 0.2 * l.prof)); // scende sempre più in fretta
             l.banco += l.v * s;
             if (l.banco < 0.38 || l.banco > 0.88) { l.banco = stringi(l.banco, 0.38, 0.88); l.v = -l.v; }
-            return l.prof >= 1 ? { manca: 'Il piombo si è incagliato sul fondo!' } : null;
+            return l.prof >= 1 ? { manca: 'Piombo incagliato!|Lascia prima del fondo' } : null;
         },
         lascia(l) {
             const fuori = Math.abs(l.prof - l.banco);
-            return fuori < l.alto ? { via: true, potenza: 0.4 + 0.6 * l.prof, perfetto: fuori < 0.03 } : { manca: l.prof < l.banco ? 'Troppo in alto: i pesci sono più giù.' : 'Troppo giù: il banco era più in alto.' };
+            return fuori < l.alto ? { via: true, potenza: 0.4 + 0.6 * l.prof, perfetto: fuori < 0.03 } : { manca: l.prof < l.banco ? 'Troppo in alto|I pesci sono più giù' : 'Troppo giù|Il banco era più in alto' };
         },
         nuova: (p, taglia, luogo, aiuti = {}) => sfida(p, taglia, aiuti, { dist: 0.85, tensione: 0.1, ago: 0, fretta: 0.98 + 0.04 * (Pesca.RARITA[p.rarita].stelle - 1), centro: 0.6, largo: (0.32 - 0.035 * (Pesca.RARITA[p.rarita].stelle - 1)) * (aiuti.zona ?? 1), resta: 3, durata: 3, corrente: luogo.corrente ?? 0 }),
         avanza(d, { giu, colpo }, s) {
@@ -164,7 +164,7 @@ const Tecniche = (() => {
             d.dir = Math.cos(d.t * 1.7) < 0 ? -1 : 1;
             return verdetto(d, s, 0, 9);
         },
-        frase: (d) => (d.fase === 'affonda' ? 'Si butta giù: tieni premuto!' : d.fase === 'finta' ? 'Sta per scendere: preparati a tenere…' : d.avviso === 'su' ? 'Su! Bravo!' : d.avviso === 'tardi' ? 'Fuori tempo: la lenza soffre!' : 'Tocca quando la lancetta è nel verde!')
+        frase: (d) => (d.fase === 'affonda' ? 'Tieni premuto!|Si butta giù' : d.fase === 'finta' ? 'Preparati…|Sta per buttarsi giù' : d.avviso === 'su' ? 'Bravo!|Viene su' : d.avviso === 'tardi' ? 'Fuori tempo|La lenza soffre' : 'Tocca nel verde!')
     };
 
     return { spinning, surf, bolentino, stringi };
