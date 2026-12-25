@@ -689,3 +689,27 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .k-prezzo { display: block; color: #fff; padding: 5px 0 2px; font: 800 .95rem var(--testo); } .k-prezzo i, .k-grande .btn i { font-style: normal; font-size: .8em; }
 .k-album [aria-pressed=true] { outline: 3px solid var(--sole); outline-offset: 3px; } .k-prezzo .su { color: #9df0b0; } .k-prezzo .giu { color: #ffb3a3; }
 .k-esito { margin: 0; color: #fff; font-weight: 800; }
+
+/* Sala slot (slot.js): la macchinetta e il mare del bonus sono un disegno solo, sotto ci sono i comandi */
+.slot { background: #1b1430; color: #fff; }
+.slot .p-testa h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; color: #fff; font: 700 1.15rem/1.2 var(--titoli); text-overflow: ellipsis; white-space: nowrap; }
+.slot .p-testa [data-audio] { width: 44px; padding: 0; }
+.slot.pescata :is([data-premi], .m-monete, .s-plancia) { display: none; }
+.s-vetro { position: relative; flex: 1; min-height: 0; overflow: hidden; } .slot.pescata .s-vetro { touch-action: none; }
+.s-tela { position: absolute; inset: 0; width: 100%; height: 100%; }
+.s-plancia { flex: none; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(#8f2430, #5c1626); }
+.s-msg { min-height: 1.4em; margin: 0 0 6px; color: #ffe9c4; font-weight: 800; line-height: 1.4; text-align: center; } .s-msg[data-tono=buono] { color: #ffe15a; font-size: 1.15rem; line-height: 1.22; } .s-msg[data-tono=rosso] { color: #ffc4b8; }
+.s-comandi { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.s-puntata { display: flex; flex: 1; align-items: center; justify-content: space-between; max-width: 230px; padding: 5px; border: 2px solid var(--ink); border-radius: var(--r1); background: var(--carta); color: var(--ink); }
+.s-puntata p { margin: 0; font-weight: 800; line-height: 1.2; text-align: center; } .s-puntata small { display: block; font-size: .76rem; } .s-puntata b { font-size: 1.1rem; }
+.s-puntata button { width: 46px; height: 46px; padding: 0; border: 0; border-radius: var(--r2); background: var(--avorio); color: var(--ink); font: 800 1.4rem/1 var(--testo); cursor: pointer; } .s-puntata button:disabled { opacity: .3; }
+.s-gira { flex: none; width: 104px; height: 76px; border: 3px solid var(--ink); border-radius: 38px; background: linear-gradient(#ffe98a, #f0a92e); box-shadow: 0 5px 0 #7a4a0c; color: var(--ink); font: 800 1.3rem var(--testo); cursor: pointer; touch-action: manipulation; }
+.s-gira:active { transform: translateY(4px); box-shadow: 0 1px 0 #7a4a0c; } .s-gira:disabled { filter: saturate(.4); opacity: .75; }
+.s-sicura { position: relative; margin: 14px 0 0; padding: 4px 10px; overflow: hidden; border-radius: var(--r2); background: #0005; font-size: .84rem; font-weight: 700; text-align: center; } .s-sicura i { position: absolute; inset: 0 auto 0 0; width: var(--v); background: #ffb52e59; } .s-sicura span { position: relative; }
+.s-sopra { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; overflow-y: auto; }
+.s-cartello { width: 100%; max-width: 340px; padding: 16px; border: 2px solid var(--ink); border-radius: var(--r1); background: var(--carta); box-shadow: var(--ombra); color: var(--ink); text-align: center; }
+.s-cartello h3 { margin: 0 0 8px; font: 700 1.4rem/1.2 var(--titoli); } .s-cartello ul { margin: 0 0 6px; padding: 0; list-style: none; text-align: left; } .s-cartello li { margin: 8px 0; line-height: 1.35; } .s-cartello .btn { width: 100%; margin: 10px 0 0; }
+.s-totale { margin: 4px 0; font: 700 2.4rem/1.1 var(--titoli); }
+.s-premi table { width: 100%; border-collapse: collapse; font-weight: 800; } .s-premi :is(td, th) { padding: 1px 4px; border-bottom: 1px solid #26313b26; } .s-premi canvas { display: block; height: 24px; margin: auto; image-rendering: pixelated; } .s-premi p { margin: 6px 0 0; font-size: .84rem; line-height: 1.3; text-align: left; }
+@media (max-width: 345px) { .slot .p-testa { gap: 4px; } .slot .p-testa button { padding: 0 9px; font-size: .82rem; } .slot .p-testa h2 { font-size: 1rem; } .slot .p-testa :is([data-audio], .p-chiudi) { width: 40px; padding: 0; } }
+@media (max-height: 640px) { .s-gira { height: 60px; } .s-sicura { margin-top: 10px; } .s-cartello { padding: 12px; } .s-cartello li { margin: 5px 0; } }

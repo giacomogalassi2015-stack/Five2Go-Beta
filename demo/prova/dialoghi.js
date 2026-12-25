@@ -185,6 +185,7 @@ function battutaTreno(b) {
     const card = D.carte.find((c) => c.id === 'treno');
     return { volto: 'capostazione', testo: 'In carrozza! Il treno collega i cinque borghi, La Spezia e Levanto. Gli orari di oggi sono su Trenitalia.',
         scelte: [link('🕐', 'Orari e biglietti', treno.link, 'trenitalia.com'), card && { i: '🎫', t: 'Viaggi illimitati?', s: 'Card Treno', scheda: card.testi.it.title, vai: () => battutaCarta(card, () => battutaTreno(b), 'capostazione') },
+            { i: '🎰', t: 'Sala slot', s: 'Tira i rulli con le monete del gioco', gioco: true, slot: true },
             { i: '🚆', t: 'Sali a bordo!', s: 'Gioca in un altro borgo', gioco: true, vai: () => ({ volto: 'capostazione', testo: 'Tutti in carrozza! Dove scendi?', scelte: [...D.borghi.filter((x) => x.id !== b.id).map((x) => ({ i: SIMBOLI[x.id].icona, t: x.nome, viaggio: x.id })), torna(() => battutaTreno(b))] }) }, CIAO] };
 }
 
@@ -229,7 +230,7 @@ const bello = (f) => (f === f.toUpperCase() ? f.toLowerCase().replace(/(^|[\s.(]
 const genere = (s) => (s.gioco || s.carte || s.pesca || s.lotta || s.tornei || s.mercato || s.viaggio ? 'gioco' : s.ciao || s.i === '↩️' ? '' : 'guida');
 const GENERI = { gioco: ['🎮 Gioca', 'è un gioco'], guida: ['📖 Guida', 'informazioni vere'] };
 
-function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suTornei, suMercato, suCarte }) {
+function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suTornei, suMercato, suCarte, suSlot }) {
     let scelte = [], fumetti = [], n = 0, scrivi = 0, finito = true;
     const q = (s) => el.querySelector(s);
     const lento = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -289,7 +290,7 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suTo
         const s = scelte[target.closest('[data-n]')?.dataset.n];
         if (s) {
             if (s.scheda) suScheda(s.scheda);
-            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else if (s.viaggio) suViaggio(s.viaggio); else if (s.carte) suCarte(); else if (s.pesca) suPesca(); else if (s.lotta) suLotta(); else if (s.tornei) suTornei(); else if (s.mercato) suMercato(s.mercato); else mostra(s.vai());
+            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else if (s.viaggio) suViaggio(s.viaggio); else if (s.carte) suCarte(); else if (s.slot) suSlot(); else if (s.pesca) suPesca(); else if (s.lotta) suLotta(); else if (s.tornei) suTornei(); else if (s.mercato) suMercato(s.mercato); else mostra(s.vai());
         } else if (target.closest('.d-fumetto, .d-avanti')) avanti();
     };
     el.addEventListener('close', () => { clearInterval(scrivi); el.innerHTML = ''; });

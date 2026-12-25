@@ -345,12 +345,13 @@ const Pesca = (() => {
             o.start(t); o.stop(t + durata);
         };
         return {
-            bustina() { fruscio(0.42, { da: 1400, a: 3200, volume: 0.045, grani: 70 }); },
-            carta() { fruscio(0.13, { da: 900, a: 2200, volume: 0.035 }); },
-            brilla() { [784, 988, 1175].forEach((hz, i) => campanella(hz, 0.5, 0.016, 0.12 + i * 0.09)); },
-            monete() { campanella(1319, 0.12, 0.014); campanella(1760, 0.28, 0.014, 0.07); },
+            nota, campanella, spruzzo, // per chi si compone i suoni da sé (slot.js)
+            bustina() { fruscio(0.42, { da: 1400, a: 3200, volume: 0.09, grani: 70 }); },
+            carta() { fruscio(0.13, { da: 900, a: 2200, volume: 0.08 }); },
+            brilla() { [784, 988, 1175].forEach((hz, i) => campanella(hz, 0.5, 0.024, 0.12 + i * 0.09)); },
+            monete() { campanella(1319, 0.12, 0.028); campanella(1760, 0.28, 0.028, 0.07); },
             /** I browser fanno partire l'audio solo dopo un tocco. */
-            sveglia() { try { ctx ??= new (window.AudioContext ?? window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch { /* niente audio */ } },
+            sveglia() { try { ctx ??= new (window.AudioContext ?? window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume().catch(() => {}); } catch { /* niente audio */ } },
             dormi() { ctx?.suspend?.().catch(() => {}); },
             get muto() { return muto; },
             cambia() { muto = !muto; try { localStorage.setItem(MUTO, muto ? '1' : '0'); } catch { /* vale solo per ora */ } },

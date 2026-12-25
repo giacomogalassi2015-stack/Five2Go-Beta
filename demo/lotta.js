@@ -124,7 +124,7 @@ const Lotta = (() => {
                     <li><i>⛓️</i><span><b>Catena:</b> alterna mosse diverse e ogni colpo fa più male. Se ripeti sempre la stessa, impara a schivarla.</span></li>
                     <li><i>🌟</i><span><b>Onda grande:</b> riempi la barra dorata giocando bene. Contro la sua, cerca la quota libera!</span></li>
                     <li><i>💨</i><span>Ogni mossa costa <b>fiato</b>. A casa sua, dove fa le bollicine, il pesce lo riprende prima.</span></li>
-                    <li><i>🪢</i><span>Colpi insieme? <b>Tiro alla fune</b>: tocca più in fretta che puoi!</span></li></ul></details>${Pesca.ciclo()}`);
+                    <li><i>🪢</i><span>Colpi insieme? <b>Tiro alla fune</b>: tocca in fretta! Il pesce più forte tira di più.</span></li></ul></details>${Pesca.ciclo()}`);
         };
 
         const tempo = () => { const g = dati.giornate[giornata]; return `<p class="l-giornata"><i aria-hidden="true">${g.icona}</i><span><b>${e(g.nome)}</b> ${e(g.testo)}</span></p>`; };
@@ -257,7 +257,7 @@ const Lotta = (() => {
             effetto: (v) => { fluttua(v.chi, PAROLE[v.effetto][0], v.chi === 'lui' ? 'buono' : ''); dici(`${nome(v.chi)} ${PAROLE[v.effetto][1]}.`); },
             cura: (v) => { fluttua(v.chi, `+${v.quanto}`, 'cura'); suoni.abbocca(); },
             interrotto: (v) => fluttua(v.chi, 'Interrotto!', 'rosso'),
-            presa: () => { dici('Si sono azzannati! Tocca, tocca, tocca!', 'rosso'); suoni.strappo(1.5); vibra(80); vista.scossa = 1; },
+            presa: (v) => { dici(v.rapporto > 1.2 ? 'Il tuo è più forte: tocca!' : v.rapporto < 0.83 ? 'È più forte lui: tocca velocissimo!' : 'Forze pari: tocca, tocca, tocca!', v.rapporto > 1.2 ? 'buono' : 'rosso'); suoni.strappo(1.5); vibra(80); vista.scossa = 1; },
             strappo: (v) => dici(v.chi === 'io' ? 'Hai vinto il tiro alla fune!' : 'Ha tirato più forte lui…', v.chi === 'io' ? 'buono' : 'rosso'),
             mareArriva: corrente,
             mare: (v) => { corrente(); dici(CORRENTI[v.tipo].testo); suoni.tuffo(); },
@@ -557,7 +557,7 @@ const Lotta = (() => {
             const fune = q('.l-fune');
             fune.hidden = !l.presa;
             if (l.presa) fune.classList.toggle('giu', qui === 0); // mai sopra i pesci
-            if (l.presa) fune.style.setProperty('--v', `${50 - l.presa.forza * 50}%`);
+            if (l.presa) fune.style.setProperty('--v', `${50 + l.presa.forza * 50}%`);
         };
         let prima = performance.now();
         requestAnimationFrame(function ciclo(ora) {

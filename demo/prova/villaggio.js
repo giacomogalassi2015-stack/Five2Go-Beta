@@ -352,7 +352,7 @@ function vistaVillaggio(b) {
     const orologio = setInterval(() => (gioco.isConnected ? luce() : clearInterval(orologio)), 60000);
 
     /* ── Dialogo con chi sta nel luogo; il pannello resta per borghi, passaporto e tabelloni ── */
-    const occupato = () => foglio.open || dialogo.open || Boolean(Pesca.partita) || Squadra.aperta || Lotta.aperta || Tornei.aperto || Mercato.aperto || Carte.aperto;
+    const occupato = () => foglio.open || dialogo.open || Boolean(Pesca.partita) || Squadra.aperta || Lotta.aperta || Tornei.aperto || Mercato.aperto || Carte.aperto || Slot.aperto;
     /** In treno verso un altro borgo. */
     const parti = (id) => {
         dialogo.close();
@@ -363,7 +363,7 @@ function vistaVillaggio(b) {
     };
     /** Finestre a tutto schermo: dove aprirle e cosa fare quando si chiudono. */
     const sopra = { dove: app.querySelector('.villaggio'), chiusa: () => { if (gioco.isConnected) chiuso(); } };
-    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome), suViaggio: parti, suLotta: () => { dialogo.close(); Lotta.apri(b.id, { ...sopra, suSpiaggia: () => vaiAlPunto(punti.find((p) => p.id === 'spiaggia')) }); }, suTornei: () => { dialogo.close(); Tornei.apri(b.id, { ...sopra, suSpiaggia: () => vaiAlPunto(punti.find((p) => p.id === 'spiaggia')) }); }, suPesca: () => { dialogo.close(); Pesca.apri(b.id, sopra); }, suCarte: () => { dialogo.close(); Carte.apri(sopra); }, suMercato: (scheda) => { dialogo.close(); Mercato.apri(scheda, sopra); } });
+    const { mostra: parlaCon } = creaDialogo(dialogo, { suFoglio: (html) => mostraFoglio(html), suScheda: (nome) => racconta('scheda', nome), suViaggio: parti, suLotta: () => { dialogo.close(); Lotta.apri(b.id, { ...sopra, suSpiaggia: () => vaiAlPunto(punti.find((p) => p.id === 'spiaggia')) }); }, suTornei: () => { dialogo.close(); Tornei.apri(b.id, { ...sopra, suSpiaggia: () => vaiAlPunto(punti.find((p) => p.id === 'spiaggia')) }); }, suPesca: () => { dialogo.close(); Pesca.apri(b.id, sopra); }, suCarte: () => { dialogo.close(); Carte.apri(sopra); }, suSlot: () => { dialogo.close(); Slot.apri(sopra); }, suMercato: (scheda) => { dialogo.close(); Mercato.apri(scheda, sopra); } });
     const mostraFoglio = (html) => {
         foglio.innerHTML = `<div class="f-corpo"><button class="f-chiudi" aria-label="Chiudi">✕</button>${html}</div>`;
         if (!foglio.open) foglio.showModal();

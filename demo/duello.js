@@ -31,10 +31,11 @@ const Duello = (() => {
 
     /* ── Pesci ── */
     const libero = { stato: 'libero', resta: 0, mossa: null, parata: 0, ripara: 0 };
-    const combattente = ({ uid, specieId, livello, borgoCattura, talenti = [] }) => {
+    const combattente = ({ uid, specieId, livello, borgoCattura, talenti = [], peso }) => {
         const specie = PesciStore.specie(specieId), { ps, ...forza } = PesciStore.statistiche(specie, livello);
         const casa = specie.casa ?? dati.mare.casa[specie.tipo];
-        return { uid, specie, livello, talenti, regione: borgoCattura, ps, psMax: ps, forza, casa, y: casa, vuole: casa, fiato: FIATO, usi: {}, effetti: {}, veleno: null, ...libero };
+        const taglia = peso ? stringi((peso - specie.pesoMin) / (specie.pesoMax - specie.pesoMin)) : 0.5; // quanto è grosso per la sua specie
+        return { uid, specie, livello, talenti, taglia, regione: borgoCattura, ps, psMax: ps, forza, casa, y: casa, vuole: casa, fiato: FIATO, usi: {}, effetti: {}, veleno: null, ...libero };
     };
     /** Pesci dell'allenatore: tipici del borgo, al livello del caposquadra o quasi, mai più di quanti ne ha il giocatore. Se sono cresciuti, sono già evoluti. */
     const squadraRivale = (borgo, livelloCapo, quantiMiei, { rnd = Math.random, esatti = false } = {}) => {
@@ -188,7 +189,11 @@ const Duello = (() => {
         d.eventi.push({ che: 'parata', chi });
         return true;
     };
-    /** Tiro alla fune: ogni tocco è uno strattone. */
+    /** Forza nel corpo a corpo: attacco, poi stazza (difesa e grandezza dell'esemplare) e un po' il fiato rimasto. */
+    const forza = (c) => (c.forza.att * effetto(c, 'att') + c.forza.dif * effetto(c, 'dif') / 2) * (0.9 + 0.2 * c.taglia) * (0.8 + 0.2 * stringi(c.fiato / 60));
+    /** Quante volte il mio è più forte del suo, entro limiti in cui le dita contano ancora. */
+    const confronto = (d) => stringi(forza(attivo(d, 'io')) / forza(attivo(d, 'lui')), 0.4, 2.5);
+    /** Tiro alla fune: ogni tocco è uno strattone, tanto più lungo quanto più il pesce è forte. */
     const tira = (d) => { if (d.presa) { d.presa.forza += 0.1 * d.presa.mio; d.presa.tocchi += 1; } };
     const cambia = (d, i) => {
         if (i === d.io || !(d.miei[i]?.ps > 0) || d.esito || (!d.cambio && (d.attesaCambio > 0 || d.presa || attivo(d, 'io').stato !== 'libero'))) return false;
@@ -232,9 +237,11 @@ const Duello = (() => {
         // Si lanciano tutti e due alla stessa quota: si azzannano.
         if (a.mossa?.potenza && !m.onda && !a.mossa.onda && lontano < 0.55 && (a.stato === 'scatto' || (a.stato === 'carica' && a.resta < 0.2))) {
             const mia = attivo(d, 'io'), sua = attivo(d, 'lui');
-            d.presa = { forza: 0, resta: 3.2, tocchi: 0, mio: stringi(Math.sqrt(mia.forza.att / sua.forza.att) * (0.8 + 0.2 * stringi(mia.fiato / 60)), 0.75, 1.35), suo: 0.3 + stringi(sua.livello / 100) * 0.22, mosse: { io: mia.mossa, lui: sua.mossa } };
+            // Chi è più forte parte in vantaggio, tira più lungo e subisce meno: a forze pari decidono le dita.
+            const f = confronto(d);
+            d.presa = { forza: Math.log2(f) * 0.3, resta: 3.2, tocchi: 0, rapporto: f, mio: Math.sqrt(f), suo: (0.3 + stringi(sua.livello / 100) * 0.22) / Math.sqrt(f), mosse: { io: mia.mossa, lui: sua.mossa } };
             for (const c of [mia, sua]) Object.assign(c, { stato: 'presa', resta: 0, mossa: null });
-            d.eventi.push({ che: 'presa' });
+            d.eventi.push({ che: 'presa', rapporto: f });
             return;
         }
         rientra(da, 0.4);
@@ -270,7 +277,7 @@ const Duello = (() => {
         gonfia(d, vince, 12);
         if (vince === 'io') d.conta.finale = false;
         d.eventi.push({ che: 'strappo', chi: vince });
-        ferisci(d, perde, x.quanto * 1.2, x);
+        ferisci(d, perde, x.quanto * 1.2 * stringi(Math.sqrt(vince === 'io' ? p.rapporto : 1 / p.rapporto), 0.75, 1.4), x);
     };
 
     /* ── Il mare ── */
