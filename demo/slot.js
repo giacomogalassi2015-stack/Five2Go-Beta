@@ -1,14 +1,17 @@
 'use strict';
 /* Sala slot, alla Stazione: Slot.apri(). Solo monete di gioco: non si comprano e non valgono soldi veri.
-   Prima macchinetta, "La Pescata d'Oro": 5 rulli, 3 righe, 10 linee da sinistra a destra. La perla vale qualsiasi pesce.
-   Tre ami d'oro (o la pescata sicura, dopo GARANZIA giri) aprono il bonus, "La Grande Pescata": si guida l'amo col dito,
-   giù fra le meduse fino al forziere e poi su, a prendere più pesci possibile. Lì conta la bravura.
+   5 rulli, 3 righe, 10 linee da sinistra a destra. La perla vale qualsiasi pesce. Si gioca in cinque mari (mari.js), che si
+   aprono facendo miglia: ognuno ha la sua regola sui rulli e il suo bonus, che parte con tre ami d'oro o dopo GARANZIA giri.
+   Il primo bonus, "La Grande Pescata", sta qui; gli altri in mari-scene.js, tranne la burrasca che usa gli stessi rulli.
    Il risultato di un giro è deciso e pagato subito, prima che i rulli si fermino: chi chiude a metà non perde niente.
    In alto le regole (si provano da node con Slot.motore), sotto lo schermo. */
 const Slot = (() => {
     /* ── Regole dei rulli ── */
     // Premi per 3, 4 e 5 uguali, in volte la puntata. Sono tutti multipli di 0,2: con puntate da 5 in su le monete restano intere.
     const PREMI = { acciuga: [0.2, 1, 3], triglia: [0.4, 1, 4], tordo: [0.4, 1.2, 5], orata: [0.6, 2, 8], murena: [1, 3, 12], scorfano: [1.6, 6, 25], 'luna-piena': [3, 15, 60] };
+    // Negli altri mari la regola in più fa vincere più spesso: i premi di linea sono un po' più bassi e alla fine si torna pari.
+    const PREMI_LARGO = { acciuga: [0.2, 0.6, 2], triglia: [0.2, 0.8, 3], tordo: [0.4, 1, 4], orata: [0.4, 1.6, 6], murena: [0.8, 2.4, 10], scorfano: [1.2, 5, 20], 'luna-piena': [2, 12, 50] };
+    const premiDi = (mare) => (mare === 'riomaggiore' ? PREMI : PREMI_LARGO);
     const JOLLY = 'perla', AMO = 'amo';
     // Quante volte c'è ogni simbolo su ciascun rullo: la perla solo su quelli in mezzo.
     const QUANTI = { acciuga: [9, 8, 8, 8, 9], triglia: [8, 8, 7, 8, 8], tordo: [7, 6, 7, 6, 7], orata: [6, 6, 5, 6, 6], murena: [5, 4, 5, 4, 5], scorfano: [3, 3, 3, 3, 3], 'luna-piena': [2, 2, 2, 2, 2], perla: [0, 3, 3, 3, 0], amo: [2, 2, 2, 2, 2] };
@@ -26,17 +29,34 @@ const Slot = (() => {
     });
     const simbolo = (r, pos) => RULLI[r][((pos % RULLI[r].length) + RULLI[r].length) % RULLI[r].length];
     /** Vincite di una finestra: [{ linea, simbolo, quanti, volte }]. */
-    const controlla = (griglia) => LINEE.flatMap((righe, linea) => {
+    const controlla = (griglia, premi = PREMI) => LINEE.flatMap((righe, linea) => {
         const fila = righe.map((y, r) => griglia[r][y]), primo = fila[0];
         if (!PREMI[primo]) return [];
         let quanti = 1;
         while (quanti < 5 && (fila[quanti] === primo || fila[quanti] === JOLLY)) quanti++;
-        return quanti < 3 ? [] : [{ linea, simbolo: primo, quanti, volte: PREMI[primo][quanti - 3] }];
+        return quanti < 3 ? [] : [{ linea, simbolo: primo, quanti, volte: premi[primo][quanti - 3] }];
     });
-    const estrai = (rnd = Math.random) => {
+    const TRIDENTE = 0.12, ONDE = [1, 2, 3, 5]; // quante volte batte il Gigante, quanto vale ogni onda di fila
+    /** Un giro nel mare scelto. `passi` è quello che si vede, uno dopo l'altro: [{ griglia, vincite, per, che }]. */
+    const estrai = (rnd = Math.random, mare = 'riomaggiore') => {
         const fermi = RULLI.map((x) => Math.floor(rnd() * x.length)), griglia = fermi.map((f, r) => [0, 1, 2].map((y) => simbolo(r, f + y)));
-        const vincite = controlla(griglia);
-        return { fermi, griglia, vincite, volte: vincite.reduce((n, v) => n + Math.round(v.volte * 5), 0) / 5, ami: griglia.flat().filter((s) => s === AMO).length };
+        const ami = griglia.flat().filter((s) => s === AMO).length, passi = [];
+        const passo = (g, per = 1, che = '') => { const vincite = controlla(g, premiDi(mare)).map((v) => ({ ...v, volte: Mari.quinti(v.volte * per * (mare === 'manarola' && LINEE[v.linea].slice(0, v.quanti).some((y, r) => g[r][y] === JOLLY) ? 2 : 1)) })); passi.push({ griglia: g, vincite, per, che }); return vincite; };
+        let g = griglia, che = '';
+        if (mare === 'vernazza' && g[2].includes(JOLLY)) { g = g.map((col, r) => (r === 2 ? col.map((s) => (s === AMO ? s : JOLLY)) : col)); che = 'perle'; }
+        if (mare === 'monterosso' && rnd() < TRIDENTE) {
+            const dove = []; for (let r = 1; r < 5; r++) for (let y = 0; y < 3; y++) if (g[r][y] !== AMO && g[r][y] !== JOLLY) dove.push([r, y]);
+            g = g.map((col) => [...col]); che = 'tridente';
+            for (let n = 3; n > 0 && dove.length; n--) { const [[r, y]] = dove.splice(Math.floor(rnd() * dove.length), 1); g[r][y] = JOLLY; }
+        }
+        let vincite = passo(g, 1, che);
+        if (mare === 'corniglia') for (let n = 1; vincite.length && n < 12; n++) {
+            const via = new Set(vincite.flatMap((v) => LINEE[v.linea].slice(0, v.quanti).map((y, r) => `${r},${y}`)));
+            g = g.map((col, r) => { const resta = col.filter((_, y) => !via.has(`${r},${y}`)); while (resta.length < 3) { const s = RULLI[r][Math.floor(rnd() * RULLI[r].length)]; if (s !== AMO) resta.unshift(s); } return resta; });
+            vincite = passo(g, ONDE[Math.min(n, 3)], 'onda');
+        }
+        const tutte = passi.flatMap((x) => x.vincite);
+        return { fermi, griglia, passi, vincite: tutte, volte: tutte.reduce((n, v) => n + Math.round(v.volte * 5), 0) / 5, ami };
     };
 
     /* ── Regole della Grande Pescata: niente schermo, misure in unità (la scena è larga 240) ── */
@@ -85,6 +105,15 @@ const Slot = (() => {
     const SCURO = '#2b1f33', MEMORIA = 'five2go-slot';
     // Fondo della casella: dice a colpo d'occhio quanto vale il simbolo.
     const CASELLE = { acciuga: ['#cfe9f2', '#9fcfe0'], triglia: ['#cfe9f2', '#9fcfe0'], tordo: ['#cdeccb', '#96cf9c'], orata: ['#cdeccb', '#96cf9c'], murena: ['#e2d3f7', '#b79be0'], scorfano: ['#ffd9b0', '#f2a65e'], 'luna-piena': ['#ffe98a', '#f0b429'], perla: ['#ffd3e6', '#f08cb8'], amo: ['#2f5f9a', '#142c5c'] };
+    // Ogni mare ha la sua luce: tinta sul panorama, colori del mobile, acqua e colore delle lampadine.
+    const TEMI = {
+        riomaggiore: { tinta: ['#ff9d6b', '#ffc28a', '#ffe0b0'], mobile: ['#d8463c', '#8f2430', '#5c1626'], acqua: ['#2f8fae', '#14506e'], lume: '255,214,110' },
+        manarola: { tinta: ['#1d2a66', '#34408a', '#5a5aa0'], mobile: ['#3a4fa8', '#1f2a6b', '#141a48'], acqua: ['#24478c', '#0d1c4a'], lume: '150,215,255' },
+        corniglia: { tinta: ['#f4ffe0', '#eaffd8', '#fff3cc'], mobile: ['#4f9a48', '#2a6438', '#184226'], acqua: ['#3fb0a8', '#17706e'], lume: '225,255,130' },
+        vernazza: { tinta: ['#4a5670', '#66738c', '#8a93a4'], mobile: ['#54708c', '#2b3e58', '#19263a'], acqua: ['#3d6a80', '#16303f'], lume: '190,225,255' },
+        monterosso: { tinta: ['#ffffff', '#fffdf0', '#fff0c8'], mobile: ['#1fa3b0', '#0f6480', '#0a3f58'], acqua: ['#35b8cc', '#12769a'], lume: '255,236,140' }
+    };
+    const FESTE = [[50, 'Leggendaria!'], [25, "Rete d'oro!"], [10, 'Che pescata!']]; // da quante volte la puntata si fa festa grande
     let aperto = false, partita = null; // partita: per le prove
 
     /** Puntata, giri omaggio del giorno, attesa del bonus e una pescata eventualmente rimasta da giocare. */
@@ -92,13 +121,14 @@ const Slot = (() => {
         let x = {};
         try { x = JSON.parse(localStorage.getItem(MEMORIA)) ?? {}; } catch { /* memoria vuota o rovinata: si riparte */ }
         const n = (v, max) => stringi(Math.floor(Number(v)) || 0, 0, max), oggi = Tornei.motore.oggiQui();
-        return { puntata: PUNTATE.includes(x.puntata) ? x.puntata : PUNTATE[0], giorno: oggi, omaggi: x.giorno === oggi ? n(x.omaggi, OMAGGI) : OMAGGI, attesa: n(x.attesa, GARANZIA - 1), somma: n(x.somma, GARANZIA * PUNTATE.at(-1)), bonus: PUNTATE.includes(x.bonus) ? x.bonus : 0, record: n(x.record, 999999) };
+        return { puntata: PUNTATE.includes(x.puntata) ? x.puntata : PUNTATE[0], giorno: oggi, mare: Mari.MARI.slice(0, Mari.quanti(n(x.miglia, 999999))).find((m) => m.id === x.mare)?.id ?? 'riomaggiore', miglia: n(x.miglia, 999999), tipo: Mari.BONUS[x.tipo] ? x.tipo : 'pescata', omaggi: x.giorno === oggi ? n(x.omaggi, OMAGGI) : OMAGGI, attesa: n(x.attesa, GARANZIA - 1), somma: n(x.somma, GARANZIA * PUNTATE.at(-1)), bonus: PUNTATE.includes(x.bonus) ? x.bonus : 0, record: n(x.record, 999999) };
     };
     const salva = (x) => { try { localStorage.setItem(MEMORIA, JSON.stringify(x)); } catch { /* vale solo per ora */ } };
 
+    const mareDi = (id) => Mari.MARI.find((m) => m.id === id);
     /** Paga e incassa il giro in un colpo solo. */
     const gioca = (rnd = Math.random) => {
-        const s = leggi(), omaggio = s.omaggi > 0, puntata = omaggio ? PUNTATE[0] : s.puntata, g = estrai(rnd);
+        const s = leggi(), omaggio = s.omaggi > 0, puntata = omaggio ? PUNTATE[0] : s.puntata, g = estrai(rnd, s.mare);
         const vinte = Math.round(g.volte * puntata);
         const r = PesciStore.cambia((a) => {
             if (!omaggio && a.monete < puntata) return { ok: false, motivo: `Ti mancano ${puntata - a.monete} monete: vendi un pesce!` };
@@ -111,15 +141,18 @@ const Slot = (() => {
         const naturale = g.ami >= 3, bonus = naturale || s.attesa >= GARANZIA;
         // La pescata sicura vale la puntata media dei giri fatti per arrivarci, arrotondata per difetto a una di quelle possibili.
         if (bonus) { s.bonus = naturale ? puntata : PUNTATE.findLast((x) => x <= s.somma / s.attesa) ?? PUNTATE[0]; s.attesa = 0; s.somma = 0; }
+        if (bonus) s.tipo = mareDi(s.mare).bonus;
+        const prima = Mari.quanti(s.miglia), lunga = Math.max(0, ...g.vincite.map((v) => v.quanti));
+        s.miglia += Mari.MIGLIA.giro + (lunga === 5 ? Mari.MIGLIA.cinque : lunga === 4 ? Mari.MIGLIA.quattro : 0) + (bonus ? Mari.MIGLIA.bonus : 0);
         salva(s);
-        return { ok: true, ...g, omaggio, puntata, vinte, bonus, naturale };
+        return { ok: true, ...g, mare: s.mare, omaggio, puntata, vinte, bonus, naturale, aperto: Mari.quanti(s.miglia) > prima ? Mari.MARI[Mari.quanti(s.miglia) - 1].id : '' };
     };
     /** Fine della pescata: le monete entrano una volta sola, anche se si chiude a metà. */
     const incassa = (p) => {
         const s = leggi();
         if (!s.bonus) return 0;
         const monete = Math.round(p.volte * s.bonus);
-        s.bonus = 0; s.record = Math.max(s.record, monete);
+        s.bonus = 0; if (s.tipo === 'pescata') s.record = Math.max(s.record, monete);
         salva(s);
         PesciStore.premia({ monete });
         return monete;
@@ -187,11 +220,12 @@ const Slot = (() => {
         if (!el.open) return;
         const { suoni, vibra } = Pesca, fermo = matchMedia('(prefers-reduced-motion: reduce)').matches;
         el.innerHTML = `<div class="p-testa"><h2>Sala slot</h2><button data-premi aria-label="Premi e regole">Premi</button><button data-audio></button><span class="m-monete" role="status"></span><button class="p-chiudi" aria-label="Esci dalla sala">✕</button></div>
-            <div class="s-vetro"><canvas class="s-tela" role="img" aria-label="La Pescata d'Oro"></canvas><div class="s-sopra" hidden></div></div>
-            <div class="s-plancia"><p class="s-msg" role="status"></p><div class="s-comandi"><div class="s-puntata" role="group" aria-label="Puntata"><button data-punta="-1" aria-label="Punta di meno">−</button><p></p><button data-punta="1" aria-label="Punta di più">+</button></div><button class="s-gira" data-gira></button></div><p class="s-sicura"></p></div>`;
+            <div class="s-vetro"><canvas class="s-tela" role="img" aria-label="La Pescata d'Oro"></canvas><div class="s-scelte" hidden><button class="btn alt" data-basta></button><button class="btn" data-sali>Sali!</button></div><div class="s-sopra" hidden></div></div>
+            <div class="s-plancia"><p class="s-msg" role="status"></p><div class="s-comandi"><div class="s-puntata" role="group" aria-label="Puntata"><button data-punta="-1" aria-label="Punta di meno">−</button><p></p><button data-punta="1" aria-label="Punta di più">+</button></div><button class="s-gira" data-gira></button></div><div class="s-barre"><p class="s-sicura"></p><button class="s-sicura s-rotta" data-rotta></button></div></div>`;
         const q = (x) => el.querySelector(x), tela = q('.s-tela'), c = tela.getContext('2d'), msg = q('.s-msg'), sopra = q('.s-sopra');
         const racconta = (cosa) => document.dispatchEvent(new CustomEvent('villaggio', { detail: ['slot', cosa] }));
-        let H = 260, orologio = 0, prima = 0, fermi = [3, 9, 14, 20, 27], corsa = null, esito = null, mostrate = null, scossa = 0;
+        let H = 260, orologio = 0, prima = 0, fermi = [3, 9, 14, 20, 27], corsa = null, esito = null, mostrate = null, scossa = 0, vista = null, cade = null, cambiate = null, festa = null, daAprire = '', viaggio = null, lampo = 0;
+        // vista: la finestra com'è diventata (onde, perle larghe, tridente); cade: da dove cadono i pesci; festa: la vincita grande
         const parti = []; // particelle: { che, x, y, vx, vy, vita, ... }
 
         /* ── Testi e pulsanti ── */
@@ -206,70 +240,190 @@ const Slot = (() => {
             q('[data-punta="1"]').disabled = via || s.omaggi > 0 || i === PUNTATE.length - 1;
             const b = q('[data-gira]'); b.textContent = corsa ? 'FERMA' : 'GIRA'; b.disabled = Boolean(scena) || corsa?.fretta === true;
             const resta = GARANZIA - s.attesa;
-            q('.s-sicura').innerHTML = `<i style="--v:${s.attesa / GARANZIA * 100}%"></i><span>${resta === 1 ? 'Al prossimo giro: Grande Pescata!' : `Grande Pescata sicura entro ${resta} giri`}</span>`;
+            const nome = Mari.BONUS[mareDi(s.mare).bonus], dopo = Mari.MARI[Mari.quanti(s.miglia)], prima = Mari.MARI[Mari.quanti(s.miglia) - 1];
+            q('.s-sicura').innerHTML = `<i style="--v:${s.attesa / GARANZIA * 100}%"></i><span>${resta === 1 ? 'Bonus al prossimo giro!' : `Bonus sicuro entro ${resta} giri`}</span>`;
+            q('.s-sicura').title = nome;
+            q('.s-rotta').innerHTML = `<i style="--v:${dopo ? (s.miglia - prima.soglia) / (dopo.soglia - prima.soglia) * 100 : 100}%"></i><span>🧭 ${dopo ? `${dopo.borgo} fra ${dopo.soglia - s.miglia} miglia` : 'Scegli il mare'}</span>`;
+            q('.s-rotta').setAttribute('aria-label', `La rotta: scegli il mare.${dopo ? ` ${dopo.borgo} si apre fra ${dopo.soglia - s.miglia} miglia` : ''}`);
+            q('.s-rotta').disabled = via;
+            el.dataset.mare = s.mare;
         };
         const dici = (testo, tono = '') => { msg.textContent = testo; msg.dataset.tono = tono; };
 
         /* ── Un giro ── */
-        const gira = () => {
-            if (scena) return;
-            if (corsa) { corsa.fretta = true; plancia(); return; }
-            const saldo = PesciStore.leggi().monete, r = gioca();
-            if (!r.ok) { dici(r.motivo, 'rosso'); return; }
-            mostrate = null; esito = r;
-            testata(saldo - (r.omaggio ? 0 : r.puntata));
-            dici('');
+        /** Fa partire i rulli verso `verso`; quando sono tutti fermi chiama `dopo`. */
+        const avvia = (verso, griglia, dopo) => {
             let durata = fermo ? 0.25 : 0.85, ami = 0;
-            const rulli = r.fermi.map((f, i) => {
+            const rulli = verso.map((f, i) => {
                 const attesa = ami >= 2 && !fermo; // due ami già usciti: questo rullo si fa aspettare
                 durata += fermo ? 0.05 : attesa ? 1.15 : 0.27;
-                ami += r.griglia[i].filter((s) => s === AMO).length;
+                ami += griglia[i].filter((s) => s === AMO).length;
                 const n = RULLI[i].length, da = fermi[i];
                 return { da, strada: ((da - f) % n + n) % n + n * (attesa ? 2 : 1), durata, attesa, fermo: false };
             });
-            corsa = { t: 0, rulli, fretta: false };
+            corsa = { t: 0, rulli, verso, griglia, dopo, fretta: false };
+            mostrate = vista = cade = cambiate = null;
             suoni.nota(150, 0.12, { a: 320, forma: 'triangle', volume: 0.06 }); vibra(15);
+        };
+        const gira = () => {
+            if (scena || viaggio) return;
+            if (festa) { finisciFesta(); return; }
+            if (corsa) { corsa.fretta = true; plancia(); return; }
+            const saldo = PesciStore.leggi().monete, r = gioca();
+            if (!r.ok) { dici(r.motivo, 'rosso'); return; }
+            esito = r; if (r.aperto) daAprire = r.aperto;
+            testata(saldo - (r.omaggio ? 0 : r.puntata));
+            dici('');
+            avvia(r.fermi, r.griglia, () => { corsa.n = -1; avanti(); });
             plancia();
         };
         const muovi = (s) => {
             corsa.t += s;
+            if (corsa.n !== undefined) { if ((corsa.resta -= s * (corsa.fretta ? 2.5 : 1)) <= 0) avanti(); return; }
             corsa.rulli.forEach((r, i) => {
                 if (r.fermo) return;
                 if (corsa.fretta) r.durata = Math.min(r.durata, corsa.t + 0.12 + i * 0.03);
                 const k = stringi(corsa.t / r.durata);
                 fermi[i] = r.da - r.strada * (k < 1 ? 1 - (1 - k) ** 2.4 : 1);
                 if (k < 1) return;
-                r.fermo = true; r.colpo = corsa.t; fermi[i] = esito.fermi[i];
-                const amo = esito.griglia[i].includes(AMO);
-                if (amo) { const n = esito.griglia.slice(0, i + 1).flat().filter((x) => x === AMO).length; suoni.campanella(660 * 2 ** (n * 4 / 12), 0.6, 0.05); vibra(30); scintille(i, esito.griglia[i].indexOf(AMO), 14); } else suoni.nota(130, 0.07, { a: 80, forma: 'triangle', volume: 0.08 });
+                r.fermo = true; r.colpo = corsa.t; fermi[i] = corsa.verso[i];
+                const amo = corsa.griglia[i].includes(AMO);
+                if (amo) { const n = corsa.griglia.slice(0, i + 1).flat().filter((x) => x === AMO).length; suoni.campanella(660 * 2 ** (n * 4 / 12), 0.6, 0.05); vibra(30); scintille(i, corsa.griglia[i].indexOf(AMO), 14); } else suoni.nota(130, 0.07, { a: 80, forma: 'triangle', volume: 0.08 });
             });
-            if (corsa.rulli.every((r) => r.fermo) && corsa.t > corsa.rulli.at(-1).colpo + 0.18) arrivo();
+            if (corsa.rulli.every((r) => r.fermo) && corsa.t > corsa.rulli.at(-1).colpo + 0.18) corsa.dopo();
         };
+        const accendi = (vincite, puntata) => { mostrate = vincite.length ? { t: 0, puntata, vincite, celle: new Set(vincite.flatMap((v) => LINEE[v.linea].slice(0, v.quanti).map((y, x) => `${x},${y}`))) } : null; };
+        /** Rulli fermi: si vedono uno dopo l'altro i passi del giro (perle che si allargano, tridente, onde). */
+        const avanti = () => {
+            const passi = esito.passi, x = passi[corsa.n], y = passi[corsa.n + 1];
+            if (!y) { arrivo(); return; }
+            if (corsa.n < 0 && !y.che) { corsa.n = 0; if (passi.length === 1) { accendi(y.vincite, esito.puntata); arrivo(); return; } accendi(y.vincite, esito.puntata); corsa.resta = 0.95; corda(0); return; }
+            if (y.che === 'onda') {
+                // Chi ha vinto scoppia; gli altri scendono e dall'alto ne arrivano di nuovi.
+                if (!corsa.via) { corsa.via = true; for (const q of mostrate.celle) { const [i, r] = q.split(',').map(Number); scintille(i, r, 7); } cade = { via: mostrate.celle, t: 0 }; mostrate = null; corsa.resta = 0.16; suoni.spruzzo(0.15, 0.05); return; }
+                corsa.via = false;
+                const da = y.griglia.map((col, i) => { const n = [0, 1, 2].filter((r) => cade.via.has(`${i},${r}`)).length, resta = [0, 1, 2].filter((r) => !cade.via.has(`${i},${r}`)); return col.map((_, r) => (r < n ? n : r - resta[r - n])); });
+                corsa.n += 1; vista = y.griglia; cade = { t: 0, da }; mostrate = null; corsa.per = y.vincite.length ? y.per : 0; corsa.resta = y.vincite.length ? 1.15 : 0.45; corsa.accende = y.vincite;
+                return;
+            }
+            // Perle larghe o tridente: prima si vede la finestra com'era, poi cambia.
+            if (!corsa.pronta) { corsa.pronta = true; corsa.resta = y.che === 'tridente' ? 0.75 : 0.2; if (y.che === 'tridente') { cambiate = { t: 0, celle: [], gigante: true }; suoni.nota(70, 0.7, { a: 130, forma: 'triangle', volume: 0.1 }); } return; }
+            corsa.n += 1;
+            const prima = esito.griglia, celle = y.griglia.flatMap((col, i) => col.flatMap((s, r) => (s !== prima[i][r] ? [`${i},${r}`] : [])));
+            vista = y.griglia; cambiate = { t: 0, celle, gigante: y.che === 'tridente' };
+            for (const q of celle) { const [i, r] = q.split(',').map(Number); scintille(i, r, 9); }
+            [0, 5, 9, 12].forEach((n, i) => suoni.campanella(587 * 2 ** (n / 12), 0.5, 0.04, i * 0.06)); vibra([30, 30, 60]); if (y.che === 'tridente') { scossa = 1; lampo = 0.6; }
+            corsa.resta = 0.55; corsa.accende = y.vincite;
+        };
+        const corda = (n) => [0, 4, 7].forEach((x, i) => suoni.campanella(523 * 2 ** ((x + n * 3) / 12), 0.45, 0.04, i * 0.07));
         const arrivo = () => {
             const r = esito;
-            corsa = null;
-            testata();
+            corsa = null; testata();
+            if (r.passi.length === 1) accendi(r.vincite, r.puntata);
+            const livello = r.volte >= 10 ? FESTE.find(([v]) => r.volte >= v)[1] : '';
             if (r.vinte) {
-                mostrate = { t: 0, vincite: r.vincite, celle: new Set(r.vincite.flatMap((v) => LINEE[v.linea].slice(0, v.quanti).map((y, x) => `${x},${y}`))) };
-                const grande = r.volte >= 10, bella = r.volte > 1;
-                dici(grande ? `Che pescata! +${r.vinte} 🪙` : `+${r.vinte} 🪙`, bella ? 'buono' : '');
-                // Se torna meno di quanto si è puntato non si fa festa.
-                if (bella) { [0, 4, 7, 12, 16, 19].slice(0, grande ? 6 : 3).forEach((n, i) => suoni.campanella(523 * 2 ** (n / 12), 0.5, 0.045, i * 0.09)); vibra(grande ? [40, 40, 40, 40, 120] : 30); } else suoni.campanella(660, 0.2, 0.025);
-                if (grande && !fermo) for (let i = 0; i < 70; i++) parti.push({ che: 'moneta', x: caso(0, LARGO), y: caso(-160, -10), vx: caso(-10, 10), vy: caso(60, 140), g: 160, vita: 3.5, giro: caso(0, 6) });
-            } else if (!r.bonus) dici('');
+                const bella = r.volte > 1; // se torna meno di quanto si è puntato non si fa festa
+                dici(`+${r.vinte} 🪙`, bella ? 'buono' : '');
+                if (livello) { inizioFesta(livello, r.vinte, r.volte, dopoGiro); plancia(); return; }
+                if (bella) { corda(0); vibra(30); } else suoni.campanella(660, 0.2, 0.025);
+            } else dici('');
+            dopoGiro();
+        };
+        /** Finita la vincita: bonus, mare nuovo o si torna a girare. */
+        const dopoGiro = () => {
+            const r = esito;
             if (r.bonus) {
-                dici(r.naturale ? 'Tre ami d\'oro!' : 'Pescata sicura!', 'buono');
+                dici(r.naturale ? 'Tre ami d\'oro!' : 'Bonus sicuro!', 'buono');
                 [0, 7, 12, 19, 24].forEach((n, i) => suoni.campanella(392 * 2 ** (n / 12), 0.8, 0.05, i * 0.1)); vibra([60, 40, 60, 40, 160]);
                 scena = { fase: 'attesa' };
-                setTimeout(() => { if (el.isConnected) preparaPescata(); }, r.vinte ? 1900 : 1300);
-            }
+                setTimeout(() => { if (el.isConnected) preparaBonus(); }, r.vinte && r.volte < 10 ? 1900 : 1300);
+            } else if (daAprire) { scena = { fase: 'attesa' }; setTimeout(() => { if (el.isConnected) mostraMareNuovo(); }, r.vinte && r.volte < 10 ? 1200 : 500); }
             plancia();
+        };
+        const inizioFesta = (titolo, monete, volte, dopo) => {
+            festa = { t: 0, titolo, monete, dopo, durata: fermo ? 1.6 : volte >= 25 ? 4.6 : 3.2 };
+            [0, 4, 7, 12, 16, 19, 24, 28].slice(0, volte >= 25 ? 8 : 6).forEach((n, i) => suoni.campanella(523 * 2 ** (n / 12), 0.6, 0.05, i * 0.09)); vibra([40, 40, 40, 40, 160]);
+            if (!fermo) for (let i = 0; i < (volte >= 25 ? 130 : 70); i++) parti.push({ che: 'moneta', x: caso(0, LARGO), y: caso(volte >= 25 ? -420 : -200, -10), vx: caso(-10, 10), vy: caso(60, 140), g: 130, vita: 4.5, giro: caso(0, 6) });
+        };
+        const finisciFesta = () => { const { dopo } = festa; festa = null; parti.length = 0; dopo(); };
+
+        /* ── La rotta: mappa dei mari, mare nuovo, viaggio ── */
+        const carta = (m, i, s) => {
+            const chiuso = s.miglia < m.soglia, qui = m.id === s.mare;
+            return `<li class="${chiuso ? 'chiuso' : ''}"><button data-mare="${m.id}" ${chiuso ? 'disabled' : ''} aria-pressed="${qui}"><i style="background-image:url(assets/pesca-${m.id}.png?v=f4cf9786)">${chiuso ? '🔒' : ''}</i><span><b>${m.borgo}</b><small>${chiuso ? `Si apre a ${m.soglia} miglia` : m.regola}</small><em>${Mari.BONUS[m.bonus]}</em></span></button></li>`;
+        };
+        const mostraRotta = () => {
+            const s = leggi();
+            sopra.hidden = false;
+            sopra.innerHTML = `<div class="s-cartello s-mappa"><h3>La rotta</h3><p>Hai fatto <b>${s.miglia} miglia</b>. Ogni giro ne vale una, un bonus ${Mari.MIGLIA.bonus}.</p><ol>${Mari.MARI.map((m, i) => carta(m, i, s)).join('')}</ol><button class="btn" data-ok>Resto qui</button></div>`;
+            sopra.scrollTop = 0; sopra.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+        };
+        const mostraMareNuovo = () => {
+            const m = mareDi(daAprire); daAprire = ''; scena = null; mostrate = null;
+            [0, 4, 7, 12, 7, 12, 16, 19].forEach((n, i) => suoni.campanella(440 * 2 ** (n / 12), 0.7, 0.05, i * 0.11)); vibra([40, 40, 40, 40, 200]);
+            for (let i = 0; i < 8; i++) stelle(caso(20, LARGO - 20), caso(10, H * 0.5), ['#ffe15a', '#8ff0ff', '#ff9be0'][i % 3], 14);
+            sopra.hidden = false;
+            sopra.innerHTML = `<div class="s-cartello s-nuovo" data-tema="${m.id}"><i style="background-image:url(assets/pesca-${m.id}.png?v=f4cf9786)"></i><p>Mare nuovo</p><h3>${m.borgo}</h3><p>${m.regola}</p><p><b>${Mari.BONUS[m.bonus]}.</b> ${m.premio}</p><button class="btn" data-mare="${m.id}">Salpa per ${m.borgo}</button><button class="btn alt" data-ok>Più tardi</button></div>`;
+            plancia(); q('.s-nuovo [data-mare]').focus({ preventScroll: true });
+        };
+        const salpa = (id) => {
+            sopra.hidden = true;
+            if (id === leggi().mare) { q('[data-gira]').focus({ preventScroll: true }); return; }
+            viaggio = { t: 0, verso: id }; mostrate = null; vista = null;
+            suoni.tuffo(); suoni.spruzzo(0.8, 0.06); vibra([30, 60, 30]);
+            racconta('salpa');
+        };
+        const arrivaMare = () => { const s = leggi(); s.mare = viaggio.verso; salva(s); viaggio.fatto = true; plancia(); dici(`${mareDi(s.mare).borgo}: ${Mari.BONUS[mareDi(s.mare).bonus]} con tre ami d'oro`); };
+
+        /* ── Bonus ── */
+        const preparaBonus = () => {
+            const s = leggi();
+            if (s.tipo === 'pescata') { preparaPescata(); return; }
+            const spiega = s.tipo === 'burrasca' ? { regole: [`<b>${Mari.GIRI} giri</b> gratis nella tempesta.`, '<b>Le prime tre perle</b> restano ferme fino alla fine.', '<b>Ogni due giri</b> le vincite salgono: ×2, poi ×3.'], via: 'Affronta il mare', nuovo: () => Mari.burrasca(Math.random, Slot.motore) } : scene[s.tipo];
+            scena = { tipo: s.tipo, p: spiega.nuovo(), puntata: s.bonus, fase: 'pronto', t: 0, n: undefined };
+            parti.length = 0; mostrate = vista = null;
+            el.classList.add('pescata'); q('.p-testa h2').textContent = Mari.BONUS[s.tipo];
+            sopra.hidden = false;
+            sopra.innerHTML = `<div class="s-cartello"><h3>${Mari.BONUS[s.tipo]}</h3><ul>${spiega.regole.map((x) => `<li>${x}</li>`).join('')}</ul><button class="btn" data-comincia>${spiega.via}</button></div>`;
+            misura(); plancia(); q('[data-comincia]').focus({ preventScroll: true });
+        };
+        const comincia = () => {
+            sopra.hidden = true; scena.fase = 'gioca'; scena.t = 0; suoni.tuffo(); vibra(40); racconta(Mari.BONUS[scena.tipo].toLowerCase());
+            if (scena.tipo === 'burrasca') { scena.ferme = []; scena.totale = 0; scena.n = -1; giroBurrasca(); }
+            tasti();
+        };
+        const tasti = () => {
+            const si = scena?.tipo === 'scalinata' && scena.fase === 'gioca' && scena.p.fase === 'gioca', b = q('[data-basta]');
+            q('.s-scelte').hidden = !si;
+            if (si) { b.textContent = `Mi fermo: ${Math.round(scena.p.volte * scena.puntata)} 🪙`; b.disabled = Boolean(scena.mossa) || !scena.p.salite; q('[data-sali]').focus({ preventScroll: true }); }
+        };
+        const giroBurrasca = () => {
+            scena.n += 1; const g = scena.p.giri[scena.n];
+            if (!g) { corsa = null; mostrate = null; scena.finita = scena.t; return; }
+            if (g.per > (scena.per ?? 1)) { lampo = 1; scossa = 1; suoni.nota(60, 0.9, { a: 40, forma: 'sawtooth', volume: 0.06 }); }
+            scena.per = g.per;
+            avvia(g.fermi, g.griglia, () => {
+                vista = g.griglia; const fretta = corsa.fretta; corsa = null; scena.ferme = g.ferme; scena.totale = g.totale;
+                for (const q2 of g.nuove) { const [i, r] = q2.split(',').map(Number); scintille(i, r, 18); suoni.campanella(784, 0.5, 0.05); vibra(40); lampo = Math.max(lampo, 0.5); }
+                if (g.volte) { accendi(g.vincite.map((v) => ({ ...v, volte: v.volte * g.per })), scena.puntata); corda(g.per); }
+                scena.attesa = (g.volte ? 1.5 : 0.55) * (fretta ? 0.5 : 1);
+            });
+        };
+        const nomeScena = { burrasca: { esito: (p) => ['Mare domato!', `${Mari.GIRI} giri, ${p.giri.at(-1).ferme.length} ${p.giri.at(-1).ferme.length === 1 ? 'perla ferma' : 'perle ferme'}`] } };
+        const fineBonus = () => {
+            if (scena.fase !== 'gioca') return;
+            const { p, tipo, pagata } = scena, monete = pagata ?? incassa(p), [titolo, sotto] = (scene[tipo] ?? nomeScena[tipo]).esito(p);
+            scena.fase = 'conto'; corsa = null; mostrate = null; testata(); tasti();
+            sopra.hidden = false;
+            sopra.innerHTML = `<div class="s-cartello"><h3>${titolo}</h3><p class="s-totale">+${monete} 🪙</p><p>${sotto}</p><button class="btn" data-rulli>Torna ai rulli</button></div>`;
+            suoni.preso(); vibra([40, 40, 120]); if (!fermo) for (let i = 0; i < 40; i++) parti.push({ che: 'moneta', x: caso(0, LARGO), y: caso(-180, -10), vx: caso(-10, 10), vy: caso(60, 140), g: 130, vita: 4, giro: caso(0, 6) });
+            q('[data-rulli]').focus({ preventScroll: true });
         };
 
         /* ── La Grande Pescata ── */
         const preparaPescata = () => {
             const s = leggi();
-            scena = { p: nuovaPescata(), puntata: s.bonus, fase: 'pronto', t: 0, cam: 0, scia: [], volo: [], conto: 0, lampo: 0 };
+            scena = { tipo: 'pescata', p: nuovaPescata(), puntata: s.bonus, fase: 'pronto', t: 0, cam: 0, scia: [], volo: [], conto: 0, lampo: 0 };
             parti.length = 0; mostrate = null;
             el.classList.add('pescata');
             q('.p-testa h2').textContent = 'La Grande Pescata';
@@ -310,7 +464,7 @@ const Slot = (() => {
             suoni.preso(); vibra([40, 40, 120]);
             q('[data-rulli]').focus({ preventScroll: true });
         };
-        const tornaRulli = () => { scena = null; parti.length = 0; el.classList.remove('pescata'); sopra.hidden = true; q('.p-testa h2').textContent = 'Sala slot'; dici(''); misura(); plancia(); q('[data-gira]').focus({ preventScroll: true }); };
+        const tornaRulli = () => { scena = null; parti.length = 0; vista = null; el.classList.remove('pescata'); sopra.hidden = true; q('.p-testa h2').textContent = 'Sala slot'; dici(''); misura(); plancia(); if (daAprire) mostraMareNuovo(); else q('[data-gira]').focus({ preventScroll: true }); };
 
         /* ── Particelle: le stesse per rulli e pescata ── */
         const stelle = (x, y, colore, n) => { for (let i = 0; i < (fermo ? n / 3 : n); i++) { const a = caso(0, 6.28), v = caso(20, 95); parti.push({ che: 'stella', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0, vita: caso(0.35, 0.8), colore }); } };
@@ -326,51 +480,128 @@ const Slot = (() => {
         const CX = 7, CW = 45.2; // bordo e larghezza di un rullo
         const quadro = () => { const ch = Math.floor(stringi((H - 66) / 3, 34, 64)), alto = ch * 3, y = H - alto - 12; return { ch, alto, y }; };
         const scintille = (i, riga, n) => { const { ch, y } = quadro(); stelle(CX + CW * (i + 0.5), y + ch * (riga + 0.5), '#ffe15a', n); };
-        const banco = [['boga', 0.32, 13, 0], ['orata', 0.6, 9, 2], ['triglia', 0.82, 17, 4]]; // pesci che passano nell'insegna: specie, altezza, velocità, sfasamento
-        const disegnaMacchina = () => {
-            const { ch, alto, y } = quadro(), o = orologio, cima = y - 9;
-            // Insegna: un pezzo di mare con i pesci veri che nuotano
-            c.fillStyle = sfuma(0, cima, '#1b6f9c', '#0d3b66'); c.fillRect(0, 0, LARGO, H);
-            for (let i = 0; i < 5; i++) { c.fillStyle = '#9fe8ff14'; c.beginPath(); const x = 20 + i * 50 + Math.sin(o * 0.4 + i) * 8; c.moveTo(x, 0); c.lineTo(x + 16, 0); c.lineTo(x - 18, cima); c.lineTo(x - 48, cima); c.fill(); }
-            for (const [id, dove, v, via] of banco) { const im = immagine(id), largo = LARGO + 120, x = LARGO + 50 - ((o * v + via * 60) % largo); c.globalAlpha = 0.75; c.drawImage(im, Math.round(x), Math.round(cima * dove - 14 + Math.sin(o * 1.3 + via) * 3)); c.globalAlpha = 1; }
-            for (let i = 0; i < 9; i++) { const by = cima - ((o * (9 + i % 4 * 3) + i * 37) % (cima + 10)), bx = (i * 53) % LARGO + Math.sin(o * 2 + i) * 3; c.fillStyle = '#d8fbff99'; c.fillRect(bx, by, 2, 2); }
-            const righe = cima > 105 ? ['La Pescata', 'd\'Oro'] : ['La Pescata d\'Oro'], g = righe.length > 1 ? Math.min(41, cima * 0.3) : Math.min(24, cima * 0.4);
-            luce(LARGO / 2, cima / 2, 115, '255,190,70', 0.24 + 0.06 * Math.sin(o * 3));
+        const banco = [['boga', 0.5, 13, 0], ['orata', 0.75, 9, 2], ['triglia', 0.6, 17, 4]]; // pesci che passano nell'acqua dell'insegna: specie, altezza, velocità, sfasamento
+        // Il panorama del borgo con la luce del suo mare, tinto una volta sola
+        const foto = {}, tinti = {}, figure = { mare: (id) => foto[id] ??= Object.assign(new Image(), { src: `assets/pesca-${id}.png?v=f4cf9786` }), gigante: Object.assign(new Image(), { src: 'assets/simbolo-gigante.png?v=f4cf9786' }), chicco: Object.assign(new Image(), { src: 'assets/chicco.png?v=f4cf9786' }) };
+        const panorama = (id) => {
+            if (tinti[id]) return tinti[id];
+            const im = figure.mare(id); if (!im.complete || !im.naturalWidth) return null;
+            const t = Object.assign(document.createElement('canvas'), { width: 360, height: 220 }), k = t.getContext('2d'); k.drawImage(im, 0, 0);
+            const g = k.createLinearGradient(0, 0, 0, 220); TEMI[id].tinta.forEach((x, i, v) => g.addColorStop(i / (v.length - 1), x)); k.globalCompositeOperation = 'multiply'; k.fillStyle = g; k.fillRect(0, 0, 360, 220);
+            return tinti[id] = t;
+        };
+        // Ombra di un simbolo, per staccarlo dalla casella
+        const ombre = {}, ombra = (id) => ombre[id] ??= (() => { const im = immagine(id), t = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }), k = t.getContext('2d'); k.drawImage(im, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = '#1b1430'; k.fillRect(0, 0, t.width, t.height); return t; })();
+        const lumini = Array.from({ length: 70 }, (_, i) => { const a = Math.sin((i + 1) * 91.7) * 9973, b = Math.sin((i + 1) * 37.3) * 7919, x = (a - Math.floor(a)) * 250; return [x, 96 + (b - Math.floor(b)) * 108 + Math.max(0, x - 190) * 0.9, ['255,214,110', '255,240,190', '120,210,255', '255,150,150'][i % 4]]; }).filter(([, y]) => y < 208);
+        const oro = (y0, y1) => sfuma(y0, y1, '#fff6c8', '#ffd35a', '#c98512', '#ffe08a', '#a8650e');
+        const insegna = (mare, cima, s) => {
+            const o = orologio, tema = TEMI[mare], acqua = Math.min(26, cima * 0.2), riva = cima - acqua, im = panorama(mare), dx = -18 + Math.sin(o * 0.09) * 16, dy = riva - 216;
+            c.fillStyle = tema.tinta[1]; c.fillRect(0, 0, LARGO, cima);
+            if (im) { if (dy > 0) c.drawImage(im, 0, 0, 360, 1, dx, 0, 360, dy + 1); c.drawImage(im, dx, dy); }
+            if (mare === 'riomaggiore') { luce(196, riva - 26, 78, '255,226,140', 0.95); c.fillStyle = '#fff0b0'; c.beginPath(); c.arc(196, riva - 20, 13, 0, 6.3); c.fill(); }
+            if (mare === 'manarola') {
+                for (let i = 0; i < 24; i++) { c.fillStyle = `rgba(255,255,255,${0.25 + 0.6 * Math.abs(Math.sin(o * 1.3 + i * 2))})`; c.fillRect((i * 53) % LARGO, (i * 31) % Math.max(20, riva - 60), 1, 1); }
+                luce(208, 34, 46, '220,235,255', 0.75); c.fillStyle = '#f4f8ff'; c.beginPath(); c.arc(208, 34, 11, 0, 6.3); c.fill(); c.fillStyle = tema.tinta[0]; c.beginPath(); c.arc(203, 31, 9, 0, 6.3); c.fill();
+                lumini.forEach(([x, y, k], i) => { const a = 0.55 + 0.45 * Math.sin(o * (1.2 + i % 4 * 0.5) + i * 1.7); if (dy + y < 0 || dy + y > riva) return; if (i % 3 === 0) luce(dx + x, dy + y, 9, k, a * 0.7); c.fillStyle = `rgba(${k},${a})`; c.fillRect(dx + x - 1, dy + y - 1, 2, 2); });
+            }
+            if (mare === 'corniglia') for (let i = 0; i < 9; i++) { const y = (o * (9 + i % 3 * 4) + i * 41) % (cima + 10), x = (i * 61 + Math.sin(o + i) * 14 + o * 6) % (LARGO + 20) - 10; c.fillStyle = i % 2 ? '#7fc24a' : '#d98a3a'; c.fillRect(x, y, 4, 2); c.fillRect(x + 1, y - 1, 2, 4); }
+            if (mare === 'monterosso') { luce(40, 14, 80, '255,245,190', 0.8); const g = figure.gigante, z = stringi(riva / 200, 0.3, 0.64); if (g.complete && g.naturalWidth) c.drawImage(g, LARGO - 144 * z + 4, riva + 3 - 152 * z, 144 * z, 152 * z); }
+            // Acqua con i pesci e la schiuma
+            const mosso = mare === 'vernazza' ? 3.2 : 1.5;
+            c.fillStyle = sfuma(riva, cima, ...tema.acqua); c.fillRect(0, riva, LARGO, acqua);
+            c.save(); c.beginPath(); c.rect(0, riva + 2, LARGO, acqua - 2); c.clip(); c.globalAlpha = 0.6; for (const [id, dove, v, via] of banco) c.drawImage(immagine(id), Math.round(LARGO + 50 - ((o * v + via * 60) % (LARGO + 120))), Math.round(riva + acqua * dove - 10 + Math.sin(o * 1.3 + via) * 2)); c.restore();
+            c.fillStyle = '#e8fbffd0'; for (let x = 0; x < LARGO; x += 3) c.fillRect(x, riva - mosso + Math.sin(x * 0.07 + o * 2.2) * mosso, 3.2, mosso);
+            if (mare === 'vernazza') {
+                c.strokeStyle = '#cfe4f580'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 46; i++) { const x = (i * 37 + o * -70) % (LARGO + 40), y = (i * 29 + o * 230) % (cima + 20) - 10, q = x < -20 ? x + LARGO + 40 : x; c.moveTo(q, y); c.lineTo(q - 3, y + 9); } c.stroke();
+                if (!fermo && Math.random() < s * 0.12) lampo = Math.max(lampo, 0.55);
+                if (lampo > 0.25) { c.strokeStyle = '#f4faff'; c.lineWidth = 2; c.beginPath(); let x = 176; c.moveTo(x, 0); for (let y = 10, i = 0; y < riva; y += 11, i++) { x += [9, -13, 6, 10, -15][i % 5]; c.lineTo(x, y); } c.stroke(); }
+            }
+        };
+        const titolone = (righe, cima, g) => {
             c.font = `700 ${g}px Fraunces, Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-            righe.forEach((testo, i) => { const yy = cima / 2 + 1 + (i - (righe.length - 1) / 2) * g * 1.08 + Math.sin(o * 1.6 + i) * 1.2; c.lineWidth = g * 0.3; c.strokeStyle = SCURO; c.strokeText(testo, LARGO / 2, yy + g * 0.05); c.fillStyle = sfuma(yy - g / 2, yy + g / 2, '#fff6c0', '#ffcf3f', '#e08a1a'); c.fillText(testo, LARGO / 2, yy); });
-            // Mobile rosso con le lampadine che si rincorrono
-            c.fillStyle = SCURO; c.fillRect(0, cima - 2, LARGO, H); c.fillStyle = sfuma(cima, H, '#d8463c', '#8f2430'); c.fillRect(0, cima, LARGO, H - cima);
-            const passo = 12, veloce = corsa ? 9 : mostrate ? 7 : 2.5, lampade = [];
-            for (let x = 6; x < LARGO; x += passo) lampade.push([x, cima + 4.5], [LARGO - x, H - 5]);
-            lampade.forEach(([x, yy], i) => { const su = (Math.floor(i / 2) + Math.floor(o * veloce)) % 3 === 0; if (su) luce(x, yy, 8, '255,220,110', 0.55); c.fillStyle = su ? '#fff6c0' : '#b5651d'; c.fillRect(x - 1.5, yy - 1.5, 3, 3); });
+            righe.forEach((testo, i) => { const yy = cima * (righe.length === 1 && cima > 96 && !scena ? 0.17 : 0.36) + (i - (righe.length - 1) / 2) * g * 1.04 + Math.sin(orologio * 1.6 + i) * 1.2; c.lineWidth = g * 0.34; c.strokeStyle = SCURO; c.strokeText(testo, LARGO / 2, yy + g * 0.07); c.lineWidth = g * 0.13; c.strokeStyle = '#a8500e'; c.strokeText(testo, LARGO / 2, yy + g * 0.02); c.fillStyle = sfuma(yy - g / 2, yy + g / 2, '#fffbe0', '#ffd34a', '#f0962a'); c.fillText(testo, LARGO / 2, yy); });
+        };
+        const disegnaMacchina = (dt) => {
+            const { ch, alto, y } = quadro(), o = orologio, cima = y - 11, mare = scena?.tipo === 'burrasca' ? 'vernazza' : leggiMare(), tema = TEMI[mare], tempesta = scena?.tipo === 'burrasca' && scena.fase === 'gioca' ? scena : null;
+            if (lampo > 0) lampo = Math.max(0, lampo - dt * 1.8);
+            c.save(); c.beginPath(); c.rect(0, 0, LARGO, cima); c.clip();
+            insegna(mare, cima, dt);
+            luce(LARGO / 2, cima * 0.42, 110, tema.lume, 0.28 + 0.06 * Math.sin(o * 3));
+            if (tempesta) {
+                titolone([`×${tempesta.per ?? 1}`], cima * 0.92, Math.min(54, cima * 0.4));
+                scritta(`Giro ${Math.min(Mari.GIRI, tempesta.n + 1)} di ${Mari.GIRI}`, LARGO / 2, 14, 13, '#fff'); scritta(`🪙 ${Math.round(Math.max(Mari.MINIMO, tempesta.totale) * tempesta.puntata)}`, LARGO / 2, cima - 16, 19, '#ffe15a');
+            } else { const righe = mareDi(mare).insegna, due = cima > 96; titolone(due ? righe : [righe.join(' ')], cima, due ? Math.min(32, cima * 0.205) : Math.min(23, cima * 0.4)); }
+            c.restore();
+            // Mobile, con le lampadine che si rincorrono
+            c.fillStyle = SCURO; c.fillRect(0, cima - 1.5, LARGO, H); c.fillStyle = sfuma(cima, H, tema.mobile[0], tema.mobile[1]); c.fillRect(0, cima, LARGO, H - cima); c.fillStyle = '#ffffff40'; c.fillRect(0, cima, LARGO, 1);
+            c.fillStyle = SCURO; c.beginPath(); c.roundRect(CX - 5.5, y - 5.5, CW * 5 + 11, alto + 11, 7); c.fill(); c.fillStyle = oro(y - 5, y + alto + 5); c.beginPath(); c.roundRect(CX - 4.5, y - 4.5, CW * 5 + 9, alto + 9, 6); c.fill(); c.fillStyle = '#fffbe0b0'; c.fillRect(CX - 1, y - 4, CW * 5 + 2, 1);
+            const veloce = corsa ? 9 : mostrate || festa ? 7 : 2.5; let i0 = 0;
+            for (let x = 9; x < LARGO - 4; x += 11.1) for (const yy of [cima + 3, H - 3.5]) { const su = (Math.floor(i0++ / 2) + Math.floor(o * veloce)) % 3 === 0; if (su) luce(x, yy, 8, tema.lume, 0.7); c.fillStyle = su ? '#fffbe0' : `rgba(${tema.lume},.35)`; c.fillRect(x - 1.5, yy - 1.5, 3, 3); }
             // Rulli
-            c.fillStyle = SCURO; c.fillRect(CX - 2, y - 2, CW * 5 + 4, alto + 4);
+            c.fillStyle = SCURO; c.fillRect(CX - 1.5, y - 1.5, CW * 5 + 3, alto + 3);
             c.save(); c.beginPath(); c.rect(CX, y, CW * 5, alto); c.clip();
+            const ferma = (i, k) => tempesta?.ferme.includes(`${i},${k}`);
             for (let i = 0; i < 5; i++) {
-                const x = CX + CW * i, r = corsa?.rulli[i], corre = r && !r.fermo, veloci = corre && corsa.t / r.durata < 0.72, base = Math.floor(fermi[i]), resto = fermi[i] - base;
+                const x = CX + CW * i, r = corsa?.n === undefined ? corsa?.rulli[i] : null, corre = r && !r.fermo, veloci = corre && corsa.t / r.durata < 0.72, base = Math.floor(fermi[i]), resto = vista ? 0 : fermi[i] - base;
                 const colpo = r?.fermo ? Math.sin(stringi((corsa.t - r.colpo) / 0.18) * Math.PI) * 4 : 0; // il rullo si assesta
-                for (let k = 0; k < 4; k++) {
-                    const s = simbolo(i, base + k), yy = y + (k - resto) * ch + colpo, vince = !corsa && mostrate?.celle.has(`${i},${k}`), spento = !corsa && mostrate && !vince, [su, giu] = CASELLE[s];
-                    c.fillStyle = sfuma(yy, yy + ch, su, giu); c.fillRect(x + 0.6, yy + 0.6, CW - 1.2, ch - 1.2);
-                    if (s === AMO) luce(x + CW / 2, yy + ch / 2, 22, '255,214,90', 0.4 + 0.15 * Math.sin(o * 5 + i));
-                    const im = immagine(s), z = vince ? 1.06 + 0.07 * Math.sin(o * 9 + i) : 1, w = im.width * z, h = im.height * z, dx = x + (CW - w) / 2, dy = yy + (ch - h) / 2;
-                    if (veloci) { c.globalAlpha = 0.35; c.drawImage(im, dx, dy - 7, w, h + 14); c.globalAlpha = 0.7; }
+                for (let k = 0; k < (vista ? 3 : 4); k++) {
+                    const qui = `${i},${k}`; let s = vista ? vista[i][k] : simbolo(i, base + k);
+                    if (tempesta && !vista) { const n = RULLI[i].length, q2 = r ? (((base + k - corsa.verso[i]) % n) + n) % n : 9; s = r && q2 < 3 && corsa.t / r.durata > 0.5 ? corsa.griglia[i][q2] : s === AMO ? 'acciuga' : s === JOLLY ? 'tordo' : s; }
+                    const giu = cade?.da ? -cade.da[i][k] * ch * (1 - stringi(cade.t / 0.32)) ** 2 : 0;
+                    const yy = y + (k - resto) * ch + colpo + giu, vince = mostrate?.celle.has(qui), spento = mostrate && !vince, [su, sotto] = CASELLE[s];
+                    if (cade?.via?.has(qui)) { c.fillStyle = '#fff'; c.globalAlpha = 1 - stringi(cade.t / 0.16); c.fillRect(x, yy, CW, ch); c.globalAlpha = 1; continue; }
+                    c.fillStyle = sfuma(yy, yy + ch, su, sotto); c.beginPath(); c.roundRect(x + 1, yy + 1, CW - 2, ch - 2, 5); c.fill();
+                    c.fillStyle = '#ffffff66'; c.beginPath(); c.roundRect(x + 3, yy + 2.5, CW - 6, ch * 0.3, 4); c.fill(); c.fillStyle = '#1b143022'; c.beginPath(); c.roundRect(x + 1, yy + ch - 6, CW - 2, 5, 4); c.fill();
+                    if (s === AMO) luce(x + CW / 2, yy + ch / 2, 24, '255,214,90', 0.45 + 0.2 * Math.sin(o * 5 + i)); else if (s === JOLLY) luce(x + CW / 2, yy + ch / 2, 24, '255,255,255', 0.35 + 0.2 * Math.sin(o * 4 + i));
+                    if (vince) { c.save(); c.beginPath(); c.rect(x + 1, yy + 1, CW - 2, ch - 2); c.clip(); c.translate(x + CW / 2, yy + ch / 2); c.rotate(o * 1.4); c.fillStyle = '#fffbe08c'; for (let a = 0; a < 8; a++) { c.rotate(Math.PI / 4); c.beginPath(); c.moveTo(0, 0); c.lineTo(-7, -46); c.lineTo(7, -46); c.fill(); } c.restore(); }
+                    const im = immagine(s), nuova = cambiate?.celle.includes(qui) ? 0.7 * Math.max(0, 1 - cambiate.t * 3) : 0, z = (vince ? 1.1 + 0.09 * Math.sin(o * 9 + i) : 1) + nuova, w = im.width * z, h = im.height * z, dx = x + (CW - w) / 2, dy = yy + (ch - h) / 2;
+                    if (veloci) { c.globalAlpha = 0.35; c.drawImage(im, dx, dy - 7, w, h + 14); c.globalAlpha = 0.7; } else { c.globalAlpha = 0.28; c.drawImage(ombra(s), dx + 1.5, dy + 3, w, h); c.globalAlpha = 1; }
                     c.drawImage(im, dx, dy, w, h); c.globalAlpha = 1;
                     if (spento) { c.fillStyle = '#1b1430a0'; c.fillRect(x, yy, CW, ch); }
-                    if (vince) { c.lineWidth = 2; c.strokeStyle = Math.sin(o * 9) > 0 ? '#fff6c0' : '#ffb52e'; c.strokeRect(x + 2, yy + 2, CW - 4, ch - 4); }
+                    if (vince) { c.lineWidth = 2.5; c.strokeStyle = Math.sin(o * 9) > 0 ? '#fffbe0' : '#ffb52e'; c.beginPath(); c.roundRect(x + 2, yy + 2, CW - 4, ch - 4, 5); c.stroke(); }
                 }
-                if (corre && r.attesa && corsa.rulli[i - 1].fermo) { c.lineWidth = 3; c.strokeStyle = `rgba(255,225,90,${0.6 + 0.4 * Math.sin(o * 14)})`; c.strokeRect(x + 1.5, y + 1.5, CW - 3, alto - 3); }
-                c.fillStyle = '#2b1f3355'; c.fillRect(x + CW - 0.6, y, 1.2, alto);
+                if (tempesta) for (let k = 0; k < 3; k++) if (ferma(i, k)) { // la perla ferma sta sopra al rullo che gira
+                    const yy = y + k * ch, im = immagine(JOLLY); if (!mostrate) { c.fillStyle = sfuma(yy, yy + ch, ...CASELLE[JOLLY]); c.beginPath(); c.roundRect(x + 1, yy + 1, CW - 2, ch - 2, 5); c.fill(); luce(x + CW / 2, yy + ch / 2, 26, '255,255,255', 0.5 + 0.2 * Math.sin(o * 4 + k)); c.drawImage(im, x + (CW - im.width) / 2, yy + (ch - im.height) / 2); }
+                    c.lineWidth = 3; c.strokeStyle = '#ffd34a'; c.beginPath(); c.roundRect(x + 2, yy + 2, CW - 4, ch - 4, 5); c.stroke();
+                }
+                if (corre && r.attesa && corsa.rulli[i - 1].fermo) { luce(x + CW / 2, y + alto / 2, 70, '255,225,90', 0.35); c.lineWidth = 3; c.strokeStyle = `rgba(255,225,90,${0.6 + 0.4 * Math.sin(o * 14)})`; c.strokeRect(x + 1.5, y + 1.5, CW - 3, alto - 3); }
+                if (i) { c.fillStyle = '#7a4a0c'; c.fillRect(x - 0.9, y, 1.8, alto); c.fillStyle = '#ffd97a'; c.fillRect(x - 0.4, y, 0.8, alto); }
             }
-            c.fillStyle = sfuma(y, y + alto, '#1b143099', '#1b143000', '#1b143000', '#1b143000', '#1b143099'); c.fillRect(CX, y, CW * 5, alto); // il vetro è curvo
-            if (!corsa && mostrate) { // una linea vincente alla volta
+            c.fillStyle = sfuma(y, y + alto, '#1b1430aa', '#1b143000', '#1b143000', '#1b143000', '#1b1430aa'); c.fillRect(CX, y, CW * 5, alto); // il vetro è curvo
+            const riflesso = (o % 7) * 160 - 60; if (!corsa && !mostrate && riflesso < 340) { c.fillStyle = '#ffffff30'; c.beginPath(); c.moveTo(riflesso, y); c.lineTo(riflesso + 22, y); c.lineTo(riflesso - 28, y + alto); c.lineTo(riflesso - 50, y + alto); c.fill(); }
+            if (mostrate) { // una linea vincente alla volta
                 const v = mostrate.vincite[Math.floor(mostrate.t / 0.9) % mostrate.vincite.length], punti = LINEE[v.linea].slice(0, v.quanti).map((r, i) => [CX + CW * (i + 0.5), y + ch * (r + 0.5)]);
-                for (const [l, k] of [[5, SCURO], [2.5, '#ffe15a']]) { c.lineWidth = l; c.strokeStyle = k; c.lineJoin = 'round'; c.beginPath(); punti.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b))); c.stroke(); }
-                const [a, b] = punti.at(-1); scritta(`+${Math.round(v.volte * esito.puntata)}`, a, b, 15, '#fff');
+                for (const [l, k] of [[6, SCURO], [3.4, '#ff9a2e'], [1.6, '#fffbe0']]) { c.lineWidth = l; c.strokeStyle = k; c.lineJoin = c.lineCap = 'round'; c.beginPath(); punti.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b))); c.stroke(); }
+                const [a, b] = punti.at(-1); scritta(`+${Math.round(v.volte * mostrate.puntata)}`, a, b, 17, '#fff');
             }
             c.restore();
+            if (cade) { cade.t += dt; if (cade.da && cade.t > 0.34 && corsa?.accende) { accendi(corsa.accende, esito.puntata); if (corsa.accende.length) { corda(corsa.n); vibra(25); } corsa.accende = null; } }
+            if (cambiate) { cambiate.t += dt; if (!cambiate.gigante || cambiate.celle.length) if (cambiate.t > 0.3 && corsa?.accende) { accendi(corsa.accende, esito.puntata); corsa.accende = null; } }
+            if (corsa?.per > 1 && mostrate) scritta(`Onda ×${corsa.per}`, LARGO / 2, y - 4, 22, '#8ff0ff');
+            if (cambiate?.gigante && cambiate.t < 1.1) { // il Gigante si affaccia sui rulli
+                const g = figure.gigante, t = cambiate.celle.length ? 1 - stringi((cambiate.t - 0.4) * 2) : stringi(cambiate.t * 2.4), z = 1.05; if (g.complete && g.naturalWidth && t > 0) { c.save(); c.beginPath(); c.rect(0, 0, LARGO, y + alto); c.clip(); c.globalAlpha = Math.min(1, t * 1.5); luce(LARGO / 2, y + alto / 2, 130, '255,236,140', 0.8 * t); c.drawImage(g, LARGO / 2 - 72 * z, y + alto - 152 * z * t, 144 * z, 152 * z); c.restore(); scritta('Il Gigante!', LARGO / 2, y + 14, 22, '#ffe15a'); }
+            }
+            if (lampo > 0) { c.fillStyle = `rgba(235,245,255,${lampo * 0.5})`; c.fillRect(0, 0, LARGO, tempesta || corsa ? H : cima); }
         };
-
+        /** Vincita grande: raggi, titolo e monete che si contano. Si salta toccando. */
+        const disegnaFesta = (s) => {
+            festa.t += s; const o = orologio, k = stringi(festa.t * 4), y = H * 0.44;
+            c.fillStyle = `rgba(20,12,40,${0.72 * k})`; c.fillRect(0, 0, LARGO, H);
+            c.save(); c.translate(LARGO / 2, y); c.rotate(o * 0.35); const g = c.createRadialGradient(0, 0, 10, 0, 0, 230); g.addColorStop(0, 'rgba(255,214,90,.75)'); g.addColorStop(1, 'rgba(255,214,90,0)'); c.fillStyle = g; for (let i = 0; i < 12; i++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(-26, -260); c.lineTo(26, -260); c.fill(); } c.restore();
+            const z = k < 1 ? k * 1.25 : 1 + 0.03 * Math.sin(o * 6); c.save(); c.translate(LARGO / 2, y - 26); c.scale(z, z); c.font = '700 35px Fraunces, Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 11; c.strokeStyle = SCURO; c.strokeText(festa.titolo, 0, 2); c.fillStyle = sfuma(-18, 18, '#fffbe0', '#ffd34a', '#f0962a'); c.fillText(festa.titolo, 0, 0); c.restore();
+            scritta(`+${Math.round(festa.monete * stringi(festa.t / (festa.durata * 0.55)) ** 0.8)}`, LARGO / 2, y + 26, 42, '#fff');
+            if (festa.t > festa.durata) finisciFesta();
+        };
+        /** Si cambia mare: un'onda copre tutto e quando si ritira il borgo è un altro. */
+        const disegnaViaggio = (s) => {
+            viaggio.t += s * (fermo ? 3 : 1); const t = viaggio.t / 0.75, su = t < 1 ? 1 - (1 - t) ** 2 : 1 - stringi(t - 1.15) ** 2, y = H - (H + 30) * su;
+            const onda2 = (x, f) => y + Math.sin(x * 0.05 + orologio * 5 + f) * 7; for (const [col, f, d] of [['#9fe8ff', 0, -9], ['#2c9cc0', 1, 0], ['#14608f', 2, 14]]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, H + 9); for (let x = 0; x <= LARGO; x += 5) c.lineTo(x, onda2(x, f) + d); c.lineTo(LARGO, H + 9); c.fill(); }
+            if (t > 1 && !viaggio.fatto) arrivaMare();
+            if (t > 0.6 && t < 1.5) scritta(mareDi(viaggio.verso).borgo, LARGO / 2, H * 0.45, 30, '#fffbe0');
+            if (t > 2.15) { viaggio = null; plancia(); q('[data-gira]').focus({ preventScroll: true }); }
+        };
+        let mareOra = leggi().mare; const leggiMare = () => { if (viaggio?.fatto) mareOra = viaggio.verso; return mareOra; };
+        const scene = {};
         /* ── Il mare della pescata ── */
         const ACQUA = [[0, [64, 178, 196]], [300, [26, 126, 168]], [700, [18, 88, 140]], [1200, [34, 56, 116]], [1700, [26, 28, 78]], [2400, [10, 10, 38]]];
         const acqua = (y) => { const i = Math.max(1, ACQUA.findIndex(([d]) => d >= y)), [a, da] = ACQUA[i - 1], [b, al] = ACQUA[i] ?? ACQUA.at(-1), k = stringi((y - a) / (b - a || 1)); return `rgb(${da.map((v, j) => Math.round(v + (al[j] - v) * k)).join()})`; };
@@ -394,7 +625,7 @@ const Slot = (() => {
             if (y < alto || y > fondo || x < 1 + (y - alto) * 0.35 || x > 75 - (y - alto) * 0.75) return null;
             return y < alto + 2 ? '#fffaf0' : y < alto + 4 ? '#2f7fb0' : y > fondo - 3 ? '#8f2430' : (y - alto) % 4 === 3 ? '#b5352f' : '#d8463c';
         });
-        const chicco = new Image(); chicco.src = 'assets/chicco.png?v=f4cf9786';
+        const { chicco } = figure;
         const disegnaBarca = () => { const x = LARGO / 2, y = onda(x), a = Math.sin(orologio * 1.4) * 0.05; c.save(); c.translate(x, y); c.rotate(a); c.drawImage(gozzo, -39, -13); luce(30, -26, 26, '255,236,150', 0.9); c.fillStyle = SCURO; c.fillRect(29, -24, 2, 15); if (chicco.complete && chicco.naturalWidth) { c.imageSmoothingEnabled = true; c.save(); c.beginPath(); c.rect(-40, -60, 80, 53); c.clip(); c.drawImage(chicco, -24, -39, 38, 38 * chicco.naturalHeight / chicco.naturalWidth); c.restore(); c.imageSmoothingEnabled = false; } c.fillStyle = '#fff6c0'; c.fillRect(27, -28, 6, 6); c.restore(); };
         const medusa = (m, x) => {
             const batte = Math.sin(orologio * 4 + m.f), r = 11 + batte * 1.4, y = m.y;
@@ -408,8 +639,9 @@ const Slot = (() => {
         const immagineOro = (id) => dorato[id] ??= (() => { const im = immagine(id), t = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }), k = t.getContext('2d'); k.drawImage(im, 0, 0); k.globalCompositeOperation = 'source-atop'; k.globalAlpha = 0.62; k.fillStyle = '#ffc21f'; k.fillRect(0, 0, t.width, t.height); return t; })();
         const nuota = (o, x, y, verso, angolo = 0) => { if (o.oro) luce(x, y, 30, '255,214,80', 0.55); const im = o.oro ? immagineOro(o.id) : immagine(o.id); c.save(); c.translate(x, y); c.rotate(angolo); c.scale(verso, 1); c.drawImage(im, -im.width / 2, -im.height / 2); c.restore(); if (o.oro && Math.sin(orologio * 6 + o.f) > 0.4) { c.fillStyle = '#fff'; c.fillRect(x - 9, y - 8, 1, 5); c.fillRect(x - 11, y - 6, 5, 1); } };
         const pallina = pixel(10, 10, (x, y) => { const d = Math.hypot(x - 4.5, y - 4.5); return d > 5 ? null : Math.hypot(x - 3, y - 3) < 1.5 ? '#ffffff' : d > 3.6 && x + y > 9 ? '#c9b4e0' : '#fbeffb'; });
-        const forziere = (x, y, quanto) => {
-            if (quanto > 0) { const raggio = c.createRadialGradient(x, y - 14, 10, x, y - 14, 255); raggio.addColorStop(0, `rgba(255,214,90,${0.4 * quanto})`); raggio.addColorStop(1, 'rgba(255,214,90,0)'); c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.3 + Math.sin(orologio + i) * 0.06; c.fillStyle = raggio; c.beginPath(); c.moveTo(x, y - 14); c.lineTo(x + Math.cos(a - 0.07) * 260, y + Math.sin(a - 0.07) * 260); c.lineTo(x + Math.cos(a + 0.07) * 260, y + Math.sin(a + 0.07) * 260); c.fill(); } c.restore(); luce(x, y - 14, 80, '255,220,110', 0.8 * quanto); }
+        const forziere = (x, y, quanto, raggi = true) => {
+            if (quanto > 0 && !raggi) luce(x, y - 14, 44, '255,220,110', 0.7 * quanto);
+            if (quanto > 0 && raggi) { const raggio = c.createRadialGradient(x, y - 14, 10, x, y - 14, 255); raggio.addColorStop(0, `rgba(255,214,90,${0.4 * quanto})`); raggio.addColorStop(1, 'rgba(255,214,90,0)'); c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.3 + Math.sin(orologio + i) * 0.06; c.fillStyle = raggio; c.beginPath(); c.moveTo(x, y - 14); c.lineTo(x + Math.cos(a - 0.07) * 260, y + Math.sin(a - 0.07) * 260); c.lineTo(x + Math.cos(a + 0.07) * 260, y + Math.sin(a + 0.07) * 260); c.fill(); } c.restore(); luce(x, y - 14, 80, '255,220,110', 0.8 * quanto); }
             c.fillStyle = SCURO; c.fillRect(x - 23, y - 17, 46, 19); c.fillStyle = '#8a4f24'; c.fillRect(x - 22, y - 16, 44, 17); c.fillStyle = '#b8743a'; c.fillRect(x - 22, y - 16, 44, 3);
             c.fillStyle = '#ffcf3f'; for (const a of [-22, -2, 18]) c.fillRect(x + a, y - 16, 4, 17);
             if (quanto > 0) { for (let i = 0; i < 11; i++) { c.fillStyle = i % 3 ? '#ffd24a' : '#fff3b0'; c.fillRect(x - 19 + i * 3.6, y - 19 - (i * 7 % 5), 4, 5); } }
@@ -496,6 +728,8 @@ const Slot = (() => {
             } else if (scena.fase === 'aria') { const base = Math.round(p.volte * scena.puntata) - Math.round(p.presi.reduce((n, x) => n + x.vale, 0) * scena.puntata); scritta(`🪙 ${Math.min(Math.round(p.volte * scena.puntata), Math.max(0, base) + scena.conto)}`, LARGO / 2, 34, 28, '#ffe15a'); }
         };
 
+        Object.assign(scene, MariScene({ c, LARGO, SCURO, scritta, luce, sfuma, stelle, parti, immagine, forziere, moneta, suoni, vibra, fermo, figure, caso, stringi, tasti, fine: () => fineBonus(), H: () => H, ora: () => orologio, scena: () => scena, monete: (v) => Math.round(v * scena.puntata), scuoti: (n) => { scossa = n; } }));
+
         /* ── Ciclo ── */
         const passo = (ora) => {
             if (!aperto) return;
@@ -504,21 +738,30 @@ const Slot = (() => {
             c.setTransform(tela.width / LARGO, 0, 0, tela.width / LARGO, 0, 0); c.imageSmoothingEnabled = false;
             muoviParti(s);
             if (scossa > 0) { scossa = Math.max(0, scossa - s * 2.5); if (!fermo) c.translate(caso(-4, 4) * scossa, caso(-4, 4) * scossa); }
-            if (scena?.p) {
+            if (scena?.p && scena.tipo !== 'pescata') {
+                scena.t += s;
+                if (scena.tipo === 'burrasca') {
+                    if (corsa) muovi(s); else if (scena.fase === 'gioca' && !scena.finita && (scena.attesa -= s) <= 0) giroBurrasca();
+                    if (mostrate) mostrate.t += s;
+                    disegnaMacchina(s);
+                    if (scena.finita && scena.t - scena.finita > 0.9) fineBonus();
+                } else scene[scena.tipo].disegna(scena.fase === 'gioca' ? s : 0);
+                disegnaParti();
+            } else if (scena?.p) {
                 scena.t += s;
                 if (scena.fase === 'gioca') { for (let r = s; r > 0; r -= 1 / 60) avanza(scena.p, Math.min(r, 1 / 60)); fatti(); }
                 disegnaPescata(s);
                 if (scena.fase === 'aria' && scena.t > scena.durata) finePescata();
-            } else { if (corsa) muovi(s); if (mostrate) mostrate.t += s; disegnaMacchina(); disegnaParti(); }
+            } else { if (corsa) muovi(s); if (mostrate) mostrate.t += s; disegnaMacchina(s); if (festa) disegnaFesta(s); disegnaParti(); if (viaggio) disegnaViaggio(s); }
         };
         misura = () => { const r = q('.s-vetro').getBoundingClientRect(); if (!r.width) return; const largo = Math.round(Math.min(960, r.width * Math.min(2, devicePixelRatio || 1))); tela.width = largo; tela.height = Math.round(largo * r.height / r.width); H = LARGO * r.height / r.width; };
 
         /* ── Premi e regole ── */
         const mostraPremi = () => {
-            const s = leggi(), riga = (id, testo) => `<tr><th><canvas data-s="${id}"></canvas></th>${testo}</tr>`, puntata = s.omaggi ? PUNTATE[0] : s.puntata;
+            const s = leggi(), riga = (id, testo) => `<tr><th><canvas data-s="${id}"></canvas></th>${testo}</tr>`, puntata = s.omaggi ? PUNTATE[0] : s.puntata, m = mareDi(s.mare);
             sopra.hidden = false;
-            sopra.innerHTML = `<div class="s-cartello s-premi"><h3>Premi con puntata ${puntata}</h3><table><tr><td></td><td>3</td><td>4</td><td>5</td></tr>${Object.entries(PREMI).reverse().map(([id, v]) => riga(id, v.map((x) => `<td>${Math.round(x * puntata)}</td>`).join(''))).join('')}${riga(JOLLY, '<td colspan="3">Vale qualsiasi pesce</td>')}${riga(AMO, '<td colspan="3">Tre: Grande Pescata</td>')}</table>
-                <p>Contano ${LINEE.length} linee, da sinistra a destra. Se ne vinci più d'una, si sommano.</p><p>Nella Grande Pescata vinci fino a ${MASSIMO} volte la puntata: dipende da quanto sei bravo.</p><p>Ogni giorno ${OMAGGI} giri gratis. Si gioca solo con le monete del gioco: non si comprano e non valgono soldi veri. I rulli da soli ne restituiscono circa 40 ogni 100: il resto è nella pescata.</p><button class="btn" data-ok>Ho capito</button></div>`;
+            sopra.innerHTML = `<div class="s-cartello s-premi"><h3>${m.borgo}, puntata ${puntata}</h3><table><tr><td></td><td>3</td><td>4</td><td>5</td></tr>${Object.entries(premiDi(s.mare)).reverse().map(([id, v]) => riga(id, v.map((x) => `<td>${Math.round(x * puntata)}</td>`).join(''))).join('')}${riga(JOLLY, '<td colspan="3">Vale qualsiasi pesce</td>')}${riga(AMO, `<td colspan="3">Tre: ${Mari.BONUS[m.bonus]}</td>`)}</table>
+                <p>Contano ${LINEE.length} linee, da sinistra a destra. Se ne vinci più d'una, si sommano.</p><p><b>In questo mare:</b> ${m.regola}</p><p><b>${Mari.BONUS[m.bonus]}:</b> ${m.premio}</p><p>Ogni giorno ${OMAGGI} giri gratis. Si gioca solo con le monete del gioco: non si comprano e non valgono soldi veri. In media ne tornano poco più di 90 ogni 100, contando i bonus, in tutti i mari.</p><button class="btn" data-ok>Ho capito</button></div>`;
             sopra.querySelectorAll('canvas').forEach((t) => { const im = immagine(t.dataset.s); t.width = im.width; t.height = im.height; t.getContext('2d').drawImage(im, 0, 0); });
             q('[data-ok]').focus({ preventScroll: true });
         };
@@ -530,7 +773,12 @@ const Slot = (() => {
             const d = b.dataset;
             if (b.matches('.p-chiudi')) chiudi();
             else if ('audio' in d) { suoni.cambia(); testata(); }
-            else if ('premi' in d) { if (!scena && !corsa) mostraPremi(); }
+            else if ('premi' in d) { if (!scena && !corsa && !festa && !viaggio) mostraPremi(); }
+            else if ('rotta' in d) { if (!scena && !corsa && !festa && !viaggio) mostraRotta(); }
+            else if (d.mare) salpa(d.mare);
+            else if ('comincia' in d) comincia();
+            else if ('sali' in d) scene.scalinata.tocca();
+            else if ('basta' in d) scene.scalinata.basta();
             else if ('ok' in d) { sopra.hidden = true; q('[data-gira]').focus({ preventScroll: true }); }
             else if ('gira' in d) gira();
             else if (d.punta) { const s = leggi(); s.puntata = PUNTATE[stringi(PUNTATE.indexOf(s.puntata) + Number(d.punta), 0, PUNTATE.length - 1)]; salva(s); suoni.nota(500, 0.04, { volume: 0.02 }); plancia(); }
@@ -539,21 +787,26 @@ const Slot = (() => {
         };
         // Il dito guida l'amo ovunque tocchi: conta quanto si sposta, così la mano non copre la scena.
         let dito = null;
-        const gioco = () => scena?.fase === 'gioca';
+        const gioco = () => scena?.fase === 'gioca' && scena.tipo === 'pescata';
         const vetro = q('.s-vetro');
-        vetro.onpointerdown = (ev) => { if (!gioco()) return; vetro.setPointerCapture(ev.pointerId); dito = { x: ev.clientX, da: scena.p.mira }; };
+        vetro.onpointerdown = (ev) => {
+            if (ev.target.closest('button, .s-sopra')) return;
+            if (festa) { finisciFesta(); return; }
+            if (scena?.fase === 'gioca' && scena.tipo !== 'pescata') { suoni.sveglia(); const a = vetro.getBoundingClientRect(), z = LARGO / a.width; if (scena.tipo === 'burrasca') { if (corsa) corsa.fretta = true; } else scene[scena.tipo].tocca((ev.clientX - a.left) * z, (ev.clientY - a.top) * z); return; }
+            if (!gioco()) return; vetro.setPointerCapture(ev.pointerId); dito = { x: ev.clientX, da: scena.p.mira }; };
         vetro.onpointermove = (ev) => { if (!gioco()) return; const z = LARGO / vetro.clientWidth; if (dito) scena.p.mira = stringi(dito.da + (ev.clientX - dito.x) * z * 1.35, 28, LARGO - 28); else if (ev.pointerType === 'mouse') scena.p.mira = stringi((ev.clientX - vetro.getBoundingClientRect().left) * z, 28, LARGO - 28); };
         vetro.onpointerup = vetro.onpointercancel = () => { dito = null; };
-        el.onkeydown = (ev) => { const v = { ArrowLeft: -26, ArrowRight: 26 }[ev.key]; if (v && gioco()) { ev.preventDefault(); scena.p.mira = stringi(scena.p.mira + v, 28, LARGO - 28); } };
+        el.onkeydown = (ev) => {
+            if (scena?.fase === 'gioca' && scene[scena.tipo] && !ev.target.closest('button') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' '].includes(ev.key)) { ev.preventDefault(); if (!ev.repeat) scene[scena.tipo].tasto(ev.key); return; } const v = { ArrowLeft: -26, ArrowRight: 26 }[ev.key]; if (v && gioco()) { ev.preventDefault(); scena.p.mira = stringi(scena.p.mira + v, 28, LARGO - 28); } };
 
         occhio.observe(vetro);
         testata(); plancia(); misura();
         document.fonts?.load?.('700 20px Fraunces').catch(() => {});
         giro = requestAnimationFrame(passo);
-        if (leggi().bonus) { preparaPescata(); } else { dici('Tre ami d\'oro: Grande Pescata!'); q('[data-gira]').focus({ preventScroll: true }); }
+        if (leggi().bonus) { preparaBonus(); } else { dici(`Tre ami d'oro: ${Mari.BONUS[mareDi(leggi().mare).bonus]}!`); q('[data-gira]').focus({ preventScroll: true }); }
         racconta('sala');
-        partita = { get scena() { return scena; }, get corsa() { return corsa; }, get esito() { return esito; } };
+        partita = { get scena() { return scena; }, get corsa() { return corsa; }, get esito() { return esito; }, get festa() { return festa; }, get viaggio() { return viaggio; } };
     }
 
-    return { apri, gioca, get aperto() { return aperto; }, get partita() { return partita; }, motore: { PREMI, QUANTI, LINEE, RULLI, PUNTATE, GARANZIA, OMAGGI, JOLLY, AMO, MASSIMO, controlla, estrai, nuovaPescata, avanza, doveNuota, FONDO, LARGO } };
+    return { apri, gioca, get aperto() { return aperto; }, get partita() { return partita; }, motore: { PREMI, QUANTI, LINEE, RULLI, PUNTATE, GARANZIA, OMAGGI, JOLLY, AMO, MASSIMO, simbolo, premiDi, controlla, estrai, nuovaPescata, avanza, doveNuota, FONDO, LARGO } };
 })();

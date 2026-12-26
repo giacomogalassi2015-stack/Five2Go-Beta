@@ -426,7 +426,7 @@ const Pesca = (() => {
             <div class="p-mare" id="p-mare" role="tabpanel" aria-labelledby="p-t1"><canvas class="p-tela" aria-hidden="true"></canvas><p class="p-msg" role="status"></p><p class="p-luogo"></p><div class="p-aiuti" role="group" aria-label="Aiutini per il prossimo lancio"></div><button class="p-radio" aria-label="Radiolina"></button>
                 <div class="p-cartellino" aria-hidden="true" hidden><b></b><i></i></div>
                 <div class="p-comando" aria-hidden="true"><svg viewBox="0 0 200 108"><path class="fondo" d="${ARCO}"/><path class="giusto" pathLength="100" d="${ARCO}"/><path class="valore" pathLength="100" d="${ARCO}"/><circle class="ago" r="9"/></svg><i class="p-freccia sx">◀</i><i class="p-freccia dx">▶</i></div>
-                <button class="btn p-azione"></button><div class="p-preso" hidden></div></div>
+                <button class="btn p-azione"></button><button class="p-tascabile" data-cassetta aria-expanded="false" hidden></button><div class="p-velo" hidden></div><div class="p-preso" hidden></div></div>
             <div class="p-albo" id="p-albo" role="tabpanel" aria-labelledby="p-t2" hidden></div>`;
         const q = (s) => el.querySelector(s);
         const [mare, tela, msg, azione, carta, albo] = ['.p-mare', '.p-tela', '.p-msg', '.p-azione', '.p-preso', '.p-albo'].map(q);
@@ -447,7 +447,8 @@ const Pesca = (() => {
         guardaCielo();
         // Quello vero arriva dopo un attimo: cambia solo se non c'è già una lenza in acqua.
         Cielo.misure().then(() => { if (!fine.signal.aborted && io.stato === 'pronto') passa('pronto'); }).catch(() => { /* senza rete vale quello inventato */ });
-        const tastoRadio = q('.p-radio');
+        const tastoRadio = q('.p-radio'), cassetta = q('[data-cassetta]'), vassoio = q('.p-velo');
+        for (const n of ['pointerdown', 'touchstart']) vassoio.addEventListener(n, (ev) => ev.stopPropagation(), { passive: true }); // sceglie, non lancia
         const mostraRadio = () => { tastoRadio.setAttribute('aria-pressed', String(radio.accesa)); tastoRadio.title = radio.accesa ? 'Spegni la radio' : 'Accendi la radio'; };
         mostraRadio();
         /** Pulsanti sopra il mare: toccarli non è un lancio. */
@@ -508,8 +509,9 @@ const Pesca = (() => {
             delete mare.dataset.allarme;
             q('.p-luogo').innerHTML = `${Momento.crepuscolo ? '🌅' : Momento.icona}${tempo.cielo === 'sereno' ? '' : dati.clima.cielo[tempo.cielo].icona} <b>${e(dati.clima.cielo[tempo.cielo].nome)}</b> · ${e(dati.clima.mare[tempo.mare].nome)} · ${e(mio.nome)}`;
             if (['pronto', 'fuga'].includes(stato) && Leggende.adesso(borgo, tempo) && !collezione()[Leggende.adesso(borgo, tempo).id]) q('.p-luogo').innerHTML += '<br><b class="p-leggenda">✨ Qualcosa si muove al largo…</b>';
-            q('.p-aiuti').hidden = !['pronto', 'fuga'].includes(stato);
-            if (!q('.p-aiuti').hidden) mostraAiuti();
+            const fermi = ['pronto', 'fuga'].includes(stato);
+            q('.p-aiuti').hidden = !fermi;
+            if (fermi) mostraAiuti(); else cassetta.hidden = vassoio.hidden = true;
             azione.innerHTML = stato === 'cattura' ? '<i class="p-rocchetto"></i>' : `<b>${comando}</b>${nota ? `<small>${nota}</small>` : ''}`;
             azione.setAttribute('aria-label', stato === 'cattura' ? T ? 'Mulinello: segui le indicazioni' : 'Mulinello: tieni premuto per recuperare, frecce destra e sinistra per inclinare la canna' : [comando, nota].filter(Boolean).join(', '));
             azione.hidden = ['preso', 'salpo'].includes(stato);
@@ -525,17 +527,43 @@ const Pesca = (() => {
             const { borsa, attrezzi, canne } = PesciStore.leggi();
             for (const id of accesi) if (!borsa[id]) accesi.delete(id);
             const finiscono = Object.entries(dati.mercato.attrezzi).filter(([id]) => attrezzi[id].livello && attrezzi[id].resta <= 2);
-            q('.p-aiuti').innerHTML = (canne.length > 1 ? `<div class="p-canne" role="group" aria-label="Canna">${canne.map((id) => `<button data-canna="${id}" aria-pressed="${id === canna}"><i aria-hidden="true">${dati.canne[id].icona}</i>${e(dati.canne[id].nome)}</button>`).join('')}</div>` : '')
-                + Object.entries(AIUTI).filter(([id]) => borsa[id]).map(([id, x]) => `<button class="p-esca" data-aiuto="${id}" aria-pressed="${accesi.has(id)}"><i aria-hidden="true">${x.icona}</i>${e(x.nome)} <b>×${borsa[id]}</b></button>`).join('')
+            const esche = Object.keys(AIUTI).filter((id) => borsa[id]);
+            cassetta.hidden = canne.length < 2 && !esche.length;
+            cassetta.innerHTML = `<canvas data-attrezzo="${canna}"></canvas><b>${e(dati.canne[canna].nome)}</b>${accesi.size ? `<em>${[...accesi].map((id) => AIUTI[id].icona).join('')}</em>` : ''}`;
+            cassetta.setAttribute('aria-label', `Apri la cassetta. Canna: ${dati.canne[canna].nome}${accesi.size ? `, con ${[...accesi].map((id) => AIUTI[id].nome).join(' e ')}` : ''}`);
+            const alto = vassoio.firstElementChild?.scrollTop ?? 0;
+            vassoio.classList.remove('sale'); // sale solo quando si apre, non a ogni scelta
+            vassoio.innerHTML = `<div class="p-vassoio"><h3>La cassetta</h3>${canne.length > 1 ? `<div class="p-canne" role="group" aria-label="Canna">${canne.map((id) => `<button data-canna="${id}" aria-pressed="${id === canna}"><canvas data-attrezzo="${id}"></canvas><span><b>${e(dati.canne[id].nome)}</b><small>${e(dati.canne[id].testo)}</small></span></button>`).join('')}</div>` : ''}
+                ${esche.length ? `<h4>Esche per il prossimo lancio</h4><div class="p-esche">${esche.map((id) => `<button data-aiuto="${id}" aria-pressed="${accesi.has(id)}"><i aria-hidden="true">${AIUTI[id].icona}</i><span><b>${e(AIUTI[id].nome)} ×${borsa[id]}</b><small>${e(AIUTI[id].testo)}</small></span></button>`).join('')}</div>` : ''}<button class="btn" data-pronta>Pronto!</button></div>`;
+            vassoio.firstElementChild.scrollTop = alto;
+            for (const x of [cassetta, vassoio]) x.querySelectorAll('[data-attrezzo]').forEach(disegnaAttrezzo);
+            q('.p-aiuti').innerHTML = ''
                 + (finiscono.length ? `<p class="p-finisce">🔧 Da cambiare presto: ${finiscono.map(([, x]) => e(x.nome.toLowerCase())).join(', ')}</p>` : '');
         };
+        /** Le quattro canne, disegnate in piccolo: il fusto e quello che ci si attacca. */
+        const disegnaAttrezzo = (t) => {
+            t.width = 40; t.height = 40;
+            const k = t.getContext('2d'), id = t.dataset.attrezzo, r = (x, y, w, h, col) => { k.fillStyle = col; k.fillRect(x, y, w, h); };
+            const [legno, luce, lungo] = { galleggiante: ['#a8642c', '#d99a52', 26], spinning: ['#2f6675', '#6fb3c4', 24], surf: ['#c4552d', '#f0a070', 31], bolentino: ['#4c5a8a', '#8f9fd0', 19] }[id];
+            for (const [d, col] of [[1, '#2b1f33'], [0, legno]]) for (let i = 0; i < lungo; i++) r(5 + i - d, 35 - i - d, (i < 9 ? 3 : 2) + d * 2, (i < 9 ? 3 : 2) + d * 2, i < 7 && !d ? '#5d3a24' : col);
+            for (let i = 9; i < lungo; i += 2) r(5 + i, 35 - i, 1, 1, luce);
+            r(13, 30, 8, 8, '#2b1f33'); r(14, 31, 6, 6, '#c9d3da'); r(16, 33, 2, 2, '#2b1f33'); // mulinello
+            const x = 5 + lungo, y = 36 - lungo; // la punta, da cui scende il filo
+            const giu = id === 'bolentino' ? 30 : 24;
+            for (let i = y; i < giu; i++) r(x, i, 1, 1, '#ffffff');
+            if (id === 'galleggiante') { r(x - 3, 20, 7, 10, '#2b1f33'); r(x - 2, 21, 5, 4, '#e2453a'); r(x - 2, 25, 5, 4, '#ffffff'); r(x, 17, 1, 4, '#e2453a'); }
+            else if (id === 'spinning') { r(x - 2, 23, 6, 13, '#2b1f33'); r(x - 1, 24, 4, 11, '#ffd24a'); r(x - 1, 24, 2, 5, '#fff3b0'); r(x + 1, 30, 1, 2, '#c4552d'); r(x + 2, 35, 3, 1, '#2b1f33'); }
+            else if (id === 'surf') { for (let i = 0; i < 5; i++) { r(x - i - 2, 23 + i * 2, i * 2 + 5, 3, '#2b1f33'); } for (let i = 0; i < 4; i++) r(x - i - 1, 25 + i * 2, i * 2 + 3, 2, i ? '#8a98a0' : '#c9d3da'); }
+            else { for (const j of [21, 26]) { r(x, j, 5, 1, '#fff'); r(x + 4, j, 1, 3, '#e9c46a'); } r(x - 3, 30, 7, 8, '#2b1f33'); r(x - 2, 31, 5, 6, '#6b7680'); r(x - 2, 31, 2, 3, '#c9d3da'); }
+        };
+        const apriCassetta = (si) => { vassoio.hidden = !si; vassoio.classList.toggle('sale', si); cassetta.setAttribute('aria-expanded', String(si)); (si ? vassoio.querySelector('[aria-pressed=true], button') : azione).focus({ preventScroll: true }); };
         const cambiaCanna = (id) => {
             if (!['pronto', 'fuga'].includes(io.stato)) return;
             canna = PesciStore.impugna(id);
             T = Tecniche[canna];
             io.lanci = 0;
             passa('pronto', esperto() ? '' : `${dati.canne[canna].nome}|${dati.canne[canna].testo}`);
-            azione.focus({ preventScroll: true });
+            vassoio.querySelector(`[data-canna=${canna}]`).focus({ preventScroll: true });
         };
         const usaAiuto = (id) => {
             if (!['pronto', 'fuga'].includes(io.stato)) return;
@@ -544,7 +572,7 @@ const Pesca = (() => {
             if (id === 'lustrino' && canna === 'spinning') nuoveOmbre();
             dici(`${AIUTI[id].nome}|${acceso ? AIUTI[id].testo : 'Resta nello zaino.'}`);
             mostraAiuti();
-            azione.focus({ preventScroll: true });
+            vassoio.querySelector(`[data-aiuto=${id}]`).focus({ preventScroll: true });
         };
         const conta = () => { q('.p-conto').textContent = `${pescabili().filter((p) => collezione()[p.id]).length}/${pescabili().length}`; };
 
@@ -617,6 +645,7 @@ const Pesca = (() => {
         ascolta(el, 'contextmenu', (ev) => ev.preventDefault());
         const tasto = (ev) => [' ', 'Enter'].includes(ev.key);
         const frecce = { ArrowLeft: -1, ArrowRight: 1 };
+        ascolta(el, 'cancel', (ev) => { if (!vassoio.hidden) { ev.preventDefault(); apriCassetta(false); } }); // Esc chiude prima la cassetta
         ascolta(el, 'keydown', (ev) => {
             if (io.stato === 'cattura' && frecce[ev.key]) { ev.preventDefault(); io.piega = frecce[ev.key]; }
             if (io.stato === 'carica' && canna === 'spinning' && frecce[ev.key]) { ev.preventDefault(); io.piega = stringi(io.piega + frecce[ev.key] * 0.12, -1, 1); }
@@ -688,6 +717,8 @@ const Pesca = (() => {
             const tab = target.closest('[data-tab]')?.dataset.tab, id = target.closest('[data-id]')?.dataset.id;
             if (target.closest('.p-chiudi')) chiudi();
             else if (target === tastoRadio) { radio.cambia(); mostraRadio(); azione.focus({ preventScroll: true }); }
+            else if (target.closest('[data-cassetta]')) apriCassetta(true);
+            else if (target === vassoio || target.closest('[data-pronta]')) apriCassetta(false);
             else if (target.closest('[data-canna]:not(.p-mare)')) cambiaCanna(target.closest('[data-canna]').dataset.canna);
             else if (target.closest('[data-aiuto]')) usaAiuto(target.closest('[data-aiuto]').dataset.aiuto);
             else if (tab) mostra(tab);

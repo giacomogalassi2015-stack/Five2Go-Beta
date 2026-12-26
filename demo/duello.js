@@ -6,6 +6,8 @@
    ci si sposta, oppure si fa la contro-onda all'ultimo momento. Due colpi insieme alla stessa quota = tiro alla fune.
    Quello che si impara giocando: l'affondo (ritoccare quando il cerchio si chiude), la finta (cambiare quota mentre si carica),
    la catena (colpi diversi di fila), l'Onda grande (una per tipo di pesce), gli oggetti portati dal mare e i talenti di ogni pesce.
+   Fra amici (rete.js) `lui` è una persona: d.umano spegne l'allenatore, il gioco gira sul telefono dell'Host e l'altro riceve `scatta(d)`,
+   lo stato visto dalla sua parte, e lo rimette nel suo duello con `ricevi`.
    Durante il duello non si salva nulla: XP, evoluzioni e cura si scrivono in pesciStore.js alla fine. */
 const Duello = (() => {
     const caso = (lista) => lista[Math.floor(Math.random() * lista.length)];
@@ -57,8 +59,9 @@ const Duello = (() => {
             return { uid: null, specieId: specie.id, livello, borgoCattura: borgo, talenti };
         });
     };
-    const nuovo = (miei, suoi, borgo, giornata = 'serena') => {
+    const nuovo = (miei, suoi, borgo, giornata = 'serena', umano = false) => {
         const d = {
+            umano, cambioLui: false, attesaLui: 0, ritardo: 0, // solo fra amici: chi deve scegliere il prossimo pesce, e il ritardo della linea in secondi
             miei: miei.map(combattente), suoi: suoi.map(combattente), io: 0, lui: 0, borgo, t: 0, scesi: new Set([0]), battuti: [], cambio: false, attesaCambio: 0,
             mare: { tipo: dati.regioni[borgo].mare, verso: caso([-1, 1]), resta: 14, prossimo: null, onda: 3 }, presa: null, eventi: [], esito: null,
             giornata, cose: [], prossimaCosa: 4, marea: { io: 0, lui: 0 }, catena: { io: { n: 0, resta: 0, ultima: null, uguali: 0 }, lui: { n: 0, resta: 0, ultima: null, uguali: 0 } },
@@ -80,7 +83,7 @@ const Duello = (() => {
     /** Riempie la barra dell'Onda grande. */
     const gonfia = (d, chi, quanto) => {
         const c = attivo(d, chi), prima = d.marea[chi];
-        d.marea[chi] = Math.min(100, prima + quanto * (ha(c, 'maroso') ? 1.3 : 1) * (chi === 'io' ? 1.1 : c.livello < PRINCIPIANTE ? 0.45 : 0.8));
+        d.marea[chi] = Math.min(100, prima + quanto * (ha(c, 'maroso') ? 1.3 : 1) * (d.umano ? 1 : chi === 'io' ? 1.1 : c.livello < PRINCIPIANTE ? 0.45 : 0.8));
         if (prima < 100 && d.marea[chi] === 100) d.eventi.push({ che: 'piena', chi });
     };
     const raggio = (m) => (m.larga ? 1.4 : 0.55);
@@ -119,7 +122,7 @@ const Duello = (() => {
         Object.assign(c, { stato: 'ko', resta: 0, mossa: null });
         const l = attivo(d, altro(chi));
         if (l.stato !== 'ko') Object.assign(l, libero);
-        if (chi === 'lui') { d.battuti.push(c); if (d.lui + 1 >= d.suoi.length) d.esito ??= 'vinta'; else c.resta = 1.3; }
+        if (chi === 'lui') { d.battuti.push(c); if (d.umano ? !d.suoi.some((x) => x.ps > 0) : d.lui + 1 >= d.suoi.length) d.esito ??= 'vinta'; else if (d.umano) d.cambioLui = true; else c.resta = 1.3; }
         else if (d.miei.some((x) => x.ps > 0)) d.cambio = true;
         else d.esito ??= 'persa';
     };
@@ -152,28 +155,28 @@ const Duello = (() => {
         const c = attivo(d, chi);
         if (c.stato !== 'carica' || !c.mossa.potenza || c.provato) return false;
         c.provato = true;
-        c.perfetto = c.resta <= finestra(c);
+        c.perfetto = c.resta <= finestra(c) + (chi === 'lui' ? d.ritardo : 0); // chi è lontano vede tutto un attimo dopo
         d.eventi.push({ che: c.perfetto ? 'affondo' : 'presto', chi });
         return c.perfetto;
     };
     /** Onda grande: serve la barra piena, non costa fiato. */
     const onda = (d, chi) => {
         const c = attivo(d, chi), x = dati.onde[c.specie.tipo];
-        if (d.marea[chi] < 100 || d.presa || d.cambio || c.stato !== 'libero') return false;
+        if (d.marea[chi] < 100 || d.presa || d.cambio || d.cambioLui || c.stato !== 'libero') return false;
         d.marea[chi] = 0;
         const m = { ...x, onda: true, tipo: c.specie.tipo, potenza: 78, precisione: 100 };
         Object.assign(c, { stato: 'carica', resta: 1.15, durata: 1.15, mossa: m, vuole: quota(c), parata: 0, provato: false, perfetto: false, finta: false, mira: attivo(d, altro(chi)).y });
         d.eventi.push({ che: 'onda', chi, m });
         return true;
     };
-    const puo = (d, chi, m) => { const c = attivo(d, chi); return !d.presa && !d.cambio && c.stato === 'libero' && c.fiato >= costo(m) * 0.5 && usiRimasti(c, m) > 0; };
+    const puo = (d, chi, m) => { const c = attivo(d, chi); return !d.presa && !d.cambio && !d.cambioLui && c.stato === 'libero' && c.fiato >= costo(m) * 0.5 && usiRimasti(c, m) > 0; };
     const attacca = (d, chi, i) => {
         const c = attivo(d, chi), m = c.specie.mosse[i];
         if (!m || !puo(d, chi, m)) return false;
         c.fiato -= costo(m);
         if (dati.effetti[m.effetto]?.usi) c.usi[m.nome] = (c.usi[m.nome] ?? 0) + 1;
         // Il colpo parte dalla corsia in cui ci si trova.
-        const tempo = carica(m) * (chi === 'lui' ? (c.livello < PRINCIPIANTE ? 1.5 : 1.2) : 1);
+        const tempo = carica(m) * (chi === 'lui' && !d.umano ? (c.livello < PRINCIPIANTE ? 1.5 : 1.2) : 1);
         Object.assign(c, { stato: 'carica', resta: tempo, durata: tempo, mossa: m, vuole: quota(c), parata: 0, provato: false, perfetto: false, finta: false });
         const k = d.catena[chi];
         k.uguali = k.provata === m.nome ? k.uguali + 1 : 0;
@@ -183,8 +186,8 @@ const Duello = (() => {
     };
     const para = (d, chi) => {
         const c = attivo(d, chi);
-        if (d.presa) { if (chi === 'io') tira(d); return true; }
-        if (d.cambio || c.stato !== 'libero' || c.ripara > 0 || c.fiato < COSTO_PARATA) return false;
+        if (d.presa) { if (chi === 'io') tira(d); else if (d.umano) d.presa.forza -= 0.1 / d.presa.mio; return true; }
+        if (d.cambio || d.cambioLui || c.stato !== 'libero' || c.ripara > 0 || c.fiato < COSTO_PARATA) return false;
         Object.assign(c, { parata: PARATA, ripara: RIPARA, fiato: c.fiato - COSTO_PARATA });
         d.eventi.push({ che: 'parata', chi });
         return true;
@@ -195,7 +198,15 @@ const Duello = (() => {
     const confronto = (d) => stringi(forza(attivo(d, 'io')) / forza(attivo(d, 'lui')), 0.4, 2.5);
     /** Tiro alla fune: ogni tocco è uno strattone, tanto più lungo quanto più il pesce è forte. */
     const tira = (d) => { if (d.presa) { d.presa.forza += 0.1 * d.presa.mio; d.presa.tocchi += 1; } };
-    const cambia = (d, i) => {
+    const cambiaLui = (d, i) => {
+        if (i === d.lui || !(d.suoi[i]?.ps > 0) || d.esito || (!d.cambioLui && (d.attesaLui > 0 || d.presa || d.cambio || attivo(d, 'lui').stato !== 'libero'))) return false;
+        d.cambioLui = false;
+        d.attesaLui = ATTESA_CAMBIO;
+        entra(d, 'lui', i);
+        return true;
+    };
+    const cambia = (d, i, chi = 'io') => {
+        if (chi === 'lui') return cambiaLui(d, i);
         if (i === d.io || !(d.miei[i]?.ps > 0) || d.esito || (!d.cambio && (d.attesaCambio > 0 || d.presa || attivo(d, 'io').stato !== 'libero'))) return false;
         d.cambio = false;
         d.attesaCambio = ATTESA_CAMBIO;
@@ -239,7 +250,7 @@ const Duello = (() => {
             const mia = attivo(d, 'io'), sua = attivo(d, 'lui');
             // Chi è più forte parte in vantaggio, tira più lungo e subisce meno: a forze pari decidono le dita.
             const f = confronto(d);
-            d.presa = { forza: Math.log2(f) * 0.3, resta: 3.2, tocchi: 0, rapporto: f, mio: Math.sqrt(f), suo: (0.3 + stringi(sua.livello / 100) * 0.22) / Math.sqrt(f), mosse: { io: mia.mossa, lui: sua.mossa } };
+            d.presa = { forza: Math.log2(f) * 0.3, resta: 3.2, tocchi: 0, rapporto: f, mio: Math.sqrt(f), suo: d.umano ? 0 : (0.3 + stringi(sua.livello / 100) * 0.22) / Math.sqrt(f), mosse: { io: mia.mossa, lui: sua.mossa } };
             for (const c of [mia, sua]) Object.assign(c, { stato: 'presa', resta: 0, mossa: null });
             d.eventi.push({ che: 'presa', rapporto: f });
             return;
@@ -379,7 +390,7 @@ const Duello = (() => {
         if (k.resta > 0 && (k.resta -= s) <= 0) { if (k.n) d.eventi.push({ che: 'spezzata', chi }); k.n = 0; }
         if (c.mossa?.segue && c.stato === 'carica') c.mira = a.y;
         c.ripara = Math.max(0, c.ripara - s);
-        if (c.stato === 'ko') { if (chi === 'lui' && !d.esito && (c.resta -= s) <= 0) entra(d, 'lui', d.lui + 1); return; }
+        if (c.stato === 'ko') { if (chi === 'lui' && !d.umano && !d.esito && (c.resta -= s) <= 0) entra(d, 'lui', d.lui + 1); return; }
         if (c.veleno && (c.veleno.tic -= s) <= 0) {
             c.veleno.tic = 2; c.veleno.resta -= 2;
             if (c.veleno.resta <= 0) c.veleno = null;
@@ -397,7 +408,7 @@ const Duello = (() => {
         if (c.stato === 'libero') { if (c.fiato <= 0) affanna(d, chi); return; }
         if ((c.resta -= s) > 0) return;
         if (c.stato === 'carica') {
-            if (c.mossa.potenza) { const volo = c.mossa.onda ? 0.42 : VOLO; Object.assign(c, { stato: 'scatto', resta: volo, durata: volo }); d.eventi.push({ che: 'scatto', chi }); } else { const m = c.mossa; Object.assign(c, { stato: 'libero', mossa: null }); applica(d, chi, m); }
+            if (c.mossa.potenza) { const volo = (c.mossa.onda ? 0.42 : VOLO) + (chi === 'io' ? d.ritardo : 0); /* il tempo che l'amico lontano veda il colpo e risponda */ Object.assign(c, { stato: 'scatto', resta: volo, durata: volo }); d.eventi.push({ che: 'scatto', chi }); } else { const m = c.mossa; Object.assign(c, { stato: 'libero', mossa: null }); applica(d, chi, m); }
         } else if (c.stato === 'scatto') colpisce(d, chi);
         else if (c.stato === 'affanno') Object.assign(c, { stato: 'libero', fiato: 38 });
         else if (['rientro', 'stordito', 'entra'].includes(c.stato)) { Object.assign(c, { stato: 'libero', mossa: null }); if (c.fiato <= 0) affanna(d, chi); }
@@ -405,9 +416,10 @@ const Duello = (() => {
     const affanna = (d, chi) => { Object.assign(attivo(d, chi), { stato: 'affanno', resta: 2.3, durata: 2.3, fiato: 0 }); d.eventi.push({ che: 'affanno', chi }); };
     /** Avanza di `s` secondi. Si ferma da solo quando tocca scegliere il prossimo pesce (d.cambio) o a fine duello (d.esito). */
     const avanza = (d, s) => {
-        if (d.esito || d.cambio) return d;
+        if (d.esito || d.cambio || d.cambioLui) return d;
         d.t += s;
         d.attesaCambio = Math.max(0, d.attesaCambio - s);
+        d.attesaLui = Math.max(0, d.attesaLui - s);
         if (d.presa) {
             const p = d.presa;
             p.resta -= s;
@@ -417,7 +429,7 @@ const Duello = (() => {
         }
         mare(d, s);
         cose(d, s);
-        pensa(d, s);
+        if (!d.umano) pensa(d, s);
         for (const chi of ['io', 'lui']) if (!d.presa && !d.esito && !d.cambio) passo(d, chi, s);
         return d;
     };
@@ -439,5 +451,49 @@ const Duello = (() => {
         return d.esito === 'vinta' ? Object.keys(fatte).filter((k) => fatte[k]) : [];
     };
 
-    return { usaDati(x) { dati = x; }, squadraRivale, nuovo, avanza, attivo, quota, muovi, puo, attacca, para, cambia, costo, carica, raggio, usiRimasti, danno, premio, stile, medaglie, diCasa, prende, affonda, finestra, onda, VOLO, PERFETTA };
+    /* ── Fra amici: lo stato per l'altro telefono, già girato (il suo pesce è `io`) ── */
+    const CAMPI = ['ps', 'y', 'vuole', 'fiato', 'stato', 'resta', 'durata', 'parata', 'ripara', 'effetti', 'veleno', 'provato', 'perfetto', 'finta', 'mira', 'usi'];
+    const corto = (k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
+    const quale = (c, m) => (!m ? null : m.onda ? 'onda' : c.specie.mosse.indexOf(m));
+    const scatta = (d, eventi = []) => {
+        const pesce = (c, mio) => ({ ...Object.fromEntries(CAMPI.map((k) => [k, c[k]])), m: quale(c, c.mossa), ...(mio && c.stato === 'scatto' ? { resta: Math.max(0.01, c.resta - d.ritardo), durata: c.durata - d.ritardo } : {}) });
+        const gira = (x) => ({ io: x.lui, lui: x.io }), p = d.presa, catena = ({ n, resta }) => ({ n, resta });
+        return JSON.stringify({
+            io: d.lui, lui: d.io, a: pesce(attivo(d, 'lui')), b: pesce(attivo(d, 'io'), true), miei: d.suoi.map((c) => c.ps), suoi: d.miei.map((c) => c.ps), t: d.t,
+            cambio: d.cambioLui, cambioLui: d.cambio, attesaCambio: d.attesaLui, marea: gira(d.marea), catena: { io: catena(d.catena.lui), lui: catena(d.catena.io) },
+            mare: d.mare.tipo === 'risacca' ? d.mare : { ...d.mare, verso: -d.mare.verso }, cose: d.cose.map((o) => ({ ...o, x: 1 - o.x, v: -o.v })),
+            presa: p && { forza: -p.forza, resta: p.resta, rapporto: 1 / p.rapporto }, esito: d.esito && (d.esito === 'vinta' ? 'persa' : 'vinta'),
+            eventi: eventi.map((v) => { const { m, ...x } = v; if (v.chi) x.chi = altro(v.chi); if (v.rapporto) x.rapporto = 1 / v.rapporto; if (m) x.m = { nome: m.nome, potenza: m.potenza, segue: m.segue, onda: m.onda }; return x; })
+        }, corto);
+    };
+    /** Mette nel duello di qui lo stato arrivato. `mia`: la quota appena scelta col dito, che l'Host forse non ha ancora saputo. */
+    const ricevi = (d, testo, mia = null) => {
+        const x = JSON.parse(testo), mossa = (c, m) => (m === 'onda' ? { ...dati.onde[c.specie.tipo], onda: true, tipo: c.specie.tipo, potenza: 78, precisione: 100 } : c.specie.mosse[m] ?? null);
+        for (const [lista, k, i, p] of [[d.miei, 'miei', x.io, x.a], [d.suoi, 'suoi', x.lui, x.b]]) {
+            if (!lista[i] || x[k].length !== lista.length) throw Error('stato non valido');
+            lista.forEach((c, n) => { c.ps = x[k][n]; });
+            const c = lista[i], y = c.y, stesso = d[k === 'miei' ? 'io' : 'lui'] === i;
+            for (const n of CAMPI) c[n] = p[n];
+            const prima = c.mossa, nuova = mossa(c, p.m);
+            c.mossa = prima && nuova && prima.nome === nuova.nome ? prima : nuova;
+            if (stesso && Math.abs(y - c.y) < 0.3) c.y = y + (c.y - y) * 0.3; // piccoli scarti della linea: si recuperano piano
+            if (k === 'miei' && mia !== null && c.stato !== 'carica') c.vuole = mia;
+        }
+        for (const k of ['io', 'lui', 't', 'cambio', 'cambioLui', 'attesaCambio', 'marea', 'mare', 'cose', 'presa', 'esito']) d[k] = x[k];
+        Object.assign(d.catena.io, x.catena.io); Object.assign(d.catena.lui, x.catena.lui);
+        d.eventi.push(...x.eventi);
+    };
+    /** Fra uno stato e l'altro il telefono ospite fa solo scorrere quello che si vede: niente colpi, niente decisioni. */
+    const scorri = (d, s) => {
+        if (d.esito || d.cambio || d.cambioLui) return;
+        for (const chi of ['io', 'lui']) {
+            const c = attivo(d, chi), a = attivo(d, altro(chi));
+            c.resta = Math.max(0, c.resta - s);
+            c.parata = Math.max(0, c.parata - s);
+            if (['libero', 'entra'].includes(c.stato) || (c.stato === 'carica' && c.finta)) { const v = 3.3 * (ha(c, 'pinna') ? 1.25 : 1) * stringi(Math.sqrt(c.forza.vel / a.forza.vel), 0.75, 1.3) * effetto(c, 'vel') * s; c.y += stringi(c.vuole - c.y, -v, v); }
+        }
+        for (const o of d.cose) o.x += o.v * s;
+    };
+
+    return { scatta, ricevi, scorri, usaDati(x) { dati = x; }, squadraRivale, nuovo, avanza, attivo, quota, muovi, puo, attacca, para, cambia, costo, carica, raggio, usiRimasti, danno, premio, stile, medaglie, diCasa, prende, affonda, finestra, onda, VOLO, PERFETTA };
 })();

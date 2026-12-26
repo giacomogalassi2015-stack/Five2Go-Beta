@@ -165,5 +165,5 @@ const Tornei = (() => {
         menu();
     }
 
-    return { apri, get aperto() { return aperto; }, motore: { usaDati(d) { dati = d; }, prepara, prestito, punti, manca, oggiQui, spostata, seme, mescola } };
+    return { apri, get aperto() { return aperto; }, nomi: { mio: mioNome, scritto }, motore: { usaDati(d) { dati = d; }, prepara, prestito, punti, manca, oggiQui, spostata, seme, mescola } };
 })();

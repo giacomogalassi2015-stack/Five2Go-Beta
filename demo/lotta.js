@@ -1,6 +1,7 @@
 'use strict';
 /* Duello fra pesci, dentro le Attrazioni: Lotta.apri('riomaggiore'). Qui c'è lo schermo: le regole stanno in duello.js.
    Un dito sul mare porta il pesce a galla, a mezz'acqua o sul fondo; i pulsanti lanciano le mosse (ritoccare a tempo = affondo); 🌊 è la contro-onda.
+   Con `amico` (amici.js) dall'altra parte c'è una persona: l'Host fa girare il duello, l'altro telefono manda i comandi e mostra lo stato che riceve.
    Dopo una vittoria chi ha livello, peso e posto giusti può evolversi (regole in pesciStore.js, strade in pesci.json). */
 const Lotta = (() => {
     const e = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -57,7 +58,7 @@ const Lotta = (() => {
         }
     };
 
-    async function apri(borgo, { dove = document.body, chiusa = () => {}, suSpiaggia = () => {}, gara = null } = {}) {
+    async function apri(borgo, { dove = document.body, chiusa = () => {}, suSpiaggia = () => {}, gara = null, amico = null, suAmici = null } = {}) {
         if (aperta) return;
         aperta = true;
         const el = document.createElement('dialog'), fine = new AbortController();
@@ -66,7 +67,7 @@ const Lotta = (() => {
         el.innerHTML = '<p class="p-attendi">Arriva l\'allenatore…</p>';
         dove.append(el);
         const { suoni, vibra } = Pesca;
-        const chiudi = () => { if (fine.signal.aborted) return; fine.abort(); aperta = false; partita = null; suoni.dormi(); el.remove(); if (gara?.inCorso) { gara.inCorso = false; gara.fine(false); } chiusa(); };
+        const chiudi = () => { if (fine.signal.aborted) return; fine.abort(); aperta = false; partita = null; suoni.dormi(); el.remove(); amico?.st.chiudi(); if (gara?.inCorso) { gara.inCorso = false; gara.fine(false); } chiusa(); };
         el.addEventListener('close', chiudi);
         const ascolta = (chi, nome, f, opzioni) => chi.addEventListener(nome, f, { signal: fine.signal, ...opzioni });
         ascolta(window, 'hashchange', chiudi);
@@ -94,6 +95,7 @@ const Lotta = (() => {
             borgo = b;
             [chi, regione, paese] = [dati.allenatori[b], dati.regioni[b], immagine(`pesca-${b}`)];
             allenatore = `<i class="l-allenatore" style="--n:${Object.keys(dati.regioni).indexOf(b)}" aria-hidden="true"></i>`;
+            if (amico) chi = { nome: amico.nome };
             q('.p-testa h2').innerHTML = `⚔️ ${e(chi.nome)} <small>${e(regione.nome)}</small>`;
         };
         vaiDa(borgo);
@@ -108,13 +110,14 @@ const Lotta = (() => {
             l = partita = null;
             giornata = caso(Object.keys(dati.giornate).filter((x) => x !== giornata));
             if (gara) return prossimo();
+            if (amico) return sala();
             const { squadra } = PesciStore.leggi();
             if (!squadra.length) return carta(`${allenatore}<h2>Non hai ancora pesci!</h2><p>«Senza pesci non si lotta. Vai alla <b>Spiaggia</b>, pesca il primo e torna da me!»</p><button class="btn" data-spiaggia>🎣 Vai alla Spiaggia</button><button class="btn alt" data-esci>Non ora</button>`);
             let gia = false;
             try { gia = localStorage.getItem(VISTA) === '1'; } catch { /* istruzioni aperte */ }
             carta(`${allenatore}<h2>${e(chi.nome)}</h2><p>${e(chi.titolo)}</p><p class="p-dove">«${e(caso(chi.sfida))}»</p>
                 <p>🥊 ${e(chi.come)}</p>${tempo()}${medagliere()}
-                <button class="btn" data-inizia>⚔️ Inizia la sfida!</button><button class="btn alt" data-esci>Non ora</button>
+                <button class="btn" data-inizia>⚔️ Inizia la sfida!</button>${suAmici ? '<button class="btn alt" data-amici>🤝 Sfida un amico</button>' : ''}<button class="btn alt" data-esci>Non ora</button>
                 <details class="r-tendina"${gia ? '' : ' open'}><summary>Come si lotta</summary><ul class="l-regole">
                     <li><i>👆</i><span>Scivola sul mare: il pesce va <b>a galla</b>, a <b>mezz'acqua</b> o sul <b>fondo</b>.</span></li>
                     <li><i>⚔️</i><span>I colpi prendono solo chi è alla <b>stessa quota</b>. Se il pulsante è <b>dorato</b>, da lì fa più male.</span></li>
@@ -132,6 +135,76 @@ const Lotta = (() => {
         const medagliere = () => {
             const mie = PesciStore.leggi().medaglie[borgo], tutte = Object.entries(dati.medaglie), manca = tutte.find(([k]) => !mie.includes(k));
             return `<div class="l-medaglie">${tutte.map(([k, m]) => `<span class="${mie.includes(k) ? 'presa' : ''}" title="${e(m.testo)}" role="img" aria-label="${e(m.nome)}: ${mie.includes(k) ? 'presa' : 'da prendere'}">${m.icona}</span>`).join('')}</div><p class="l-obiettivo">${manca ? `<b>${e(manca[1].nome)}</b> ${e(manca[1].testo)}` : '<b>Tutte le medaglie!</b>'}</p>`;
+        };
+
+        /* ── Fra amici: tutti allo stesso livello, tanti pesci quanti ne ha chi ne ha meno. Niente XP e niente da perdere ── */
+        const ospite = Boolean(amico) && !amico.st.host;
+        let loro = null, pronti = { io: false, lui: false }, lontano = false, finita = false, daDire = [], ritmo = 0, mia = null, risultato = '';
+        const parlaA = (m) => amico.st.invia(m);
+        /** I comandi: sul telefono ospite partono per l'Host, che decide. */
+        const M = !ospite ? Duello : {
+            muovi(d, _, n) { const v = Math.round(stringi(n, 0, 2)); mia = { v, fino: performance.now() + 250 + amico.st.giro() * 1000 }; if (Duello.attivo(d, 'io').stato !== 'carica') Duello.attivo(d, 'io').vuole = v; parlaA({ k: 'muovi', n: v }); },
+            attacca(d, _, i) { const x = Duello.attivo(d, 'io'), si = Duello.puo(d, 'io', x.specie.mosse[i]); if (si) parlaA({ k: 'attacca', n: i }); return si; },
+            onda(d) { const si = d.marea.io >= 100 && Duello.attivo(d, 'io').stato === 'libero'; if (si) parlaA({ k: 'onda' }); return si; },
+            affonda() { parlaA({ k: 'affonda' }); }, para() { parlaA({ k: 'para' }); }, cambia(d, i) { parlaA({ k: 'entra', n: i }); }
+        };
+        const mieiPesci = () => PesciStore.leggi().squadra;
+        const controlla = (v) => (Array.isArray(v) ? v.slice(0, 5) : []).filter((p) => Array.isArray(p) && typeof p[0] === 'string' && PesciStore.specie(p[0]) && Object.hasOwn(dati.regioni, p[2])).map(([specieId, livello, borgoCattura, talenti, peso]) => ({ uid: null, specieId, livello: stringi(Math.floor(Number(livello)) || 1, 1, dati.crescita.livelloMax), borgoCattura, talenti: (Array.isArray(talenti) ? talenti : []).filter((x) => typeof x === 'string' && Object.hasOwn(dati.talenti, x)).slice(0, 5), peso: Number(peso) > 0 ? Number(peso) : null }));
+        const manda = () => parlaA({ k: 'squadra', p: mieiPesci().map((p) => [p.specieId, p.livello, p.borgoCattura ?? borgo, p.talenti, p.peso]) });
+        const sala = () => {
+            const fila = (v) => `<div class="t-squadra">${v.map((p) => `<span>${Pesca.figura(PesciStore.specie(p.specieId), false, p.borgoCattura)}<small>${e(PesciStore.specie(p.specieId).nome)}</small></span>`).join('')}</div>`;
+            if (!mieiPesci().length) return carta('<h2>Ti serve un pesce!</h2><p>Vai alla Spiaggia, pesca il primo e poi sfida i tuoi amici.</p><button class="btn" data-esci>Chiudi</button>');
+            carta(`${risultato}<h2>${e(amico.nome)}</h2>${loro ? fila(loro) : '<p>Sceglie la squadra…</p>'}<b class="am-contro">contro</b>${fila(mieiPesci())}
+                <p>Tutti allo stesso livello, tanti pesci per parte. Si gioca per l'onore: niente XP e niente da perdere.</p>
+                <button class="btn" data-pronto${pronti.io || !loro ? ' disabled' : ''}>${pronti.io ? `Aspetto ${e(amico.nome)}…` : risultato ? '⚔️ Rivincita!' : '⚔️ Sono pronto!'}</button>${pronti.lui && !pronti.io ? `<p><small>${e(amico.nome)} è già pronto</small></p>` : ''}<button class="btn alt" data-esci>Esci</button>`);
+        };
+        const parte = ({ livello, quanti, dove: b, giorno }) => {
+            const pari = (v) => v.slice(0, quanti).map((p) => ({ ...p, borgoCattura: p.borgoCattura ?? borgo, livello, talenti: p.talenti.slice(0, dati.livelliTalento.filter((x) => x <= livello).length) }));
+            pronti = { io: false, lui: false };
+            giornata = giorno;
+            vaiDa(b);
+            daDire = []; ritmo = 0; mia = null;
+            inAcqua(Duello.nuovo(pari(mieiPesci()), pari(loro), b, giorno, true));
+        };
+        const seSiParte = () => {
+            if (ospite || l || !pronti.io || !pronti.lui || !loro?.length) return;
+            const miei = mieiPesci(), via = { livello: Math.max(10, Math.round((miei[0].livello + loro[0].livello) / 2)), quanti: Math.min(miei.length, loro.length), dove: caso(Object.keys(dati.regioni)), giorno: caso(Object.keys(dati.giornate)) };
+            parlaA({ k: 'via', ...via });
+            parte(via);
+        };
+        const collega = () => Amici.lega(amico.st, el, {
+            lontano(si) { lontano = si; if (!si && !l) { manda(); if (pronti.io) parlaA({ k: 'pronto' }); } },
+            fine(testo) { finita = true; l = partita = null; carta(`<h2>${e(testo)}</h2><p>Alla prossima sfida!</p><button class="btn" data-esci>Chiudi</button>`); },
+            messaggio(m) {
+                const n = Number.isInteger(m.n) ? m.n : -1;
+                if (m.k === 'squadra') { const v = controlla(m.p); if (v.length && !l) { loro = v; sala(); } }
+                else if (m.k === 'pronto') { pronti.lui = true; if (!l) sala(); seSiParte(); }
+                else if (ospite && m.k === 'via') { if (loro && Object.hasOwn(dati.regioni, m.dove) && Object.hasOwn(dati.giornate, m.giorno)) parte({ livello: stringi(Math.floor(Number(m.livello)) || 10, 1, dati.crescita.livelloMax), quanti: stringi(Math.floor(Number(m.quanti)) || 1, 1, Math.min(mieiPesci().length, loro.length)), dove: m.dove, giorno: m.giorno }); }
+                else if (ospite && m.k === 'stato') { if (l && !l.esito && typeof m.s === 'string') try { Duello.ricevi(l, m.s, mia && performance.now() < mia.fino ? mia.v : null); } catch (x) { console.warn(x); } }
+                else if (ospite || !l || lontano) return;
+                else if (m.k === 'muovi') Duello.muovi(l, 'lui', n);
+                else if (m.k === 'attacca') Duello.attacca(l, 'lui', n);
+                else if (m.k === 'affonda') Duello.affonda(l, 'lui');
+                else if (m.k === 'para') Duello.para(l, 'lui');
+                else if (m.k === 'onda') Duello.onda(l, 'lui');
+                else if (m.k === 'entra') Duello.cambia(l, n, 'lui');
+            }
+        });
+        /** Un passo del duello a due. L'Host manda lo stato venti volte al secondo. */
+        const passoInDue = (s) => {
+            if (lontano) return;
+            if (ospite) return Duello.scorri(l, s);
+            l.ritardo = Math.min(0.15, amico.st.giro());
+            Duello.avanza(l, s);
+        };
+        const spedisci = (s) => { if (!amico || ospite) return; daDire.push(...l.eventi); if ((ritmo -= s) <= 0 || l.esito) { ritmo = 0.05; if (parlaA({ k: 'stato', s: Duello.scatta(l, daDire) })) daDire = []; } };
+        const finitaInDue = () => {
+            const vinta = l.esito === 'vinta';
+            document.dispatchEvent(new CustomEvent('villaggio', { detail: ['amici', 'duello finito'] }));
+            if (vinta) { suoni.preso(); vibra([60, 40, 120]); } else suoni.perso();
+            l = partita = null;
+            risultato = `<b class="p-nuovo">${vinta ? '🏆 Hai vinto!' : `Ha vinto ${e(amico.nome)}`}</b>`;
+            sala(); seSiParte();
         };
 
         /* ── Torneo (tornei.js): turni di fila, la squadra si riprende solo in parte ── */
@@ -173,7 +246,10 @@ const Lotta = (() => {
             if (!squadra.length) return inizio();
             try { localStorage.setItem(VISTA, '1'); } catch { /* si rivedranno */ }
             if (gara && !gara.inCorso) { gara.inCorso = true; gara.parte(); }
-            l = partita = Duello.nuovo(squadra, gara ? gara.turni[giro].rivali : Duello.squadraRivale(borgo, squadra[0].livello, squadra.length), borgo, gara ? Object.keys(dati.giornate)[Object.keys(dati.regioni).indexOf(borgo)] : giornata);
+            inAcqua(Duello.nuovo(squadra, gara ? gara.turni[giro].rivali : Duello.squadraRivale(borgo, squadra[0].livello, squadra.length), borgo, gara ? Object.keys(dati.giornate)[Object.keys(dati.regioni).indexOf(borgo)] : giornata));
+        };
+        const inAcqua = (d) => {
+            l = partita = d;
             l.miei.forEach((x, i) => { x.ps = Math.max(1, Math.round(x.psMax * (salute[i] ?? 1))); });
             fermo = false;
             vista = { gocce: [], onde: [], scossa: 0, blocco: 0, attesa: 0, finito: false, msg: 0, dito: null, zoom: 0, rallenta: 0, buio: 0, coda: null, io: { lampo: 0 }, lui: { lampo: 0 } };
@@ -268,19 +344,19 @@ const Lotta = (() => {
 
         /* ── Comandi ── */
         const quota = (y) => { const r = mare.getBoundingClientRect(), u = (y - r.top) / r.height * H; return Math.round(stringi((u - corsia(0)) / (corsia(2) - corsia(0)), 0, 1) * 2); };
-        const attivi = () => l && !fermo && !l.esito && !l.cambio;
+        const attivi = () => l && !fermo && !l.esito && !l.cambio && !l.cambioLui && !lontano;
         const gioca = (b) => {
             if (!attivi()) return;
-            if (l.presa) { Duello.para(l, 'io'); suoni.mulinello(); vibra(12); if (!quieto) vista.scossa = Math.max(vista.scossa, 0.25); return; }
+            if (l.presa) { M.para(l, 'io'); suoni.mulinello(); vibra(12); if (!quieto) vista.scossa = Math.max(vista.scossa, 0.25); return; }
             const io = Duello.attivo(l, 'io');
-            if (b?.dataset.mossa && io.stato === 'carica') { Duello.affonda(l, 'io'); return; } // ritocco: affondo
+            if (b?.dataset.mossa && io.stato === 'carica') { M.affonda(l, 'io'); return; } // ritocco: affondo
             // Premuto un attimo prima di poterlo fare: parte appena si può.
             if (b && ('mossa' in b.dataset || 'onda' in b.dataset) && ['scatto', 'rientro', 'stordito', 'entra'].includes(io.stato)) { vista.coda = { b, resta: 0.4 }; return; }
-            if (b && 'onda' in b.dataset) { if (!Duello.onda(l, 'io') && io.stato === 'libero') dici('Si riempie con colpi diversi, schivate e contro-onde.'); return; }
+            if (b && 'onda' in b.dataset) { if (!M.onda(l, 'io') && io.stato === 'libero') dici('Si riempie con colpi diversi, schivate e contro-onde.'); return; }
             if (b?.dataset.mossa) {
                 const m = Duello.attivo(l, 'io').specie.mosse[b.dataset.mossa];
-                if (!Duello.attacca(l, 'io', Number(b.dataset.mossa)) && Duello.attivo(l, 'io').stato === 'libero') dici(Duello.usiRimasti(Duello.attivo(l, 'io'), m) > 0 ? 'Poco fiato: aspetta un attimo!' : 'Questa mossa è finita.');
-            } else if (b && 'para' in b.dataset) Duello.para(l, 'io');
+                if (!M.attacca(l, 'io', Number(b.dataset.mossa)) && Duello.attivo(l, 'io').stato === 'libero') dici(Duello.usiRimasti(Duello.attivo(l, 'io'), m) > 0 ? 'Poco fiato: aspetta un attimo!' : 'Questa mossa è finita.');
+            } else if (b && 'para' in b.dataset) M.para(l, 'io');
             else if (b && 'cambio' in b.dataset) { if (l.miei.filter((x) => x.ps > 0).length > 1 && !l.attesaCambio) vediCambio(); }
         };
         ascolta(campo, 'pointerdown', (ev) => {
@@ -288,38 +364,40 @@ const Lotta = (() => {
             suoni.sveglia();
             const b = ev.target.closest('button');
             if (b || l?.presa) return gioca(b);
-            if (ev.target.closest('.l-mare') && attivi()) { vista.dito = ev.pointerId; Duello.muovi(l, 'io', quota(ev.clientY)); }
+            if (ev.target.closest('.l-mare') && attivi()) { vista.dito = ev.pointerId; M.muovi(l, 'io', quota(ev.clientY)); }
         });
-        ascolta(window, 'pointermove', (ev) => { if (vista?.dito === ev.pointerId && attivi()) Duello.muovi(l, 'io', quota(ev.clientY)); });
+        ascolta(window, 'pointermove', (ev) => { if (vista?.dito === ev.pointerId && attivi()) { const n = quota(ev.clientY); if (!ospite || n !== Duello.attivo(l, 'io').vuole) M.muovi(l, 'io', n); } });
         for (const n of ['pointerup', 'pointercancel']) ascolta(window, n, (ev) => { if (vista?.dito === ev.pointerId) vista.dito = null; });
         for (const n of ['selectstart', 'contextmenu']) ascolta(el, n, (ev) => ev.preventDefault());
         // Da tastiera: frecce per la quota, 1-4 le mosse, Spazio la contro-onda.
         ascolta(el, 'keydown', (ev) => {
             if (!attivi() || ev.repeat) return;
             const x = Duello.attivo(l, 'io');
-            if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') Duello.muovi(l, 'io', x.vuole + (ev.key === 'ArrowUp' ? -1 : 1));
+            if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') M.muovi(l, 'io', x.vuole + (ev.key === 'ArrowUp' ? -1 : 1));
             else if (ev.key === '5') gioca(q('.l-grande'));
             else if (/^[1-4]$/.test(ev.key)) gioca(q(`[data-mossa="${ev.key - 1}"]`));
             else if (ev.key === ' ' && !ev.target.closest('.p-testa')) gioca(q('.l-onda'));
             else return;
             ev.preventDefault();
         });
-        ascolta(document, 'visibilitychange', () => { if (document.hidden && attivi()) vediFuga(); });
+        ascolta(document, 'visibilitychange', () => { if (document.hidden && !amico && attivi()) vediFuga(); });
 
         const velo = (html) => { q('.l-velo')?.remove(); fermo = true; campo.insertAdjacentHTML('beforeend', `<div class="l-velo"><div class="p-scheda l-azioni">${html}</div></div>`); Pesca.riempiFigure(q('.l-velo')); q('.l-velo button:not(:disabled)')?.focus({ preventScroll: true }); };
         const riprendi = () => { q('.l-velo')?.remove(); fermo = false; };
         const vediCambio = () => {
+            vista.obbligo = l.cambio;
             const a = Duello.attivo(l, 'lui');
             velo(`<h3>Chi mandi in acqua?</h3><div class="l-panchina">${l.miei.map((x, i) => {
                 const v = PesciStore.vantaggioRegione(x.regione, a.regione);
                 return `<button data-entra="${i}"${x.ps > 0 && i !== l.io ? '' : ' disabled'}>${Pesca.figura(x.specie, false, x.regione)}<span><b>${e(x.specie.nome)} <small>Liv. ${x.livello}</small></b>${Pesca.badge(x.regione)}</span><small>${!(x.ps > 0) ? 'senza forze' : i === l.io ? 'in acqua' : `${x.ps}/${x.psMax} PS`}${v > 1 ? '<br>▲ forte' : v < 1 ? '<br>▼ debole' : ''}</small></button>`;
             }).join('')}</div>${l.cambio ? '' : '<div class="l-altro"><button data-resta>↩️ Torna in acqua</button></div>'}`);
         };
-        const vediFuga = () => velo(`<h3>Pausa</h3><p>${gara ? 'Se scappi ora il torneo finisce qui.' : 'Se scappi ora non guadagni XP.'}</p><div class="l-altro"><button data-resta>💪 Continuo</button><button data-fuga>🏃 Scappo</button></div>`);
+        const vediFuga = () => velo(`<h3>Pausa</h3><p>${amico ? 'Il mare non si ferma: se esci la sfida finisce.' : gara ? 'Se scappi ora il torneo finisce qui.' : 'Se scappi ora non guadagni XP.'}</p><div class="l-altro"><button data-resta>💪 Continuo</button><button data-fuga>🏃 Scappo</button></div>`);
 
         /* ── Fine: XP, livelli, evoluzioni e cura ── */
         const conclusione = () => {
             if (gara) return turnoFinito();
+            if (amico) return finitaInDue();
             const vinta = l.esito === 'vinta', xp = Duello.premio(l), voto = Duello.stile(l), nuove = PesciStore.medaglie(borgo, Duello.medaglie(l));
             const cresciuti = [...l.scesi].map((i) => PesciStore.aggiungiXp(l.miei[i].uid, xp)).filter((r) => r.ok);
             PesciStore.cura();
@@ -374,10 +452,12 @@ const Lotta = (() => {
             if (b.matches('.p-chiudi')) return esci();
             if (b.closest('.l-gioco')) { if (!detail) gioca(b); return; } // qui comanda il dito appena tocca; il clic vale solo da tastiera
             const d = b.dataset;
-            if ('esci' in d) chiudi();
+            if ('esci' in d || 'lascia' in d) chiudi();
+            else if ('amici' in d) { chiudi(); suAmici(); }
+            else if ('pronto' in d) { pronti.io = true; parlaA({ k: 'pronto' }); sala(); seSiParte(); }
             else if ('spiaggia' in d) { chiudi(); suSpiaggia(); }
             else if ('inizia' in d || 'ancora' in d) inizia();
-            else if (d.entra) { riprendi(); Duello.cambia(l, Number(d.entra)); }
+            else if (d.entra) { riprendi(); M.cambia(l, Number(d.entra)); }
             else if ('resta' in d) { if (l.cambio) vediCambio(); else riprendi(); }
             else if ('fuga' in d) chiudi();
             else if ('evolvi' in d || 'poi' in d) poi();
@@ -565,8 +645,9 @@ const Lotta = (() => {
             if (!el.isConnected) return chiudi();
             const s = stringi((ora - prima) / 1000, 0, 0.05);
             prima = ora;
-            if (l && !fermo) {
-                if (vista.blocco > 0) vista.blocco -= s; else Duello.avanza(l, s);
+            if (l && (!fermo || amico)) {
+                if (vista.blocco > 0) vista.blocco -= s; else if (amico) passoInDue(s); else Duello.avanza(l, s);
+                spedisci(s);
                 if (vista.coda && Duello.attivo(l, 'io').stato === 'libero') { const { b } = vista.coda; vista.coda = null; gioca(b); }
                 else if (vista.coda && (vista.coda.resta -= s) <= 0) vista.coda = null;
                 vista.zoom = Math.max(0, vista.zoom - s * 3.2 * (vista.rallenta > 0 ? 0.4 : 1));
@@ -583,11 +664,13 @@ const Lotta = (() => {
                 disegna(ora, s);
                 aggiorna();
                 // Dopo un KO si lascia il tempo di vederlo.
-                if (l.esito || l.cambio) { vista.attesa += s; if (vista.attesa > 1.3) { vista.attesa = 0; if (l.esito) conclusione(); else vediCambio(); } }
+                if (l.esito || l.cambio) { vista.attesa += s; if (vista.attesa > 1.3) { vista.attesa = 0; if (l.esito) conclusione(); else if (!(q('.l-velo') && vista.obbligo)) vediCambio(); } }
+                else if (l.cambioLui && !vista.msg) dici(`${chi.nome} sceglie il prossimo pesce…`);
             }
             requestAnimationFrame(ciclo);
         });
-        inizio();
+        if (amico) { collega(); manda(); }
+        if (!finita) inizio();
     }
 
     return { apri, evoluzione, talenti, get aperta() { return aperta; }, get partita() { return partita; } };

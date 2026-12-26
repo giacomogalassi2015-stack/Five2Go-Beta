@@ -78,6 +78,16 @@ const Carte = (() => {
         return { ok: true, incasso, copie };
     });
 
+    /** Scambio con un amico (amici.js): si dà un doppione e si riceve una carta. */
+    const valida = (k) => { const [id, v = 'n', altro] = k.split('*'), p = PesciStore.specie(id); return Boolean(p) && altro === undefined && !p.leggenda && Object.hasOwn(VERSIONI, v) && k === chiave(p, v) && (v === 'n' || speciale(p)) && pronta(p, v); };
+    const baratta = (da, per) => PesciStore.cambia((a) => {
+        const { mie } = a.carte;
+        if (!valida(da) || !valida(per) || !(mie[da] > 1)) return { ok: false, motivo: 'Si scambiano solo i doppioni.' };
+        mie[da] -= 1;
+        mie[per] = Math.min(999, (mie[per] ?? 0) + 1);
+        return { ok: true };
+    });
+
     /* ── Disegno: scena a 60x44 pixel secondo il tipo, con il pesce sopra ── */
     const FONDI = { Acqua: ['#8fe0e6', '#5cc0d8', '#3a9cc8', '#2f82b6'], Scoglio: ['#79c4c4', '#4f9fae', '#3d7f93', '#32687c'], Sabbia: ['#a5e4d8', '#74cbd0', '#4fabc0', '#3d92ae'], Profondo: ['#3a6fa8', '#2a5288', '#1e3a68', '#16294c'] };
     /** La secret cambia livrea: oro per le leggendarie, iridescente per le rare. */
@@ -121,7 +131,7 @@ const Carte = (() => {
     const dorso = '<div class="k-dorso"><img src="assets/chicco.png?v=f4cf9786" alt="" draggable="false"><b>Five2Go</b></div>';
 
     /* ── Finestra ── */
-    async function apri({ dove = document.body, chiusa = () => {} } = {}) {
+    async function apri({ dove = document.body, chiusa = () => {}, suAmici = null } = {}) {
         if (aperto) return;
         aperto = true;
         const el = document.createElement('dialog');
@@ -184,6 +194,7 @@ const Carte = (() => {
             corpo.innerHTML = `<div class="k-filtri" role="group" aria-label="Versione">${Object.entries(VERSIONI).map(([v, n]) => { const t = elenco(v); return `<button data-versione="${v}" aria-pressed="${v === versione}">${{ n: 'Normali', s: 'Secret', a: 'Alternative', m: 'Animate' }[v]}<small>${t.filter((k) => carte.mie[k]).length}/${t.length}</small></button>`; }).join('')}</div>
                 <p class="m-nota">🐟 ${carte.scaglie} scaglie${versione === 'a' && c.alternative.length < elenco('s').length ? ' · altre illustrazioni in arrivo' : ''}</p>
                 ${doppie ? `<button class="btn alt k-doppie" data-tab="doppioni">🪙 Vendi i doppioni (${doppie})</button>` : ''}
+                ${suAmici ? '<button class="btn alt k-doppie" data-amici>🤝 Scambia con un amico</button>' : ''}
                 <div class="k-album">${elenco(versione).map((k) => { const { p } = leggi(k), n = carte.mie[k], numero = String(posizione(p)).padStart(2, '0'); return n ? `<button data-carta="${e(k)}">${carta(k, { mini: true, ferma: true })}${n > 1 ? `<em>×${n}</em>` : ''}</button>` : `<button class="k-vuota" data-carta="${e(k)}" aria-label="Carta ${numero}, manca"><b>${numero}</b><small>${'★'.repeat(Pesca.RARITA[p.rarita].stelle)}</small></button>`; }).join('')}</div>`;
             riempi(corpo);
         };
@@ -239,6 +250,7 @@ const Carte = (() => {
             suoni.sveglia();
             const d = b.dataset;
             if (b.matches('.p-chiudi')) chiudi();
+            else if ('amici' in d) { chiudi(); suAmici(); }
             else if ('via' in d) q('.k-grande').remove();
             else if (d.scambia) { const r = scambia(d.scambia); if (!r.ok) { msg.textContent = r.motivo; q('.k-grande').remove(); return; } suoni.brilla(); vibra([30, 30, 80]); const su = corpo.scrollTop; vedi('album'); corpo.scrollTop = su; grande(d.scambia); }
             else if (d.tab) { vedi(d.tab); corpo.scrollTop = 0; }
@@ -255,5 +267,7 @@ const Carte = (() => {
         q('.btn[data-apri]').focus({ preventScroll: true });
     }
 
-    return { apri, motore: { usaDati(x) { dati = x; }, estrai, apriBustina, scambia, vendi, prezzo, elenco }, get aperto() { return aperto; } };
+    const pezzi = { usaDati(x) { dati = x; }, carta, riempi, doppioni, valida, baratta, nome: (k) => { const { p, v } = leggi(k); return `${p.nome}${v === 'n' ? '' : ` ${VERSIONI[v].toLowerCase()}`}`; } }; // per lo scambio
+
+    return { apri, pezzi, motore: { usaDati(x) { dati = x; }, estrai, apriBustina, scambia, vendi, prezzo, elenco }, get aperto() { return aperto; } };
 })();
