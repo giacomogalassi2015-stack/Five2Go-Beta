@@ -43,7 +43,7 @@
 //  VIBRAZIONE FEEDBACK (TERZIARIO)
 //  Micro-vibrazione al tap su azioni importanti (cuoricino, filtro, ecc.)
 //  Funziona su Android. Su iOS non fa nulla ma non crasha.
-//  Usata da: toggleHeart(), toggleSmartFilter(), _selectReportOpt()
+//  Usata da: toggleHeart(), toggleFiltri(), _selectReportOpt()
 // ───────────────────────────────────────────────────────────────────────
 window._haptic = function(ms) {
     try { if (navigator.vibrate) navigator.vibrate(ms || 10); } catch(e) {}
@@ -580,7 +580,7 @@ window._openWlModal = async function(id) {
 // Righe di una tabella: dalla memoria se già caricate, altrimenti da Supabase
 window._righe = async function(tabella) {
     if (!window.appCache[tabella]) {
-        const { data, error } = await window.supabaseClient.from(tabella).select('*');
+        const { data, error } = await window.leggiTabella(tabella);
         if (error) throw error;
         window.appCache[tabella] = data;
     }

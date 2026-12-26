@@ -34,6 +34,16 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 // Client Supabase disponibile globalmente per tutti i file
 window.supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+// Ristoranti sospesi in attesa di foto migliori: Fuori Rotta, Il Grottino, La Cantina del Macellaio.
+// Restano nel database; per rimetterli online basta togliere il codice da qui (e da dati-vivi.js della demo).
+const RISTORANTI_SOSPESI = ['P13', 'P14', 'P15'];
+
+// Tutte le righe pubblicabili di una tabella. Liste, ricerca, mappa e preferiti passano da qui.
+window.leggiTabella = (nome) => {
+    const righe = window.supabaseClient.from(nome).select('*');
+    return nome === 'Ristoranti' && RISTORANTI_SOSPESI.length ? righe.not('POI_ID', 'in', `(${RISTORANTI_SOSPESI})`) : righe;
+};
+
 // Cache in memoria: dopo il primo fetch, i dati restano qui per non ri-scaricarli
 // Invalidata dal pull-to-refresh (app.js Sezione 15)
 window.appCache = {};
@@ -114,7 +124,7 @@ const UI_TEXT = {
         spiaggia_map_hint_desc: "Vedi dove sono le spiagge vicino a te",
         attrazione_map_hint_label: "Trova sulla mappa",
         attrazione_map_hint_desc: "Vedi dove si trovano le attrazioni",
-        filter_title: "Filtra per", filter_all: "Tutti", show_results: "Mostra Risultati", 
+        filter_btn: "Filtra", filter_title: "Filtra per", filter_all: "Tutti", show_results: "Mostra Risultati", 
         filter_cat: "Categoria", filter_village: "Borgo",
         wine_type: "Tipologia", wine_grapes: "Uve", wine_pairings: "Abbinamenti", wine_deg: "Gradi",
         label_curiosity: "Curiosità", desc_missing: "Descrizione non disponibile.",
@@ -333,7 +343,7 @@ trail_source2_label: "Sito CAI La Spezia",
         spiaggia_map_hint_desc: "See which beaches are near you",
         attrazione_map_hint_label: "Find on map",
         attrazione_map_hint_desc: "See where the attractions are located",
-        filter_title: "Filter by", filter_all: "All", show_results: "Show Results", 
+        filter_btn: "Filter", filter_title: "Filter by", filter_all: "All", show_results: "Show Results", 
         filter_cat: "Category", filter_village: "Village",
         wine_type: "Type", wine_grapes: "Grapes", wine_pairings: "Pairings", wine_deg: "Alcohol",
         label_curiosity: "Curiosity", desc_missing: "Description not available.",
@@ -541,7 +551,7 @@ trail_source2_label: "CAI La Spezia Website",
         spiaggia_map_hint_desc: "Voir les plages près de vous",
         attrazione_map_hint_label: "Trouver sur la carte",
         attrazione_map_hint_desc: "Voir où se trouvent les attractions",
-        filter_title: "Filtrer par", filter_all: "Tous", show_results: "Afficher Résultats",
+        filter_btn: "Filtrer", filter_title: "Filtrer par", filter_all: "Tous", show_results: "Afficher Résultats",
         filter_cat: "Catégorie", filter_village: "Village",
         wine_type: "Type", wine_grapes: "Raisins", wine_pairings: "Accords", wine_deg: "Degrés",
         label_curiosity: "Curiosité", desc_missing: "Description non disponible.",
@@ -749,7 +759,7 @@ trail_source2_label: "Site Web CAI La Spezia",
         spiaggia_map_hint_desc: "Strände in deiner Nähe sehen",
         attrazione_map_hint_label: "Auf der Karte finden",
         attrazione_map_hint_desc: "Sehenswürdigkeiten auf der Karte",
-        filter_title: "Filtern nach", filter_all: "Alle", show_results: "Ergebnisse zeigen",
+        filter_btn: "Filtern", filter_title: "Filtern nach", filter_all: "Alle", show_results: "Ergebnisse zeigen",
         filter_cat: "Kategorie", filter_village: "Dorf",
         wine_type: "Typ", wine_grapes: "Trauben", wine_pairings: "Paarungen", wine_deg: "Alkoholgehalt",
         label_curiosity: "Wissenswertes", desc_missing: "Beschreibung nicht verfügbar.",
@@ -957,7 +967,7 @@ trail_source2_label: "CAI La Spezia Webseite",
         spiaggia_map_hint_desc: "Descubre las playas cerca de ti",
         attrazione_map_hint_label: "Ver en el mapa",
         attrazione_map_hint_desc: "Ve dónde están las atracciones",
-        filter_title: "Filtrar por", filter_all: "Todos", show_results: "Mostrar Resultados",
+        filter_btn: "Filtrar", filter_title: "Filtrar por", filter_all: "Todos", show_results: "Mostrar Resultados",
         filter_cat: "Categoría", filter_village: "Pueblo",
         wine_type: "Tipo", wine_grapes: "Uvas", wine_pairings: "Maridaje", wine_deg: "Grados",
         label_curiosity: "Curiosidad", desc_missing: "Descripción no disponible.",
@@ -1165,7 +1175,7 @@ trail_source2_label: "Sitio Web CAI La Spezia",
         spiaggia_map_hint_desc: "查看附近的海滩",
         attrazione_map_hint_label: "在地图上查找",
         attrazione_map_hint_desc: "查看景点位置",
-        filter_title: "筛选", filter_all: "全部", show_results: "显示结果",
+        filter_btn: "筛选", filter_title: "筛选", filter_all: "全部", show_results: "显示结果",
         filter_cat: "类别", filter_village: "村庄",
         wine_type: "类型", wine_grapes: "葡萄品种", wine_pairings: "搭配", wine_deg: "酒精度",
         label_curiosity: "趣闻", desc_missing: "暂无描述。",

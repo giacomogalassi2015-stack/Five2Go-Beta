@@ -865,7 +865,7 @@ window.loadTableData = async function(tableName, btnEl) {
     if (window.appCache[tableName]) {
         data = window.appCache[tableName];
     } else {
-        const response = await window.supabaseClient.from(tableName).select('*');
+        const response = await window.leggiTabella(tableName);
         if (response.error) {
             subContent.innerHTML = `
                 <div class="p-6 text-center text-red-500 bg-red-50 rounded-3xl border border-red-100 font-bold">
@@ -1031,96 +1031,78 @@ window._invalidateUniqueValCache = function() { _uniqueValCache.clear(); };
 
 // ───────────────────────────────────────────────────────────────────────
 //  FILTRO SINGOLO (SECONDARIO)
-//  Mostra una barra con chip cliccabili per filtrare per una colonna
-//  Usato da Numeri utili. Le liste di Cibo e Outdoor usano i chip (sotto).
+//  Filtra per una colonna, con emergenze e taxi sempre in cima.
+//  Usato da Numeri utili. Pulsante e chip sono gli stessi di Cibo e Outdoor (sotto).
 // ───────────────────────────────────────────────────────────────────────
 function renderHorizontalFilterView(allData, filterKey, container, cardRenderer) {
-    const tags      = getUniqueValues(allData, filterKey, ['Tutti','Riomaggiore','Manarola','Corniglia','Vernazza','Monterosso']);
-    const filterId  = `filter-${Math.random().toString(36).substr(2, 9)}`;
-    const triggerId = `trigger-${filterId}`;
-    const panelId   = `panel-${filterId}`;
-    const labelAll  = window.t('label_all');
-    const tagLabel  = tag => tag === '__ALL__' ? labelAll : tag;
-
-    container.innerHTML = `
-        <div class="smart-filter-bar-container -mx-4 px-4 pb-3 relative">
-            <div class="flex items-center gap-2">
-                <button id="${triggerId}"
-                        class="flex-1 bg-white/95 backdrop-blur shadow-sm border border-stone-200 rounded-xl py-3 px-4 flex items-center justify-between transition-all active:scale-95"
-                        onclick="toggleSmartFilter('${panelId}','${triggerId}')">
-                    <div class="flex items-center gap-2">
-                        <span class="material-icons text-ct-terracotta text-sm">tune</span>
-                        <span id="filter-label-${filterId}" class="text-sm font-bold text-slate-700">${labelAll}</span>
-                    </div>
-                    <span class="material-icons text-slate-400 text-sm transition-transform duration-300"
-                          id="icon-${filterId}">expand_more</span>
-                </button>
-            </div>
-            <div id="${panelId}" class="hidden overflow-hidden transition-all duration-300 bg-ct-sand rounded-b-xl border-x border-b border-stone-200/50 shadow-md">
-                <div class="p-3 overflow-x-auto no-scrollbar flex gap-2" id="chips-${filterId}"></div>
-            </div>
-        </div>
+    container.innerHTML = `${_pannelloFiltri(_rigaChip('filter-chips', window.t('filter_village')))}
         <div id="dynamic-list" class="flex flex-col gap-3 animate-fade min-h-[50vh]"></div>`;
+    const segnaFiltri = _pulsanteFiltri(container);
+    const chips = container.querySelector('#filter-chips');
+    const list  = container.querySelector('#dynamic-list');
 
-    const chipContainer = container.querySelector(`#chips-${filterId}`);
-    const listContainer = container.querySelector('#dynamic-list');
-    const labelSpan     = container.querySelector(`#filter-label-${filterId}`);
-    let   activeTag     = '__ALL__';
-
-    function renderChips() {
-        chipContainer.innerHTML = tags.map(tag => {
-            const isActive   = tag === activeTag;
-            const style      = isActive
-                ? 'bg-ct-terracotta text-white border-transparent shadow-md'
-                : 'bg-white text-slate-600 border-stone-200';
-            const displayTag = tagLabel(tag);
-            return `<button class="flex-shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold border transition-all active:scale-95 touch-manipulation ${style}"
-                        onclick="window.applySingleSmartFilter('${tag}','${filterId}',true)">${displayTag}</button>`;
-        }).join('');
-    }
-
-    window.applySingleSmartFilter = (tag, fId, fromClick = false) => {
-        activeTag = tag;
-        renderChips();
-        labelSpan.innerText = tagLabel(tag);
-        if (fromClick) toggleSmartFilter(panelId, triggerId);
+    window.applySingleSmartFilter = (tag) => {
+        // 'Tutti' nel database = vale per ogni borgo: sarebbe un doppione del primo chip
+        chips.innerHTML = getUniqueValues(allData, filterKey, _ORDINE_CHIP).filter(v => v !== 'Tutti').map(v =>
+            _chip(v === '__ALL__' ? window.t('label_all') : v, `window.applySingleSmartFilter('${v}')`, v === tag, v)).join('');
+        segnaFiltri(tag !== '__ALL__');
 
         // Pinning: emergenza sempre prima, taxi sempre seconda
-        const emergencyItems = allData.filter(item => {
-            const nome = String(window.dbCol(item, 'Nome') || item.Nome || '').toLowerCase();
-            return nome.includes('numero unico') || nome.includes('emergenza');
-        });
-        const taxiItems = allData.filter(item => {
-            const nome = String(window.dbCol(item, 'Nome') || item.Nome || '').toLowerCase();
-            return nome.includes('taxi');
-        });
+        const nome = item => String(window.dbCol(item, 'Nome') || item.Nome || '').toLowerCase();
+        const emergencyItems = allData.filter(i => nome(i).includes('numero unico') || nome(i).includes('emergenza'));
+        const taxiItems = allData.filter(i => nome(i).includes('taxi'));
         const pinnedSet = new Set([...emergencyItems, ...taxiItems]);
         const otherData = allData.filter(i => !pinnedSet.has(i));
 
-        let filtered = tag === '__ALL__'
-            ? otherData
-            : otherData.filter(item => {
-                const valDB = window.dbCol(item, filterKey);
-                return valDB && String(valDB).trim().includes(tag);
-            });
+        const filtered = tag === '__ALL__'
+            ? [...pinnedSet, ...otherData]
+            : otherData.filter(item => String(window.dbCol(item, filterKey) || '').trim().includes(tag));
 
-        if (tag === '__ALL__') filtered = [...emergencyItems, ...taxiItems, ...filtered];
-
-        window.IncrementalRenderer(listContainer, filtered, cardRenderer);
+        window.IncrementalRenderer(list, filtered, cardRenderer);
     };
-
-    renderChips();
-    window.applySingleSmartFilter('__ALL__', filterId);
+    window.applySingleSmartFilter('__ALL__');
 }
 
 // ───────────────────────────────────────────────────────────────────────
-//  FILTRI A CHIP — chip sempre visibili e card in griglia (Cibo e Outdoor).
+//  FILTRI A CHIP — chiusi nel pulsante "Filtra" a destra del titolo, card in griglia.
 //  I chip sono i valori reali della colonna: nessuna voce scritta a mano.
 //  Con le coordinate compare "Vicino a me", che ordina per distanza.
 // ───────────────────────────────────────────────────────────────────────
 const _ORDINE_CHIP = ['Riomaggiore', 'Manarola', 'Corniglia', 'Vernazza', 'Monterosso', 'T', 'E', 'EE'];
 const _LISTA_GRIGLIA = '<div id="dynamic-list" class="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 content-start min-h-[50vh] animate-fade"></div>';
-const _rigaChip = (id, label) => `<div id="${id}" class="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4" role="group" aria-label="${label}"></div>`;
+const _rigaChip = (id, label) => `<div id="${id}" class="flex flex-wrap gap-2" role="group" aria-label="${label}"></div>`;
+const _pannelloFiltri = (righe) => `<div id="filter-panel" class="hidden flex-col gap-4 mb-5 p-4 card animate-fade">${righe}</div>`;
+
+// Mette il pulsante "Filtra" nell'intestazione della pagina che contiene la lista.
+// Restituisce la funzione che scrive sul pulsante quanti filtri sono attivi.
+function _pulsanteFiltri(container) {
+    const posto = container.parentElement?.querySelector('#page-action');
+    if (!posto) return () => {};
+    posto.innerHTML = `
+        <button id="filter-toggle" onclick="window.toggleFiltri()" aria-expanded="false" aria-controls="filter-panel"
+            class="relative h-11 inline-flex items-center gap-1.5 rounded-full px-3.5 sm:px-5 bg-ink text-sand text-sm font-semibold shadow-card active:scale-95 transition-transform touch-manipulation">
+            <span class="material-icons text-lg" aria-hidden="true">tune</span>${window.t('filter_btn')}
+            <span id="filter-count" class="hidden absolute -top-1.5 -right-1 min-w-[1.25rem] h-5 px-1 rounded-full bg-terra text-white text-xs leading-5 text-center"></span>
+        </button>`;
+    const conta = posto.querySelector('#filter-count');
+    return (...attivi) => {
+        const n = attivi.filter(Boolean).length;
+        conta.textContent = n || '';
+        conta.classList.toggle('hidden', !n);
+    };
+}
+
+window.toggleFiltri = function() {
+    const pannello = document.getElementById('filter-panel');
+    const pulsante = document.getElementById('filter-toggle');
+    if (!pannello || !pulsante) return;
+    window._haptic?.(5);
+    const apri = pannello.classList.contains('hidden');
+    pannello.classList.toggle('hidden', !apri);
+    pannello.classList.toggle('flex', apri);
+    pulsante.setAttribute('aria-expanded', String(apri));
+    pulsante.querySelector('.material-icons').textContent = apri ? 'close' : 'tune';
+};
 
 const _chip = (testo, onclick, attivo, borgo) => `
     <button onclick="${onclick}" aria-pressed="${attivo}"
@@ -1133,7 +1115,8 @@ const _nearMeChip = (callback) => `
     </button>`;
 
 function renderChipFilterView(allData, filterKey, container, cardRenderer, { latKey, lonKey, etichetta } = {}) {
-    container.innerHTML = `<div class="pb-5">${_rigaChip('filter-chips', window.t(filterKey === 'Paesi' ? 'filter_village' : 'filter_cat'))}</div>${_LISTA_GRIGLIA}`;
+    container.innerHTML = `${_pannelloFiltri(_rigaChip('filter-chips', window.t(filterKey === 'Paesi' ? 'filter_village' : 'filter_cat')))}${_LISTA_GRIGLIA}`;
+    const segnaFiltri = _pulsanteFiltri(container);
     const chips = container.querySelector('#filter-chips');
     const list  = container.querySelector('#dynamic-list');
     let attivo  = '__ALL__';
@@ -1144,6 +1127,7 @@ function renderChipFilterView(allData, filterKey, container, cardRenderer, { lat
         chips.innerHTML = (latKey ? _nearMeChip('function(){ window.applySingleSmartFilter(); }') : '')
             + getUniqueValues(allData, filterKey, _ORDINE_CHIP).map(v =>
                 _chip(v === '__ALL__' ? window.t('label_all') : etichetta ? etichetta(v) : v, `window.applySingleSmartFilter('${v}')`, v === tag, v)).join('');
+        segnaFiltri(tag !== '__ALL__', latKey && window._nearMeEnabled);
         const righe = tag === '__ALL__' ? allData : allData.filter(i => String(window.dbCol(i, filterKey)).trim() === tag);
         window.IncrementalRenderer(list, latKey ? window.sortByDistance(righe, latKey, lonKey) : righe, cardRenderer);
     };
@@ -1152,7 +1136,8 @@ function renderChipFilterView(allData, filterKey, container, cardRenderer, { lat
 
 // Due righe di chip: borgo e categoria (Attrazioni)
 function renderDoubleHorizontalFilterView(allData, { primary, secondary }, container, cardRenderer, latKey, lonKey) {
-    container.innerHTML = `<div class="flex flex-col gap-2 pb-5">${_rigaChip('filter-chips', primary.title)}${_rigaChip('filter-chips-2', secondary.title)}</div>${_LISTA_GRIGLIA}`;
+    container.innerHTML = `${_pannelloFiltri(_rigaChip('filter-chips', primary.title) + _rigaChip('filter-chips-2', secondary.title))}${_LISTA_GRIGLIA}`;
+    const segnaFiltri = _pulsanteFiltri(container);
     const riga1 = container.querySelector('#filter-chips');
     const riga2 = container.querySelector('#filter-chips-2');
     const list  = container.querySelector('#dynamic-list');
@@ -1165,6 +1150,7 @@ function renderDoubleHorizontalFilterView(allData, { primary, secondary }, conta
         riga1.innerHTML = _nearMeChip('function(){ window.applyDoubleSmartFilter(0); }')
             + getUniqueValues(allData, primary.key, primary.customOrder).map(chip(1, borgo, window.t('label_all'))).join('');
         riga2.innerHTML = getUniqueValues(allData, secondary.key).map(chip(2, categoria, window.t('label_all_fem'))).join('');
+        segnaFiltri(borgo !== '__ALL__', categoria !== '__ALL__', window._nearMeEnabled);
         const righe = allData.filter(i =>
             (borgo === '__ALL__' || String(window.dbCol(i, primary.key)).trim() === borgo) &&
             (categoria === '__ALL__' || String(window.dbCol(i, secondary.key)).trim() === categoria));
@@ -1172,20 +1158,6 @@ function renderDoubleHorizontalFilterView(allData, { primary, secondary }, conta
     };
     window.applyDoubleSmartFilter(0);
 }
-
-// Apre/chiude il pannello filtri (animazione expand/collapse)
-// Chiamata da: bottone filtro nella filter bar
-window.toggleSmartFilter = function(panelId, triggerId) {
-    const panel = document.getElementById(panelId);
-    const icon  = document.querySelector(`#${triggerId} .material-icons:last-child`);
-    if (!panel) return;
-
-    window._haptic?.(5);
-
-    const isHidden = panel.classList.contains('hidden');
-    panel.classList.toggle('hidden', !isHidden);
-    if (icon) icon.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
-};
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  SEZIONE 10 — GRIGLIA SERVIZI (PRIMARIO)
@@ -1460,7 +1432,7 @@ window._searchPrefetch = async function() {
     for (let i = 0; i < toLoad.length; i += 2) {
         const batch = toLoad.slice(i, i + 2);
         await Promise.all(batch.map(s =>
-            window.supabaseClient.from(s.table).select('*')
+            window.leggiTabella(s.table)
                 .then(({ data }) => { if (data) window.appCache[s.table] = data; })
                 .catch(() => {})
         ));

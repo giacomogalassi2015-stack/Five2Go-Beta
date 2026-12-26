@@ -610,7 +610,7 @@ window._mapLoadData = async function() {
         const [spRes, atRes, riRes] = await Promise.all([
             window.supabaseClient.from('Spiagge').select('*'),
             window.supabaseClient.from('Attrazioni').select('*'),
-            window.supabaseClient.from('Ristoranti').select('*')
+            window.leggiTabella('Ristoranti')
         ]);
         if (spRes.error) throw spRes.error;
         if (atRes.error) throw atRes.error;

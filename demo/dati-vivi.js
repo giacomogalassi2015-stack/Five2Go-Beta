@@ -35,6 +35,8 @@ const COMUNI = {
 };
 /** Richieste diverse da "tutta la tabella": righe collegate già unite, corse scadute escluse. */
 const FILTRI = {
+    // Sospesi in attesa di foto migliori: Fuori Rotta, Il Grottino, La Cantina del Macellaio (anche in genera_dati.py e nel sito, js/data-logic.js)
+    Ristoranti: () => 'select=*&POI_ID=not.in.(P13,P14,P15)',
     Carte: () => 'select=*,Carte_prezzi(*)&order=Ordine',
     Alloggi: () => 'select=*&Attivo=is.true&order=Ordine',
     Corse_bus: () => `select=*,Orari_bus(ORARIO,FERMATA,ID_FERMATA)&or=(VALIDO_AL.is.null,VALIDO_AL.gte.${oggi()})&order=ID_CORSA`,

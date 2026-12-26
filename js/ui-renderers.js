@@ -41,15 +41,16 @@
 //  Usati da: app.js (Cibo, Outdoor, liste, Servizi) e alloggi.js
 // ───────────────────────────────────────────────────────────────────────
 window.pageHeaderHtml = ({ back, kicker, title }) => `
-    <header class="flex items-center gap-4 pt-2 pb-5 animate-fade">
+    <header class="flex items-center gap-3 sm:gap-4 pt-2 pb-5 animate-fade">
         ${back ? `<button onclick="${back}" aria-label="${window.t('map_back')}"
             class="w-11 h-11 shrink-0 flex items-center justify-center bg-white rounded-full shadow-card active:scale-95 transition-transform touch-manipulation">
             <span class="material-icons text-ink text-xl">arrow_back</span>
         </button>` : ''}
-        <div class="min-w-0">
+        <div class="min-w-0 flex-1">
             ${kicker ? `<p class="text-xs font-semibold uppercase tracking-[0.2em] text-terra">${kicker}</p>` : ''}
-            <h1 class="font-serif text-3xl md:text-4xl font-semibold tracking-tight text-ink">${title}</h1>
+            <h1 class="font-serif text-[clamp(1.25rem,calc(15vw-28px),1.875rem)] leading-tight md:text-4xl font-semibold tracking-tight text-ink">${title}</h1>
         </div>
+        <div id="page-action" class="shrink-0 empty:hidden"></div>
     </header>`;
 
 // Foto con titolo sovrapposto (Trasporti, nella pagina Servizi). "classi": altezza e posto nella griglia
