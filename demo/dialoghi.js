@@ -164,7 +164,7 @@ function battutaSentieri(b) {
     const nome = (s) => (s.id === VIA_AMORE ? 'Via dell\'Amore' : t(s.nome));
     return { volto: 'chicco', testo: `${b.sentieri.length > 1 ? `Da ${b.nome} si cammina su ${b.sentieri.length} sentieri` : `Da ${b.nome} parte questo sentiero`}. Prima di andare controlla sempre che sia tutto aperto!`,
         scelte: [...[...b.sentieri].sort((x, y) => (y.id === VIA_AMORE) - (x.id === VIA_AMORE)).map((s) => ({ i: s.id === VIA_AMORE ? '💕' : '🥾', t: nome(s), s: `${String(s.km).replace('.', ',')} km · ${durata(s.minuti)}`, scheda: nome(s), vai: () => battutaSentiero(b, s, 'chicco', qui) })),
-            link('🚧', 'È aperto?', PARCO, 'Stato ufficiale del Parco'), CIAO] };
+            { i: '🍇', t: 'La vendemmia', s: 'Porta l\'uva a valle col trenino', gioco: true, vendemmia: true }, link('🚧', 'È aperto?', PARCO, 'Stato ufficiale del Parco'), CIAO] };
 }
 function battutaSentiero(b, s, volto, indietro) {
     const amore = s.id === VIA_AMORE;
@@ -236,7 +236,7 @@ const bello = (f) => (f === f.toUpperCase() ? f.toLowerCase().replace(/(^|[\s.(]
 const genere = (s) => (s.gioco || s.carte || s.pesca || s.lotta || s.tornei || s.mercato || s.viaggio ? 'gioco' : s.ciao || s.i === '↩️' ? '' : 'guida');
 const GENERI = { gioco: ['🎮 Gioca', 'è un gioco'], guida: ['📖 Guida', 'informazioni vere'] };
 
-function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suTornei, suMercato, suCarte, suSlot, suGatti, suCirulla }) {
+function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suTornei, suMercato, suCarte, suSlot, suGatti, suVendemmia, suCirulla }) {
     let scelte = [], fumetti = [], n = 0, scrivi = 0, finito = true;
     const q = (s) => el.querySelector(s);
     const lento = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -296,7 +296,7 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suLotta, suTo
         const s = scelte[target.closest('[data-n]')?.dataset.n];
         if (s) {
             if (s.scheda) suScheda(s.scheda);
-            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else if (s.viaggio) suViaggio(s.viaggio); else if (s.carte) suCarte(); else if (s.slot) suSlot(); else if (s.gatti) suGatti(); else if (s.cirulla) suCirulla(); else if (s.pesca) suPesca(); else if (s.lotta) suLotta(); else if (s.tornei) suTornei(); else if (s.mercato) suMercato(s.mercato); else mostra(s.vai());
+            if (s.ciao) el.close(); else if (s.foglio) suFoglio(s.foglio()); else if (s.viaggio) suViaggio(s.viaggio); else if (s.carte) suCarte(); else if (s.slot) suSlot(); else if (s.gatti) suGatti(); else if (s.vendemmia) suVendemmia(); else if (s.cirulla) suCirulla(); else if (s.pesca) suPesca(); else if (s.lotta) suLotta(); else if (s.tornei) suTornei(); else if (s.mercato) suMercato(s.mercato); else mostra(s.vai());
         } else if (target.closest('.d-fumetto, .d-avanti')) avanti();
     };
     el.addEventListener('close', () => { clearInterval(scrivi); el.innerHTML = ''; });
