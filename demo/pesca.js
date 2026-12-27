@@ -432,7 +432,7 @@ const Pesca = (() => {
         const [mare, tela, msg, azione, carta, albo] = ['.p-mare', '.p-tela', '.p-msg', '.p-azione', '.p-preso', '.p-albo'].map(q);
         const c = tela.getContext('2d');
         let buio = Momento.buio(); // si aggiorna a ogni lancio
-        const [eroe, fondo, terra] = ['personaggio', `pesca-${borgo}`, SABBIA.includes(borgo) ? 'riva-sabbia' : 'riva-scogli'].map((nome) => Object.assign(new Image(), { src: `assets/${nome}.png?v=f4cf9786` }));
+        const [eroe, fondo, terra] = ['personaggio', `pesca-${borgo}`, SABBIA.includes(borgo) ? 'riva-sabbia' : 'riva-scogli'].map((nome) => Object.assign(new Image(), { src: `assets/${nome}.png?v=e1046791` }));
         const pronta = (img) => img.complete && img.naturalWidth;
 
         // Il borgo decide il carattere del mare, la giornata ci mette del suo.
@@ -446,13 +446,15 @@ const Pesca = (() => {
         };
         guardaCielo();
         // Quello vero arriva dopo un attimo: cambia solo se non c'è già una lenza in acqua.
-        Cielo.misure().then(() => { if (!fine.signal.aborted && io.stato === 'pronto') passa('pronto'); }).catch(() => { /* senza rete vale quello inventato */ });
+        // E mai con la cassetta aperta o un dito giù: ridisegnando i pulsanti il tocco andrebbe perso.
+        const cieloVero = () => { if (fine.signal.aborted) return; if (!vassoio.hidden || io.tenuto) setTimeout(cieloVero, 500); else if (io.stato === 'pronto') passa('pronto'); };
+        Cielo.misure().then(cieloVero).catch(() => { /* senza rete vale quello inventato */ });
         const tastoRadio = q('.p-radio'), cassetta = q('[data-cassetta]'), vassoio = q('.p-velo');
         for (const n of ['pointerdown', 'touchstart']) vassoio.addEventListener(n, (ev) => ev.stopPropagation(), { passive: true }); // sceglie, non lancia
         const mostraRadio = () => { tastoRadio.setAttribute('aria-pressed', String(radio.accesa)); tastoRadio.title = radio.accesa ? 'Spegni la radio' : 'Accendi la radio'; };
         mostraRadio();
         /** Pulsanti sopra il mare: toccarli non è un lancio. */
-        const suPulsante = (chi) => Boolean(chi.closest('.p-radio, .p-aiuti'));
+        const suPulsante = (chi) => Boolean(chi.closest('.p-radio, .p-aiuti, [data-cassetta], .p-velo'));
         const fermo = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const onde = []; // cerchi sull'acqua: x, y, età
         const gocce = []; // schizzi: x, y, velocità e vita
@@ -629,6 +631,8 @@ const Pesca = (() => {
         ascolta(mare, 'pointerdown', (ev) => {
             if (ev.button || io.stato === 'preso' || suPulsante(ev.target)) return;
             ev.preventDefault();
+            // Si lancia solo dal tasto; con la lenza in acqua vale tutto lo schermo, così il dito può scivolare
+            if (['pronto', 'fuga'].includes(io.stato) && !ev.target.closest('.p-azione')) return;
             azione.focus({ preventScroll: true });
             io.dito = { id: ev.pointerId, x: ev.clientX, da: io.stato === 'cattura' ? io.piega : 0 };
             premi();

@@ -281,7 +281,7 @@ const Gatti = (() => {
         const sfuma = (y0, y1, ...k) => { const g = c.createLinearGradient(0, y0, 0, y1); k.forEach((x, i) => g.addColorStop(i / (k.length - 1), x)); return g; };
         const luce = (x, y, r, colore, forza) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${colore},${forza})`); g.addColorStop(1, `rgba(${colore},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
         const metti = (im, x, y, r, sx = 1, sy = 1, giro2 = 0) => { c.save(); c.translate(x, y); if (giro2) c.rotate(giro2); c.scale(sx, sy); c.drawImage(im, -r * 0.6, -r * 0.6, r * 1.2, r * 1.2); c.restore(); };
-        const veduta = Object.assign(new Image(), { src: 'assets/pesca-vernazza.png?v=f4cf9786' }); veduta.onload = () => { fondale = null; };
+        const veduta = Object.assign(new Image(), { src: 'assets/pesca-vernazza.png?v=e1046791' }); veduta.onload = () => { fondale = null; };
         let fondale = null;
         /** Il porto di notte, sfocato: si dipinge una volta sola. */
         const dipingiFondale = () => {

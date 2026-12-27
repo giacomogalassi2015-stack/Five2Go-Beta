@@ -350,7 +350,7 @@ const Slot = (() => {
         /* ── La rotta: mappa dei mari, mare nuovo, viaggio ── */
         const carta = (m, i, s) => {
             const chiuso = s.miglia < m.soglia, qui = m.id === s.mare;
-            return `<li class="${chiuso ? 'chiuso' : ''}"><button data-mare="${m.id}" ${chiuso ? 'disabled' : ''} aria-pressed="${qui}"><i style="background-image:url(assets/pesca-${m.id}.png?v=f4cf9786)">${chiuso ? '🔒' : ''}</i><span><b>${m.borgo}</b><small>${chiuso ? `Si apre a ${m.soglia} miglia` : m.regola}</small><em>${Mari.BONUS[m.bonus]}</em></span></button></li>`;
+            return `<li class="${chiuso ? 'chiuso' : ''}"><button data-mare="${m.id}" ${chiuso ? 'disabled' : ''} aria-pressed="${qui}"><i style="background-image:url(assets/pesca-${m.id}.png?v=e1046791)">${chiuso ? '🔒' : ''}</i><span><b>${m.borgo}</b><small>${chiuso ? `Si apre a ${m.soglia} miglia` : m.regola}</small><em>${Mari.BONUS[m.bonus]}</em></span></button></li>`;
         };
         const mostraRotta = () => {
             const s = leggi();
@@ -363,7 +363,7 @@ const Slot = (() => {
             [0, 4, 7, 12, 7, 12, 16, 19].forEach((n, i) => suoni.campanella(440 * 2 ** (n / 12), 0.7, 0.05, i * 0.11)); vibra([40, 40, 40, 40, 200]);
             for (let i = 0; i < 8; i++) stelle(caso(20, LARGO - 20), caso(10, H * 0.5), ['#ffe15a', '#8ff0ff', '#ff9be0'][i % 3], 14);
             sopra.hidden = false;
-            sopra.innerHTML = `<div class="s-cartello s-nuovo" data-tema="${m.id}"><i style="background-image:url(assets/pesca-${m.id}.png?v=f4cf9786)"></i><p>Mare nuovo</p><h3>${m.borgo}</h3><p>${m.regola}</p><p><b>${Mari.BONUS[m.bonus]}.</b> ${m.premio}</p><button class="btn" data-mare="${m.id}">Salpa per ${m.borgo}</button><button class="btn alt" data-ok>Più tardi</button></div>`;
+            sopra.innerHTML = `<div class="s-cartello s-nuovo" data-tema="${m.id}"><i style="background-image:url(assets/pesca-${m.id}.png?v=e1046791)"></i><p>Mare nuovo</p><h3>${m.borgo}</h3><p>${m.regola}</p><p><b>${Mari.BONUS[m.bonus]}.</b> ${m.premio}</p><button class="btn" data-mare="${m.id}">Salpa per ${m.borgo}</button><button class="btn alt" data-ok>Più tardi</button></div>`;
             plancia(); q('.s-nuovo [data-mare]').focus({ preventScroll: true });
         };
         const salpa = (id) => {
@@ -482,7 +482,7 @@ const Slot = (() => {
         const scintille = (i, riga, n) => { const { ch, y } = quadro(); stelle(CX + CW * (i + 0.5), y + ch * (riga + 0.5), '#ffe15a', n); };
         const banco = [['boga', 0.5, 13, 0], ['orata', 0.75, 9, 2], ['triglia', 0.6, 17, 4]]; // pesci che passano nell'acqua dell'insegna: specie, altezza, velocità, sfasamento
         // Il panorama del borgo con la luce del suo mare, tinto una volta sola
-        const foto = {}, tinti = {}, figure = { mare: (id) => foto[id] ??= Object.assign(new Image(), { src: `assets/pesca-${id}.png?v=f4cf9786` }), gigante: Object.assign(new Image(), { src: 'assets/simbolo-gigante.png?v=f4cf9786' }), chicco: Object.assign(new Image(), { src: 'assets/chicco.png?v=f4cf9786' }) };
+        const foto = {}, tinti = {}, figure = { mare: (id) => foto[id] ??= Object.assign(new Image(), { src: `assets/pesca-${id}.png?v=e1046791` }), gigante: Object.assign(new Image(), { src: 'assets/simbolo-gigante.png?v=e1046791' }), chicco: Object.assign(new Image(), { src: 'assets/chicco.png?v=e1046791' }) };
         const panorama = (id) => {
             if (tinti[id]) return tinti[id];
             const im = figure.mare(id); if (!im.complete || !im.naturalWidth) return null;

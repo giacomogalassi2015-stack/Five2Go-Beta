@@ -11,10 +11,10 @@ const Leggende = (() => {
             'Vedi quel remo bruciato sul muro? Mio nonno diceva che era stato un pesce.',
             'Si chiama Vampa. Quando il sole tocca il mare, sale a rubarne un pezzetto.',
             'Di giorno non c\'è e di notte nemmeno: solo all\'alba e al tramonto. E sta lontano da riva.'] },
-        manarola: { luogo: 'farmacia', volto: 'farmacista', quando: () => Momento.notte, indizio: 'Di notte, al largo.', testo: [
-            'Un pescatore venne qui spaventato: «Vedo delle luci sott\'acqua!». I suoi occhi stavano benissimo.',
-            'Aveva visto Lucciola. Quando il borgo spegne le finestre, lei accende le sue.',
-            'Torna col buio e lancia al largo. Se vedi le lucine, niente gocce: è lei.'] },
+        manarola: { luogo: 'stazione', volto: 'capostazione', quando: () => Momento.notte, indizio: 'Di notte, al largo.', testo: [
+            'Una notte un pescatore corse qui spaventato: «C\'è un treno sott\'acqua! Ho visto le luci!».',
+            'Macché treno: era Lucciola. Quando il borgo spegne le finestre, lei accende le sue.',
+            'Torna col buio e lancia al largo. Se vedi le lucine, non sono in ritardo io: è lei.'] },
         corniglia: { luogo: 'simbolo', volto: 'custode', quando: () => Momento.notte && Momento.luna().luce > 0.5, indizio: 'Di notte, con la luna grande, lontano da riva.', testo: [
             'Corniglia è l\'unico borgo che non tocca il mare. C\'è un pesce che non l\'ha mai mandata giù.',
             'È Scalone. Da cent\'anni prova a salire fin quassù, un gradino per notte. Al mattino ricade in acqua.',
