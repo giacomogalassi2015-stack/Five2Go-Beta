@@ -328,6 +328,7 @@ const _VIEW_RENDERERS = {
         { label: window.t('menu_beach'), table: 'Spiagge', icon: 'beach_access', color: 'blue', testo: window.t('hub_beach') },
         { label: window.t('menu_trail'), table: 'Sentieri', icon: 'hiking',       color: 'green', testo: window.t('hub_trail'),
           note: window._isTrailWinter() ? window.t('trail_badge_winter') : '' },
+        { label: window.noleggiTesto('titolo'), table: 'Noleggi', icon: 'kayaking', color: 'sea', testo: window.noleggiTesto('hub') },
     ], 'Attrazioni'),
 
    
@@ -643,6 +644,7 @@ const VOCE_COLORI = {
     blue:   'bg-ct-shore/10 text-ct-shore border-ct-shore/20',
     green:  'bg-ct-sage/10 text-ct-sage border-ct-sage/20',
     stone:  'bg-ct-stone/10 text-ct-stone border-ct-stone/20',
+    sea:    'bg-sea/[0.14] text-sea border-sea/25',
 };
 
 window.renderSubMenu = function(options, defaultTable) {
@@ -650,7 +652,7 @@ window.renderSubMenu = function(options, defaultTable) {
 
     document.getElementById('app-content').innerHTML = `
     ${window.pageHeaderHtml({ title: window.t(window.currentViewName === 'cibo' ? 'nav_food' : 'nav_outdoor') })}
-    <div class="layout-wide grid gap-3 md:grid-cols-3 md:gap-5 animate-fade">
+    <div class="layout-wide grid gap-3 ${options.length === 4 ? 'md:grid-cols-2' : 'md:grid-cols-3'} md:gap-5 animate-fade">
         ${options.map(o => `
         <button class="card card-link group w-full p-4 md:p-5 flex items-center gap-4 border ${VOCE_COLORI[o.color]}" onclick="window._openSubTable('${o.table}')">
             <span class="w-14 h-14 rounded-2xl bg-white flex items-center justify-center shrink-0">
@@ -850,6 +852,9 @@ window.loadTableData = async function(tableName, btnEl) {
     // Fade content
     subContent.style.opacity = '0.5';
     setTimeout(() => { subContent.style.opacity = '1'; }, 200);
+
+    // Noleggi: dati nel codice (noleggi.js), niente database
+    if (tableName === 'Noleggi') { window.renderNoleggi(subContent); return; }
 
     // Skeleton mentre si carica
     if (!window.appCache[tableName]) {
@@ -1209,9 +1214,10 @@ window.renderServicesGrid = async function() {
             riga(`window.switchView('ct_card')`,    'confirmation_number', 'bg-ink text-sand',    'Cinque Terre Card', true)
           + riga(`window.switchView('treno_card')`, 'train',               'bg-terra text-white', 'Cinque Terre Treno', true))}
 
-        ${gruppo(window.t('svc_info'), 'md:grid-cols-3',
+        ${gruppo(window.t('svc_info'), 'md:grid-cols-2',
             riga(`renderSimpleList('Numeri_utili')`, 'phone',          'bg-ink/10 text-ink',     window.t('menu_num'))
           + riga(`renderSimpleList('Farmacie')`,     'local_pharmacy', 'bg-olive/10 text-olive', window.t('menu_pharm'))
+          + riga('renderBagagli()',                  'luggage',        'bg-sea/10 text-sea',     window.bagagliTitolo())
           + riga('renderAlloggi()',                  'bed',            'bg-terra/10 text-terra', window.alloggiTitolo()))}
 
         <button onclick="renderLegalPage()"
@@ -1245,7 +1251,8 @@ window.toggleTicketInfo = function() {
 //
 //  La barra di ricerca nella home cerca in TUTTE le tabelle contemporaneamente:
 //  Ristoranti, Attrazioni, Spiagge, Prodotti, Vini, Farmacie, Numeri Utili,
-//  e anche i "virtuali" Bus/Traghetti/Treni.
+//  Sentieri, alloggi, noleggi. Sinonimi, errori di battitura e collegamenti alle
+//  sezioni (hotel → alloggi, mangiare → ristoranti…) stanno in ricerca.js.
 //
 //  Flusso:
 //    1. L'utente digita → _searchDebounced() aspetta 280ms (debounce)
@@ -1264,16 +1271,6 @@ window.toggleTicketInfo = function() {
 //    data-logic.js → window.supabaseClient, window.appCache, window.dbCol()
 //    ui-modal.js   → openModal() per aprire i dettagli dal risultato
 // ═══════════════════════════════════════════════════════════════════════════
-const _BUS_VIRTUAL = [
-    { _virtual: true, id: 'bus',   Nome: 'Orari Bus',       Alias: 'bus orari autobus ctbus',                    Sottotitolo: 'Cerca connessioni tra borghi' },
-];
-const _FERRY_VIRTUAL = [
-    { _virtual: true, id: 'ferry', Nome: 'Orari Traghetti', Alias: 'traghetto ferry orari nave battello',        Sottotitolo: 'Collegamento via mare' },
-];
-const _TRAIN_VIRTUAL = [
-    { _virtual: true, id: 'train', Nome: 'Orari Treni',     Alias: 'treno train trenitalia stazione ferrovia',   Sottotitolo: 'Trenitalia — orari e tratte' },
-];
-
 const _SEARCH_SECTIONS = [
     {
         table: 'Ristoranti', view: 'cibo', label: 'Ristoranti', icon: 'restaurant',
@@ -1298,6 +1295,14 @@ const _SEARCH_SECTIONS = [
         getName:   item => window.dbCol(item, 'Spiagge') || window.dbCol(item, 'Nome') || 'Spiaggia',
         getSub:    item => window.dbCol(item, 'Paesi') || '',
         openModal: item => { const s = encodeURIComponent(JSON.stringify(item)).replace(/'/g,'%27'); openModal('Spiagge', s); },
+    },
+    {
+        table: 'Sentieri', view: 'outdoor', label: 'Sentieri', icon: 'hiking',
+        color: '#56786C', bg: '#E8EDE5',
+        getId:     item => item.POI_ID,
+        getName:   item => item.nome || 'Sentiero',
+        getSub:    item => { const f = window._trailFacts(item); return f.durata + ' · ' + f.dist; },
+        openModal: item => { const s = encodeURIComponent(JSON.stringify(item)).replace(/'/g,'%27'); openModal('sentieroInfo', s); },
     },
     {
         table: 'Prodotti', view: 'cibo', label: 'Prodotti', icon: 'lunch_dining',
@@ -1332,28 +1337,22 @@ const _SEARCH_SECTIONS = [
         openModal: () => renderSimpleList('Numeri_utili'),
     },
     {
-        table: '_bus', view: 'servizi', virtual: true, data: _BUS_VIRTUAL,
-        label: 'Trasporti', icon: 'directions_bus', color: '#B45309', bg: '#FFFBEB',
-        getId:     item => item.id,
-        getName:   item => item.Nome,
-        getSub:    item => item.Sottotitolo,
-        openModal: () => openModal('transport', 'bus'),
+        table: '_noleggi', view: 'outdoor', virtual: true, meta: 'Noleggi', icon: 'kayaking', color: '#3E7C8C', bg: '#D8E5E8',
+        data: window.noleggiElenco(),
+        getId: i => i.id, getName: i => i.nome, getSub: i => i.borgo,
+        openModal: () => window._openSubTable('Noleggi'),
     },
     {
-        table: '_ferry', view: 'servizi', virtual: true, data: _FERRY_VIRTUAL,
-        label: 'Traghetti', icon: 'directions_boat', color: '#0369A1', bg: '#EFF6FF',
-        getId:     item => item.id,
-        getName:   item => item.Nome,
-        getSub:    item => item.Sottotitolo,
-        openModal: () => openModal('transport', 'ferry'),
+        table: '_bagagli', view: 'servizi', virtual: true, meta: 'Bagagli', icon: 'luggage', color: '#3E7C8C', bg: '#D8E5E8',
+        data: window.bagagliElenco(),
+        getId: i => i.id, getName: i => i.nome, getSub: i => i.indirizzo + ', ' + i.borgo,
+        openModal: () => window.renderBagagli(),
     },
     {
-        table: '_train', view: 'servizi', virtual: true, data: _TRAIN_VIRTUAL,
-        label: 'Treni', icon: 'train', color: '#5E7A8C', bg: '#E1E9EE',
-        getId:     item => item.id,
-        getName:   item => item.Nome,
-        getSub:    item => item.Sottotitolo,
-        openModal: () => openModal('transport', 'train'),
+        table: '_alloggi', view: 'servizi', virtual: true, meta: 'Alloggi', icon: 'bed', color: '#C2694A', bg: '#F5E6D8',
+        data: window.alloggiElenco(),
+        getId: i => i.id, getName: i => i.nome, getSub: i => i.indirizzo,
+        openModal: i => { window.renderAlloggi(); openModal('alloggio', i.id); },
     },
 ];
 
@@ -1367,17 +1366,6 @@ function _safeStr(val) {
     }
     if (typeof val === 'object') return val[window.currentLang] || val['it'] || '';
     return String(val);
-}
-
-function _searchInItem(item, q) {
-    for (const val of Object.values(item)) {
-        if (!val) continue;
-        const s = typeof val === 'string'
-            ? val
-            : (typeof val === 'object' ? Object.values(val).filter(Boolean).join(' ') : '');
-        if (s.toLowerCase().includes(q)) return true;
-    }
-    return false;
 }
 
 // Search results sheet — iniettato una volta sola nel body
@@ -1427,6 +1415,12 @@ window._searchPrefetched = false;
 window._searchPrefetch = async function() {
     if (window._searchPrefetched) return;
     window._searchPrefetched = true;
+    await _caricaTabelleRicerca();
+    // Chi ha già scritto mentre i dati arrivavano vede i risultati completi
+    const scritto = document.getElementById('global-search-input')?.value.trim() || '';
+    if (scritto.length >= 2 && !document.getElementById('search-results-sheet')?.classList.contains('hidden')) _mostraRicerca(scritto);
+};
+async function _caricaTabelleRicerca() {
     const toLoad = _SEARCH_SECTIONS.filter(s => !s.virtual && !window.appCache[s.table]);
     if (!toLoad.length) return;
     for (let i = 0; i < toLoad.length; i += 2) {
@@ -1438,7 +1432,7 @@ window._searchPrefetch = async function() {
         ));
         if (i + 2 < toLoad.length) await new Promise(r => setTimeout(r, 150));
     }
-};
+}
 
 // Prefetch in idle (non blocca il render iniziale)
 (function _scheduleSearchPrefetch() {
@@ -1467,50 +1461,67 @@ window._searchNow = function() {
     window._runSearch(q);
 };
 
-window._runSearch = function(query) {
-    const q      = query.toLowerCase();
-    const groups = [];
-    let   total  = 0;
-    for (const sec of _SEARCH_SECTIONS) {
-        const data = sec.virtual ? sec.data : (window.appCache[sec.table] || []);
-        const hits = data.filter(item => _searchInItem(item, q)).slice(0, 6);
-        if (hits.length) { groups.push({ sec, hits }); total += hits.length; }
-    }
-    _showSearchResults(query, groups, total);
-};
+// Punto d'ingresso unico: analytics.js conta da qui le ricerche
+window._runSearch = function(query) { _mostraRicerca(query); };
 
-function _showSearchResults(query, groups, total) {
+// ricerca.js capisce sinonimi, errori di battitura e borgo; qui si cercano le righe
+function _mostraRicerca(query) {
+    const { mete, sicura, borgo, parole } = Ricerca.capisci(query);
+    const cerca = (ok) => _SEARCH_SECTIONS.map(sec => ({
+        sec, hits: (sec.virtual ? sec.data : (window.appCache[sec.table] || [])).filter(r => ok(r, sec)).slice(0, 6),
+    })).filter(g => g.hits.length);
+
+    // Parole presenti nei testi, più "ristoranti a Manarola": la meta filtrata per borgo
+    const eMeta = (sec) => mete.some(m => m.id === (sec.meta || sec.table));
+    let groups = cerca((r, sec) => Ricerca.nelTesto(r, parole) || (borgo && eMeta(sec) && Ricerca.delBorgo(r, borgo)));
+    // Niente di esatto: nomi scritti con qualche errore
+    if (!groups.length && !sicura) groups = cerca((r, sec) => Ricerca.nomeSimile(sec.getName(r), parole));
+    // Testi trovati davvero: la meta indovinata per somiglianza confonderebbe
+    _showSearchResults(query, groups, sicura || !groups.length ? mete : [], parole);
+}
+
+// Riga che porta a una sezione del sito (es. "I nostri alloggi" per chi cerca un hotel)
+const _metaHtml = (m) => `
+    <button class="w-full text-left flex items-center gap-3 px-3 py-2.5 mb-1 rounded-2xl active:bg-slate-100 transition-colors" style="background:${m.colore}14;" onclick="Ricerca.vai('${m.id}')">
+        <span class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-white"><span class="material-icons text-lg" style="color:${m.colore};" aria-hidden="true">${m.icona}</span></span>
+        <span class="flex-1 min-w-0">
+            <span class="block text-sm font-bold text-ink truncate leading-snug">${m.nome()}</span>
+            ${m.sotto() ? `<span class="block text-[11px] text-ink/60 truncate mt-0.5">${m.sotto()}</span>` : ''}
+        </span>
+        <span class="material-icons text-base flex-shrink-0 text-ink/40" aria-hidden="true">arrow_forward</span>
+    </button>`;
+
+function _showSearchResults(query, groups, mete, parole) {
     const sheet    = document.getElementById('search-results-sheet');
     const content  = document.getElementById('search-results-content');
     const backdrop = document.getElementById('search-backdrop');
     if (!sheet || !content) return;
+    const esc = window.escapeHtml;
 
-    if (total === 0) {
+    if (!groups.length && !mete.length) {
         content.innerHTML = `
-        <div class="py-8 text-center">
-            <span class="material-icons text-4xl text-slate-300 block mb-2">search_off</span>
-            <p class="text-sm font-bold text-slate-400">Nessun risultato per "<em>${query}</em>"</p>
-        </div>`;
+        <p class="px-2 pt-2 text-sm font-semibold text-ink/70">${Ricerca.testo('niente')} "${esc(query)}"</p>
+        <p class="px-2 pt-3 pb-2 text-xs font-semibold text-ink/60">${Ricerca.testo('prova')}</p>
+        ${Ricerca.suggerite().map(_metaHtml).join('')}`;
     } else {
-        const re = new RegExp('(' + query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
-        content.innerHTML = groups.map(({ sec, hits }) => {
+        const re = new RegExp('(' + parole.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+        content.innerHTML = mete.map(_metaHtml).join('') + groups.map(({ sec, hits }) => {
             const safeKey = sec.table.replace(/[^a-z]/gi, '_');
             window[`_searchHits_${safeKey}`] = hits;
             const secIdx = _SEARCH_SECTIONS.indexOf(sec);
             return `
-            <div class="mb-2">
+            <div class="mb-2 ${mete.length ? 'mt-3' : ''}">
                 <div class="flex items-center gap-2 px-2 py-1 mb-0.5">
                     <div class="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0"
                          style="background:${sec.bg};">
                         <span class="material-icons text-xs" style="color:${sec.color};font-size:13px;">${sec.icon}</span>
                     </div>
-                    <span class="text-[10px] font-black uppercase tracking-widest" style="color:${sec.color};">${sec.label}</span>
+                    <span class="text-[10px] font-black uppercase tracking-widest" style="color:${sec.color};">${Ricerca.meta(sec.meta || sec.table)?.nome() || sec.label}</span>
                     <span class="ml-auto text-[10px] font-bold text-slate-300">${hits.length}</span>
                 </div>
                 ${hits.map((item, i) => {
-                    const name   = sec.getName(item);
                     const sub    = sec.getSub(item);
-                    const nameHL = name.replace(re, '<mark class="bg-amber-200/70 rounded px-0.5">$1</mark>');
+                    const nameHL = esc(sec.getName(item)).replace(re, '<mark class="bg-amber-200/70 rounded px-0.5">$1</mark>');
                     return `
                     <button class="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-2xl active:bg-slate-100 transition-colors group"
                             onclick="window._searchNavigateTo(${secIdx},${i})">
@@ -1520,7 +1531,7 @@ function _showSearchResults(query, groups, total) {
                         </div>
                         <div class="flex-1 min-w-0">
                             <p class="text-sm font-semibold text-slate-800 truncate leading-snug">${nameHL}</p>
-                            ${sub ? `<p class="text-[11px] text-slate-400 truncate leading-none mt-0.5">${sub}</p>` : ''}
+                            ${sub ? `<p class="text-[11px] text-slate-400 truncate leading-none mt-0.5">${esc(sub)}</p>` : ''}
                         </div>
                         <span class="material-icons text-slate-200 text-base flex-shrink-0">chevron_right</span>
                     </button>`;
@@ -1602,8 +1613,8 @@ window._searchNavigateTo = async function(secIdx, hitIdx) {
     const fallbackName = sec.getName?.(item) ?? '';
 
     if (sec.virtual) {
-        const navBtn = document.querySelector('.nav-item[onclick*="servizi"]');
-        await switchView('servizi', navBtn);
+        const navBtn = document.querySelector(`.nav-item[onclick*="${sec.view}"]`);
+        await switchView(sec.view, navBtn);
         setTimeout(() => sec.openModal(item), 350);
         return;
     }
@@ -1620,14 +1631,7 @@ window._searchNavigateTo = async function(secIdx, hitIdx) {
     const navBtn = document.querySelector(`.nav-item[onclick*="${sec.view}"]`);
     await switchView(sec.view, navBtn);
 
-    let tabBtn = null;
-    for (let i = 0; i < 8; i++) {
-        await new Promise(r => setTimeout(r, 80));
-        tabBtn = document.querySelector(`button[data-table="${sec.table}"]`);
-        if (tabBtn) break;
-    }
-    if (tabBtn) await loadTableData(sec.table, tabBtn);
-
+    window._openSubTable(sec.table); // la lista sotto la scheda: chiudendola si resta nella sezione giusta
     window._flashCard(cardId, fallbackName);
     setTimeout(() => sec.openModal(item), 300);
 };

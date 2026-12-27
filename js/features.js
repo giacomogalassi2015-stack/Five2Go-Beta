@@ -142,6 +142,7 @@ window.WL = {
         sentiero:   { tabella: 'Sentieri',   modale: 'sentieroInfo' },
         prodotto:   { tabella: 'Prodotti',   modale: 'product' },
         vino:       { tabella: 'Vini',       modale: 'Vini' },
+        noleggio:   { tabella: 'Noleggi',    modale: 'noleggio' },
     },
 
     /** Codice unico: il tipo serve perché 'P01' esiste in più tabelle */
@@ -157,8 +158,9 @@ window.WL = {
             sentiero:   () => { const f = window._trailFacts(riga); return [riga.nome || 'Sentiero', f.durata + ' · ' + f.dist]; },
             prodotto:   () => [col('Prodotti', 'Nome'), 'Prodotto locale'],
             vino:       () => [col('Nome'), riga.Produttore || ''],
+            noleggio:   () => [riga.nome, riga.borgo],
         }[tipo]();
-        const soloCodice = tipo === 'attrazione' || tipo === 'vino';
+        const soloCodice = ['attrazione', 'vino', 'noleggio'].includes(tipo);
         return {
             wl_id: this.idDi(tipo, riga), wl_type: tipo, wl_name: nome, wl_sub: sotto,
             wl_modal_type: this.TIPI[tipo].modale,
@@ -445,7 +447,8 @@ window.renderWishlist = function() {
         spiaggia:   { icon: 'beach_access',  bg: 'bg-cyan-50',    text: 'text-cyan-600' },
         sentiero:   { icon: 'hiking',        bg: 'bg-lime-50',    text: 'text-ct-green' },
         vino:       { icon: 'wine_bar',      bg: 'bg-red-50',     text: 'text-red-500' },
-        prodotto:   { icon: 'eco',           bg: 'bg-green-50',   text: 'text-green-600' }
+        prodotto:   { icon: 'eco',           bg: 'bg-green-50',   text: 'text-green-600' },
+        noleggio:   { icon: 'kayaking',      bg: 'bg-sea/20',     text: 'text-sea' }
     };
 
     const countLabel = items.length === 1 ? `1 ${L.count_one}` : `${items.length} ${L.count_many}`;

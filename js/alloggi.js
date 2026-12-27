@@ -91,6 +91,7 @@
 
     window.alloggioDi = (id) => ALLOGGI.find(a => a.id === id);
     window.alloggiTitolo = () => T().titolo;
+    window.alloggiElenco = () => ALLOGGI;
 
     // Link-bottone. data-alloggio e data-nome servono ad analytics.js
     const BTN = 'min-w-0 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl px-1.5 text-xs sm:text-sm font-semibold active:scale-95 transition-transform touch-manipulation';

@@ -40,6 +40,7 @@ const RISTORANTI_SOSPESI = ['P13', 'P14', 'P15'];
 
 // Tutte le righe pubblicabili di una tabella. Liste, ricerca, mappa e preferiti passano da qui.
 window.leggiTabella = (nome) => {
+    if (nome === 'Noleggi') return Promise.resolve({ data: window.noleggiElenco(), error: null }); // dati nel codice
     const righe = window.supabaseClient.from(nome).select('*');
     return nome === 'Ristoranti' && RISTORANTI_SOSPESI.length ? righe.not('POI_ID', 'in', `(${RISTORANTI_SOSPESI})`) : righe;
 };

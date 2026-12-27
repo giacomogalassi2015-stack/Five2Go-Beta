@@ -88,6 +88,10 @@ window.getModalContent = function(type, payload, item) {
     else if (type === 'alloggio') {
         contentHtml = window.alloggioSheetHtml(payload);
     }
+    // --- NOLEGGI (dati e HTML in noleggi.js) ---
+    else if (type === 'noleggio') {
+        contentHtml = window.noleggioSheetHtml(payload);
+    }
     // --- PRODOTTI ---
     else if (type === 'product') {
         const p = JSON.parse(decodeURIComponent(payload));

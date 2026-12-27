@@ -59,7 +59,7 @@
     const VISTE = { home: 'Home', wishlist: 'Preferiti', ct_card: 'Cinque Terre Card', treno_card: 'Treno Card', cibo: 'Cibo', outdoor: 'Outdoor', servizi: 'Servizi', mappa: 'Mappa' };
     const TIPI  = {
         ristorante: 'Ristoranti', restaurant: 'Ristoranti', Spiagge: 'Spiagge', attrazione: 'Attrazioni', Attrazioni: 'Attrazioni',
-        Vini: 'Vini', wine: 'Vini', product: 'Prodotti', sentieroInfo: 'Sentieri', transport: 'Trasporti', alloggio: 'Alloggi',
+        Vini: 'Vini', wine: 'Vini', product: 'Prodotti', sentieroInfo: 'Sentieri', transport: 'Trasporti', alloggio: 'Alloggi', noleggio: 'Noleggi',
     };
     // Alcune tabelle hanno le traduzioni come testo JSON: si tiene solo l'italiano
     const italiano = (v) => { try { return String(v).startsWith('{') ? JSON.parse(v).it || '' : String(v); } catch { return String(v); } };
@@ -79,6 +79,7 @@
     prima(window, 'switchView', (v) => vista(v === 'home' ? '/' : '/' + (v === 'wishlist' ? 'preferiti' : slug(v)), VISTE[v] || v));
     prima(window, '_openSubTable', (t) => vista(`/${slug(window.currentViewName)}/${slug(t)}`, t));
     prima(window, 'renderSimpleList', (t) => vista('/servizi/' + slug(t), t.replace(/_/g, ' ')));
+    prima(window, 'renderBagagli', () => vista('/servizi/bagagli', 'Deposito bagagli'));
     prima(window, 'renderAlloggi', () => vista('/servizi/alloggi', 'I nostri alloggi'));
     prima(window, 'getModalContent', (tipo, payload, item) => {
         const sezione = TIPI[tipo] || String(tipo);
@@ -127,6 +128,8 @@
             const cod = el.getAttribute('onclick') || '', href = el.getAttribute('href') || '';
             // alloggio_whatsapp, alloggio_sito, alloggio_indicazioni
             if (el.dataset.alloggio) return azione('alloggio_' + el.dataset.alloggio, 'alloggio', el.dataset.nome);
+            // noleggio_chiama, _whatsapp, _sito, _mappa, _ios, _android
+            if (el.dataset.noleggio) return azione('noleggio_' + el.dataset.noleggio, 'noleggio', el.dataset.nome);
             if (/tel:/.test(cod + href)) return azione('chiama', window.currentActiveTable, titoloVicino(el));
             if (el.id === 'map-detail-navigate') { const i = window._mapDetailItem; return azione('naviga', i?.categoria, nomeDi(i?._raw) || i?.nome); }
             if (/SmartFilter\(/.test(cod) && /^window\.apply/.test(cod)) return azione('filtro', window.currentActiveTable, ((cod.match(/'([^']*)'/) || [])[1] || '-').replace('__ALL__', 'Tutti'));
