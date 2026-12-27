@@ -36,7 +36,7 @@
 //     - LegalBlink (cookie consent) → script di terze parti
 // ═══════════════════════════════════════════════════════════════════════════
 
-const APP_VERSION  = 'v33';
+const APP_VERSION  = 'v35';
 const STATIC_CACHE = `five2go-static-${APP_VERSION}`;
 const CDN_CACHE    = `five2go-cdn-${APP_VERSION}`;
 const IMAGE_CACHE  = `five2go-images-${APP_VERSION}`;
@@ -131,6 +131,9 @@ self.addEventListener('fetch', event => {
 
     // Demo segreta: sempre dalla rete, così chi la prova ha l'ultima versione
     if (url.origin === self.location.origin && url.pathname.includes('/demo/')) return;
+
+    // Pagine per Google (/en/ /it/ /fr/ /de/): sempre dalla rete, così gli orari non restano vecchi
+    if (url.origin === self.location.origin && /^\/((en|it|fr|de)(\/|$)|pagine\.css$)/.test(url.pathname)) return;
 
     // Tile mappa: non intercettare
     if (MAP_TILE_HOSTNAMES.some(h => url.hostname.includes(h))) return;
