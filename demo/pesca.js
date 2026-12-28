@@ -169,9 +169,14 @@ const Pesca = (() => {
         const somma = pesi.reduce((a, b) => a + b, 0);
         return dati.pesci.map((p, i) => [p, pesi[i] / somma]);
     };
-    const pesca = (borgo, potenza, rari, tempo, canna) => {
-        let x = Math.random();
-        const lista = probabilita(borgo, potenza, rari, undefined, tempo, canna);
+    /** Ultime specie prese, dalla più fresca: per un po' abboccano meno, così le catture cambiano. */
+    const recenti = [];
+    const segnaPreso = (p) => { recenti.unshift(p.id); recenti.length = Math.min(recenti.length, dati.varieta.ripetute.length); };
+    /** Estrae un pesce. `vicini`: specie già in acqua accanto (le ombre dello spinning), da non ripetere. */
+    const pesca = (borgo, potenza, rari, tempo, canna, vicini = []) => {
+        const { ripetute, nuova } = dati.varieta, presi = collezione();
+        const lista = probabilita(borgo, potenza, rari, undefined, tempo, canna).map(([p, q]) => [p, vicini.includes(p.id) ? 0 : q * (ripetute[recenti.indexOf(p.id)] ?? 1) * (presi[p.id] ? 1 : nuova)]);
+        let x = Math.random() * lista.reduce((n, [, q]) => n + q, 0);
         return (lista.find(([, q]) => (x -= q) < 0) ?? lista[0])[0];
     };
 
@@ -479,7 +484,7 @@ const Pesca = (() => {
         const ROTTA = { spinning: 'Lenza spezzata!|Quando scatta non si tocca.', surf: 'Lenza spezzata!|Quando l\'acqua torna al largo, lascia.', bolentino: 'Lenza spezzata!|Troppi colpi fuori tempo.' };
         let canna = PesciStore.leggi().canna, T = Tecniche[canna]; // T manca col galleggiante, che si gioca qui
         /** Ombre fra cui scegliere con lo spinning: sono pesci veri, già decisi. */
-        const nuoveOmbre = () => { io.l = T.carica([0, 1, 2].map((i) => { const p = pesca(borgo, 0.25 + i * 0.33, clima.rari * (accesi.has('lustrino') ? AIUTI.lustrino.rari : 1), tempo, canna), gradito = Cielo.gradito(p, tempo); return { p, gradito, taglia: stazza(gradito) }; })); const l = Leggende.tenta(borgo, tempo, 1); if (l) Object.assign(io.l.ombre[2], { p: l, gradito: 0 }); };
+        const nuoveOmbre = () => { const vicini = []; io.l = T.carica([0, 1, 2].map((i) => { const p = pesca(borgo, 0.25 + i * 0.33, clima.rari * (accesi.has('lustrino') ? AIUTI.lustrino.rari : 1), tempo, canna, vicini), gradito = Cielo.gradito(p, tempo); vicini.push(p.id); return { p, gradito, taglia: stazza(gradito) }; })); const l = Leggende.tenta(borgo, tempo, 1); if (l) Object.assign(io.l.ombre[2], { p: l, gradito: 0 }); };
         const stazza = (gradito) => stringi(Math.random() ** 2 + mio.stazza * Math.random() + gradito * 0.06 + (T ? 0.05 : 0)); // con il suo tempo escono i più grossi
         /** Scrive la frase in alto. Senza "|" si divide da sola alla prima pausa, se è lunga. */
         const dici = (testo) => {
@@ -697,6 +702,7 @@ const Pesca = (() => {
             suoni.preso();
             vibra([60, 40, 120]);
             impara();
+            segnaPreso(p);
             const { nuovo, primato } = registra(p, kg, borgo);
             const livello = PesciStore.livelloCattura(p, io.taglia);
             const messo = PesciStore.aggiungi(PesciStore.crea({ specieId: p.id, livello, peso: Math.round(kg * 1000) / 1000, borgoCattura: borgo }));

@@ -812,10 +812,3 @@ button.cr-carta { cursor: pointer; }
 .s-sopra .s-cartello { margin: auto; }
 @media (max-width: 345px) { .s-barre .s-sicura { font-size: .74rem; } } @media (max-height: 640px) { .s-barre { margin-top: 10px; } .s-barre .s-sicura { min-height: 34px; } .s-nuovo > i { height: 90px; } }
 
-/* Gatti di Porto (gatti.js): stessa plancia della slot, coi colori della notte */
-.gatti .s-plancia { background: linear-gradient(#2a1a66, #140d33); } .gatti .s-msg { font-size: 1.05rem; } .gatti .s-msg[data-tono=buono] { font-size: 1.25rem; line-height: 1.17; }
-.gatti .s-puntata { max-width: 190px; } .gatti .s-puntata button { width: 42px; }
-.g-veloce { flex: none; width: 58px; height: 58px; padding: 0; border: 2px solid #ffffff40; border-radius: 50%; background: #ffffff14; color: #fff; font: 700 1.2rem/1 var(--testo); cursor: pointer; } .g-veloce small { display: block; margin-top: 2px; font-size: .66rem; } .g-veloce[aria-pressed=true] { border-color: #ffd23f; background: #ffd23f; color: var(--ink); }
-.gatti .s-gira { background: linear-gradient(#ffe98a, #ff8a2b); font-size: 1.2rem; }
-.g-premi h4 { margin: 12px 0 4px; font: 800 .95rem/1.2 var(--testo); } .g-premi li { display: flex; align-items: center; gap: 8px; font-size: .84rem; } .g-premi li canvas { flex: none; width: 40px; height: 40px; margin: 0; image-rendering: auto; } .g-premi table canvas { height: 30px; image-rendering: auto; }
-@media (max-width: 345px) { .gatti .p-testa h2 { font-size: .92rem; white-space: normal; } .gatti .s-comandi { gap: 7px; } .gatti .s-puntata button { width: 34px; } .g-veloce { width: 50px; height: 50px; } .gatti .s-gira { width: 88px; font-size: 1.05rem; } }

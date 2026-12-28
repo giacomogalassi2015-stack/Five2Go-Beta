@@ -14,7 +14,7 @@ const PesciStore = (() => {
     let riserva = null; // se il browser non salva, vale fino alla chiusura della pagina
     const carica = async () => {
         if (dati) return dati;
-        const r = await fetch('data/pesci.json?v=b082eb5a');
+        const r = await fetch('data/pesci.json?v=7c0e6ca5');
         if (!r.ok) throw Error(r.status);
         return (dati = await r.json());
     };
