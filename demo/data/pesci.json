@@ -1,9 +1,9 @@
 {
 "moltiplicatoreBonus": 6,
 "carte": {
-  "perBustina": 4, "prezzo": 40, "garanzia": 10, "secret": 0.12, "alternativa": 0.07, "animata": 0.15,
-  "pesi": {"comune": 62, "non comune": 28, "raro": 8.5, "leggendario": 1.5},
-  "ultima": {"non comune": 74, "raro": 21, "leggendario": 5},
+  "perBustina": 4, "prezzo": 40, "garanzia": 7, "alternativa": 0.35, "animata": 0.25,
+  "pesi": { "comune": 52, "non comune": 33, "raro": 12, "leggendario": 3 },
+  "ultima": { "non comune": 60, "raro": 32, "leggendario": 8 },
   "doppione": {"comune": 1, "non comune": 2, "raro": 6, "leggendario": 15, "speciale": 25, "animata": 60},
   "scambio": {"comune": 8, "non comune": 15, "raro": 40, "leggendario": 90, "speciale": 150, "animata": 300},
   "vendita": { "min": 0.6, "max": 1.4, "valore": { "comune": 3, "non comune": 5, "raro": 14, "leggendario": 35, "speciale": 35, "animata": 90 } },

@@ -1,15 +1,15 @@
 'use strict';
 /* Carte dei pesci, all'Info Point: Carte.apri(). Bustine (una gratis al giorno, le altre con le monete di gioco: mai soldi veri) e album.
-   Quattro versioni: normale per tutte le specie; secret, alternativa e animata solo per rare e leggendarie.
+   Tre versioni: normale per tutte le specie; alternativa e animata solo per alcune rare e leggendarie.
    Le leggende dei borghi (leggende.js) hanno una carta sola, che si vince pescandole: niente bustine né scaglie.
-   Normali e secret sono disegnate qui, dagli stessi pesci del gioco. Le alternative sono illustrazioni in assets/carta-<specie>.webp?v=e1046791:
+   Le normali sono disegnate qui, dagli stessi pesci del gioco. Le alternative sono illustrazioni in assets/carta-<specie>.webp?v=e1046791:
    esistono solo quelle elencate in pesci.json ("carte.alternative"), le altre non escono dalle bustine. Si aggiungono con tools/prepara_carte.py.
    Le animate sono assets/carta-<specie>-animata.webp?v=e1046791 ("carte.animate"): si muovono solo grandi o appena uscite, nell'album resta l'illustrazione ferma.
    I doppioni si vendono per monete: il prezzo di ogni carta cambia ogni giorno, uguale per tutti, e una copia resta sempre nell'album.
-   Chiave di una carta: "orata", "orata*s" (secret), "orata*a" (alternativa), "orata*m" (animata). I numeri stanno in pesci.json ("carte"), il salvataggio in pesciStore.js. */
+   Chiave di una carta: "orata", "orata*a" (alternativa), "orata*m" (animata). I numeri stanno in pesci.json ("carte"), il salvataggio in pesciStore.js. */
 const Carte = (() => {
     const e = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    const VERSIONI = { n: 'Normale', s: 'Secret', a: 'Alternativa', m: 'Animata' };
+    const VERSIONI = { n: 'Normale', a: 'Alternativa', m: 'Animata' };
     let dati = null, aperto = false;
 
     /* ── Regole, senza schermo ── */
@@ -23,14 +23,14 @@ const Carte = (() => {
     const elenco = (v) => dati.pesci.filter((p) => (v === 'n' || speciale(p)) && pronta(p, v)).map((p) => chiave(p, v));
     const valore = (k, tabella) => { const { p, v } = leggi(k); return tabella[{ n: p.rarita, m: 'animata' }[v] ?? 'speciale']; };
     const pesca = (pesi, rnd) => { let x = rnd() * Object.values(pesi).reduce((a, b) => a + b, 0); return Object.keys(pesi).find((k) => (x -= pesi[k]) < 0) ?? Object.keys(pesi)[0]; };
-    /** Le carte di una bustina: l'ultima è sempre almeno non comune. `certa`: una speciale garantita. */
-    const estrai = (certa, rnd = Math.random) => {
-        const c = dati.carte, prese = [];
+    /** Le carte di una bustina: l'ultima è sempre almeno non comune. `certa`: l'ultima è una speciale, scelta fra quelle che mancano finché ce ne sono. */
+    const estrai = (certa, rnd = Math.random, mie = {}) => {
+        const c = dati.carte, prese = [], una = (lista) => lista[Math.floor(rnd() * lista.length)];
         for (let i = 0; i < c.perBustina; i++) {
-            const ultima = i === c.perBustina - 1, rarita = ultima && certa ? pesca({ raro: 8, leggendario: 2 }, rnd) : pesca(ultima ? c.ultima : c.pesi, rnd);
-            const tra = dati.pesci.filter((p) => p.rarita === rarita && !p.leggenda && !prese.includes(p.id)), p = tra[Math.floor(rnd() * tra.length)];
-            let v = 'n';
-            if (speciale(p)) { const x = rnd(); if (pronta(p, 'm') && rnd() < c.animata) v = 'm'; else if (pronta(p, 'a') && x < c.alternativa) v = 'a'; else if (x < c.alternativa + c.secret || (ultima && certa)) v = 's'; }
+            const ultima = i === c.perBustina - 1;
+            if (ultima && certa) { const tutte = [...elenco('a'), ...elenco('m')].filter((k) => !prese.includes(k)), mancano = tutte.filter((k) => !mie[k]); prese.push(una(mancano.length ? mancano : tutte)); break; }
+            const rarita = pesca(ultima ? c.ultima : c.pesi, rnd), p = una(dati.pesci.filter((x) => x.rarita === rarita && !x.leggenda && !prese.some((k) => leggi(k).p.id === x.id)));
+            const x = rnd(), v = !speciale(p) ? 'n' : pronta(p, 'm') && x < c.animata ? 'm' : pronta(p, 'a') && x >= 1 - c.alternativa ? 'a' : 'n';
             prese.push(chiave(p, v));
         }
         return prese;
@@ -40,7 +40,7 @@ const Carte = (() => {
         const c = dati.carte, mie = a.carte, gratis = mie.gratis !== oggi, vinta = !gratis && mie.bustine > 0;
         if (!gratis && !vinta && a.monete < c.prezzo) return { ok: false, motivo: `Ti mancano ${c.prezzo - a.monete} monete: vendi qualche pesce al Mercato.` };
         if (gratis) mie.gratis = oggi; else if (vinta) mie.bustine -= 1; else a.monete -= c.prezzo;
-        const prese = estrai(mie.attesa + 1 >= c.garanzia, rnd);
+        const prese = estrai(mie.attesa + 1 >= c.garanzia, rnd, mie.mie);
         mie.attesa = prese.some((k) => k.includes('*')) ? 0 : mie.attesa + 1;
         return { ok: true, gratis, vinta, carte: prese.map((k) => {
             const nuova = !mie.mie[k], scaglie = nuova ? 0 : valore(k, c.doppione);
@@ -90,29 +90,21 @@ const Carte = (() => {
 
     /* ── Disegno: scena a 60x44 pixel secondo il tipo, con il pesce sopra ── */
     const FONDI = { Acqua: ['#8fe0e6', '#5cc0d8', '#3a9cc8', '#2f82b6'], Scoglio: ['#79c4c4', '#4f9fae', '#3d7f93', '#32687c'], Sabbia: ['#a5e4d8', '#74cbd0', '#4fabc0', '#3d92ae'], Profondo: ['#3a6fa8', '#2a5288', '#1e3a68', '#16294c'] };
-    /** La secret cambia livrea: oro per le leggendarie, iridescente per le rare. */
-    const livrea = (p) => ({ ...p, id: `${p.id}*s`, evoluta: true, disegno: { ...p.disegno, colori: p.rarita === 'leggendario' ? ['#d99a1e', '#fff3b8', '#a8322a'] : ['#7a4fd0', '#c8fbff', '#ff7ac0'] } });
     const dipingi = (t) => {
-        const { p, v } = leggi(t.dataset.arte), c = t.getContext('2d'), L = 60, H = 44, secret = v === 's';
+        const { p } = leggi(t.dataset.arte), c = t.getContext('2d'), L = 60, H = 44;
         t.width = L; t.height = H;
         const r = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
-        const colori = secret ? ['#3b1f6b', '#2c1857', '#1f1244', '#150c33'] : FONDI[p.tipo];
-        colori.forEach((col, i) => { for (let x = 0; x < L; x += 2) r(x, i * 11 + (i ? Math.sin(x / 6 + i * 2) * 1.5 : 0), 2, H, col); });
-        if (secret) {
-            for (let i = 0; i < 14; i++) { c.fillStyle = i % 2 ? '#ffd24a30' : '#8ff0ff24'; c.beginPath(); c.moveTo(30, 22); c.arc(30, 22, 44, i * Math.PI / 7, (i + 0.55) * Math.PI / 7); c.fill(); }
-            for (let i = 0; i < 26; i++) { const x = (i * 23 + 5) % L, y = (i * 17 + 3) % H; r(x, y, 1, 1, i % 3 ? '#fff6c8' : '#8ff0ff'); if (i % 7 === 0) { r(x - 1, y, 3, 1, '#ffe15a'); r(x, y - 1, 1, 3, '#ffe15a'); } }
-        } else {
-            c.fillStyle = '#ffffff1c';
-            for (const x of [6, 24, 44]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 6, 0); c.lineTo(x + 15, H); c.lineTo(x + 2, H); c.fill(); }
-            const onda = (y, k, col) => { for (let x = 0; x < L; x++) r(x, y + Math.sin(x / k) * 1.6, 1, H, col); };
-            if (p.tipo === 'Sabbia') { onda(35, 7, '#c9a868'); onda(37, 9, '#e8cf94'); for (let i = 0; i < 12; i++) r((i * 19) % L, 39 + i % 5, 1, 1, '#b8935a'); }
-            else if (p.tipo === 'Scoglio') for (const [x, w, h] of [[-3, 15, 13], [9, 9, 7], [42, 9, 8], [49, 14, 16]]) { r(x, H - h, w, h, '#4a5560'); r(x + 1, H - h, w - 3, 2, '#8a98a0'); r(x + w - 2, H - h + 2, 2, h, '#37414b'); }
-            else if (p.tipo === 'Profondo') { onda(38, 6, '#101d38'); for (let i = 0; i < 14; i++) r((i * 29) % L, (i * 13) % 36, 1, 1, '#8fc0e8'); }
-            else { r(0, 0, L, 1, '#ffffff'); for (let i = 0; i < 9; i++) r((i * 17) % L, 3 + i * 3, 4, 1, '#ffffff66'); }
-            if (p.tipo !== 'Profondo') for (const x of [4, 7, 53, 56]) for (let k = 0; k < 8; k++) r(x + Math.sin(k + x) * 1.2, H - k, 1, 1, '#3f9268');
-            for (const [x, y] of [[10, 9], [13, 5], [50, 12]]) { r(x, y, 2, 2, '#e8fbff'); r(x + 1, y + 1, 1, 1, '#9fd8e8'); }
-        }
-        const s = Pesca.sprite(secret ? livrea(p) : p);
+        FONDI[p.tipo].forEach((col, i) => { for (let x = 0; x < L; x += 2) r(x, i * 11 + (i ? Math.sin(x / 6 + i * 2) * 1.5 : 0), 2, H, col); });
+        c.fillStyle = '#ffffff1c';
+        for (const x of [6, 24, 44]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 6, 0); c.lineTo(x + 15, H); c.lineTo(x + 2, H); c.fill(); }
+        const onda = (y, k, col) => { for (let x = 0; x < L; x++) r(x, y + Math.sin(x / k) * 1.6, 1, H, col); };
+        if (p.tipo === 'Sabbia') { onda(35, 7, '#c9a868'); onda(37, 9, '#e8cf94'); for (let i = 0; i < 12; i++) r((i * 19) % L, 39 + i % 5, 1, 1, '#b8935a'); }
+        else if (p.tipo === 'Scoglio') for (const [x, w, h] of [[-3, 15, 13], [9, 9, 7], [42, 9, 8], [49, 14, 16]]) { r(x, H - h, w, h, '#4a5560'); r(x + 1, H - h, w - 3, 2, '#8a98a0'); r(x + w - 2, H - h + 2, 2, h, '#37414b'); }
+        else if (p.tipo === 'Profondo') { onda(38, 6, '#101d38'); for (let i = 0; i < 14; i++) r((i * 29) % L, (i * 13) % 36, 1, 1, '#8fc0e8'); }
+        else { r(0, 0, L, 1, '#ffffff'); for (let i = 0; i < 9; i++) r((i * 17) % L, 3 + i * 3, 4, 1, '#ffffff66'); }
+        if (p.tipo !== 'Profondo') for (const x of [4, 7, 53, 56]) for (let k = 0; k < 8; k++) r(x + Math.sin(k + x) * 1.2, H - k, 1, 1, '#3f9268');
+        for (const [x, y] of [[10, 9], [13, 5], [50, 12]]) { r(x, y, 2, 2, '#e8fbff'); r(x + 1, y + 1, 1, 1, '#9fd8e8'); }
+        const s = Pesca.sprite(p);
         c.drawImage(s, Math.round((L - s.width) / 2), Math.round((H - s.height) / 2) - 1);
     };
     const riempi = (dove) => dove.querySelectorAll('canvas[data-arte]').forEach(dipingi);
@@ -159,7 +151,7 @@ const Carte = (() => {
         let vista = 'bustine', versione = 'n', giorno = '', mano = null; // mano: le carte appena uscite
 
         const testata = () => {
-            const { monete, carte } = PesciStore.leggi(), tutte = ['n', 's', 'a', 'm'].flatMap(elenco);
+            const { monete, carte } = PesciStore.leggi(), tutte = ['n', 'a', 'm'].flatMap(elenco);
             q('.m-monete').innerHTML = `<span aria-hidden="true">🪙</span> ${monete}<span hidden> monete</span>`;
             q('#k-t2').textContent = `Album ${tutte.filter((k) => carte.mie[k]).length}/${tutte.length}`;
             el.querySelectorAll('[role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === (vista === 'doppioni' ? 'album' : vista))));
@@ -172,7 +164,7 @@ const Carte = (() => {
                 <button class="btn" data-apri>${gratis ? '🎁 Apri: oggi è gratis' : vinte ? `🎁 Apri: ne hai ${vinte}` : `Apri · 🪙 ${c.prezzo}`}</button>
                 <p class="m-nota">${mancano <= 1 ? '✨ Nella prossima c\'è una carta speciale!' : `✨ Carta speciale sicura entro ${mancano} bustine`}</p>
                 <details class="r-tendina"><summary>Cosa può uscire</summary><table class="r-ciclo"><tr><th></th><th>Prime ${c.perBustina - 1}</th><th>Ultima</th></tr>${Object.keys(c.pesi).map((r) => `<tr><td>${e(r[0].toUpperCase() + r.slice(1))}</td><td>${percento(c.pesi[r] / 100)}</td><td>${percento((c.ultima[r] ?? 0) / 100)}</td></tr>`).join('')}</table>
-                <p>Una rara o leggendaria può uscire secret (${percento(c.secret)})${c.alternative.length ? ` o alternativa (${percento(c.alternativa)}, se c'è)` : ''}. Le animate sono le più rare: ${percento(c.animata)}, solo per ${c.animate.map((id) => PesciStore.specie(id).nome).join(' e ')}. I doppioni diventano 🐟 scaglie: nell'album le scambi con le carte che ti mancano. Le copie in più si vendono per 🪙 monete.</p></details></div>`;
+                <p>${c.alternative.length} pesci rari o leggendari hanno anche la carta alternativa: quando esce uno di loro, è alternativa nel ${percento(c.alternativa)} dei casi. Le animate sono le più rare: ${percento(c.animata)}, solo per ${c.animate.map((id) => PesciStore.specie(id).nome).join(' e ')}. La speciale sicura è sempre una che ti manca, finché ce ne sono. I doppioni diventano 🐟 scaglie: nell'album le scambi con le carte che ti mancano. Le copie in più si vendono per 🪙 monete.</p></details></div>`;
         };
         const vediMano = () => {
             const chiuse = mano.filter((x) => !x.girata).length;
@@ -191,8 +183,8 @@ const Carte = (() => {
         };
         const vediAlbum = () => {
             const { carte } = PesciStore.leggi(), doppie = doppioni(carte.mie).reduce((n, k) => n + carte.mie[k] - 1, 0);
-            corpo.innerHTML = `<div class="k-filtri" role="group" aria-label="Versione">${Object.entries(VERSIONI).map(([v, n]) => { const t = elenco(v); return `<button data-versione="${v}" aria-pressed="${v === versione}">${{ n: 'Normali', s: 'Secret', a: 'Alternative', m: 'Animate' }[v]}<small>${t.filter((k) => carte.mie[k]).length}/${t.length}</small></button>`; }).join('')}</div>
-                <p class="m-nota">🐟 ${carte.scaglie} scaglie${versione === 'a' && c.alternative.length < elenco('s').length ? ' · altre illustrazioni in arrivo' : ''}</p>
+            corpo.innerHTML = `<div class="k-filtri" role="group" aria-label="Versione">${Object.entries(VERSIONI).map(([v, n]) => { const t = elenco(v); return `<button data-versione="${v}" aria-pressed="${v === versione}">${{ n: 'Normali', a: 'Alternative', m: 'Animate' }[v]}<small>${t.filter((k) => carte.mie[k]).length}/${t.length}</small></button>`; }).join('')}</div>
+                <p class="m-nota">🐟 ${carte.scaglie} scaglie</p>
                 ${doppie ? `<button class="btn alt k-doppie" data-tab="doppioni">🪙 Vendi i doppioni (${doppie})</button>` : ''}
                 ${suAmici ? '<button class="btn alt k-doppie" data-amici>🤝 Scambia con un amico</button>' : ''}
                 <div class="k-album">${elenco(versione).map((k) => { const { p } = leggi(k), n = carte.mie[k], numero = String(posizione(p)).padStart(2, '0'); return n ? `<button data-carta="${e(k)}">${carta(k, { mini: true, ferma: true })}${n > 1 ? `<em>×${n}</em>` : ''}</button>` : `<button class="k-vuota" data-carta="${e(k)}" aria-label="Carta ${numero}, manca"><b>${numero}</b><small>${'★'.repeat(Pesca.RARITA[p.rarita].stelle)}</small></button>`; }).join('')}</div>`;
@@ -263,7 +255,9 @@ const Carte = (() => {
             else if ('vendi' in d) { const { mie } = PesciStore.leggi().carte, testo = venduto(vendi(Object.fromEntries([...scelte].map((k) => [k, mie[k] - 1])), giorno)); vedi('doppioni', testo); corpo.scrollTop = 0; }
             else if (d.una) { const testo = venduto(vendi({ [d.una]: 1 }, giorno)), su = corpo.scrollTop; vedi('album', testo); corpo.scrollTop = su; grande(d.una, testo); }
         };
-        vedi('bustine');
+        const { resa } = PesciStore.leggi().carte; // le carte Secret di una volta, tolte dal gioco: si dice una volta sola
+        if (resa) PesciStore.cambia((a) => { a.carte.resa = 0; return { ok: true }; });
+        vedi('bustine', resa ? `Le carte Secret non ci sono più: per le tue hai avuto ${resa} 🐟 scaglie.` : '');
         q('.btn[data-apri]').focus({ preventScroll: true });
     }
 

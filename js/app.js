@@ -2248,23 +2248,32 @@ function _injectChiccoFAB() {
 // Il tocco breve resta il meteo. demo/ si genera da five2go-app con tools/pubblica_demo.py.
 function _chiccoPressioneLunga(fab) {
     const btn = fab.querySelector('#chicco-fab-btn');
-    let timer = null, avvio = null, aperta = false;
-    const ferma = () => { clearTimeout(timer); clearTimeout(avvio); btn.classList.remove('chicco-preme'); };
+    const DURATA = 5000;
+    let timer = null, avvio = null, quadro = 0, aperta = false, scade = 0, invito = null;
+    const ferma = () => { clearTimeout(timer); clearTimeout(avvio); cancelAnimationFrame(quadro); scade = 0; btn.classList.remove('chicco-preme'); };
+    const apri = () => {
+        ferma();
+        if (!fab.isConnected) return;
+        aperta = true;
+        _apriInvitoDemo(invito);
+        window._haptic?.(40);
+    };
+    // Ultimo tratto a fotogrammi: si apre in quello più vicino allo scadere
+    const attendi = () => { if (performance.now() >= scade - 8) apri(); else quadro = requestAnimationFrame(attendi); };
 
     btn.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || !e.isPrimary) return;
         ferma();
         aperta = false;
-        avvio = setTimeout(() => btn.classList.add('chicco-preme'), 600);
-        timer = setTimeout(() => {
-            ferma();
-            if (!fab.isConnected) return;
-            aperta = true;
-            window._haptic?.(40);
-            _apriInvitoDemo();
-        }, 5000);
+        // I 5 secondi partono da quando il dito tocca, non da quando la pagina (magari ancora in carico) se ne accorge
+        const ora = performance.now(), ritardo = Math.min(DURATA, Math.max(0, ora - e.timeStamp));
+        scade = ora - ritardo + DURATA;
+        avvio = setTimeout(() => btn.classList.add('chicco-preme'), Math.max(0, 600 - ritardo));
+        timer = setTimeout(() => { invito = _creaInvitoDemo(); attendi(); }, Math.max(0, scade - ora - 150));
     });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => btn.addEventListener(n, ferma));
+    // Dito alzato dopo i 5 secondi con la pagina occupata: vale lo stesso
+    btn.addEventListener('pointerup', (e) => { if (scade && e.timeStamp >= scade) { invito = invito || _creaInvitoDemo(); apri(); } else ferma(); });
+    ['pointercancel', 'pointerleave'].forEach((n) => btn.addEventListener(n, ferma));
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
     // Il rilascio dopo i 5 secondi non deve aprire anche il meteo
     fab.addEventListener('click', (e) => {
@@ -2275,10 +2284,15 @@ function _chiccoPressioneLunga(fab) {
     }, true);
 }
 
-function _apriInvitoDemo() {
+function _apriInvitoDemo(d) {
     if (document.querySelector('.chicco-demo')) return;
+    document.body.appendChild(d);
+    d.showModal();
     _dismissChiccoBubble();
     window._closeChiccoCard();
+}
+
+function _creaInvitoDemo() {
     const d = document.createElement('dialog');
     d.className = 'chicco-demo';
     d.setAttribute('aria-labelledby', 'chicco-demo-titolo');
@@ -2295,8 +2309,7 @@ function _apriInvitoDemo() {
     };
     d.querySelector('.demo-no').onclick = () => d.close();
     d.addEventListener('close', () => d.remove());
-    document.body.appendChild(d);
-    d.showModal();
+    return d;
 }
 
 /** Restituisce la chiave chicco_bubble_* in base all'ora locale */

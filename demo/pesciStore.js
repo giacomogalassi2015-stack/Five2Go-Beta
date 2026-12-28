@@ -14,7 +14,7 @@ const PesciStore = (() => {
     let riserva = null; // se il browser non salva, vale fino alla chiusura della pagina
     const carica = async () => {
         if (dati) return dati;
-        const r = await fetch('data/pesci.json?v=8c00df3b');
+        const r = await fetch('data/pesci.json?v=b082eb5a');
         if (!r.ok) throw Error(r.status);
         return (dati = await r.json());
     };
@@ -105,10 +105,10 @@ const PesciStore = (() => {
         const canna = canne.includes(salvato?.canna) ? salvato.canna : canne[0];
         const tesori = { caramella: intero(salvato?.tesori?.caramella, 99), pietra: intero(salvato?.tesori?.pietra, 99) }; // premi del pass (obiettivi.js)
         const vinte = Object.fromEntries(Object.keys(dati.regioni).map((b) => [b, Object.keys(dati.medaglie).filter((x) => Array.isArray(salvato?.medaglie?.[b]) && salvato.medaglie[b].includes(x))]));
-        // Carte (carte.js): { mie: { chiave: quante }, scaglie, gratis: data dell'ultima bustina gratis, attesa: bustine senza speciali, bustine: vinte e ancora chiuse }.
-        const k = salvato?.carte, mie = {};
-        for (const [c, n] of Object.entries(k?.mie && typeof k.mie === 'object' ? k.mie : {})) { const [id, v] = c.split('*'), s = specie(id); if (s && !(v && s.leggenda) && intero(n, 999) && (v === undefined || (['s', 'a', 'm'].includes(v) && ['raro', 'leggendario'].includes(s.rarita)))) mie[v ? `${id}*${v}` : id] = intero(n, 999); }
-        const carte = { mie, scaglie: intero(k?.scaglie, 99999), gratis: /^\d{4}-\d\d-\d\d$/.test(k?.gratis) ? k.gratis : null, attesa: intero(k?.attesa, 99), bustine: intero(k?.bustine, 99) };
+        // Carte (carte.js): { mie: { chiave: quante }, scaglie, gratis: data dell'ultima bustina gratis, attesa: bustine senza speciali, bustine: vinte e ancora chiuse, resa: scaglie date per le vecchie Secret e non ancora annunciate }.
+        const k = salvato?.carte, mie = {}; let secret = 0;
+        for (const [c, n] of Object.entries(k?.mie && typeof k.mie === 'object' ? k.mie : {})) { const [id, v] = c.split('*'), s = specie(id); if (s && !(v && s.leggenda) && intero(n, 999) && (v === undefined || (['s', 'a', 'm'].includes(v) && ['raro', 'leggendario'].includes(s.rarita)))) { if (v === 's') secret += dati.carte.scambio.speciale + (intero(n, 999) - 1) * dati.carte.doppione.speciale; else mie[v ? `${id}*${v}` : id] = intero(n, 999); } } // le Secret non ci sono più: la prima copia vale una carta speciale a scelta
+        const carte = { mie, scaglie: Math.min(99999, intero(k?.scaglie, 99999) + secret), resa: intero(k?.resa, 99999) + secret, gratis: /^\d{4}-\d\d-\d\d$/.test(k?.gratis) ? k.gratis : null, attesa: intero(k?.attesa, 99), bustine: intero(k?.bustine, 99) };
         // Leggende e pesce del giorno (leggende.js): storia sentita, lanci giusti a vuoto; data dell'ultima consegna.
         const leggende = Object.fromEntries(Object.keys(dati.regioni).map((b) => { const x = salvato?.leggende?.[b]; return [b, { sentita: x?.sentita === true, prove: intero(x?.prove, 99) }]; }));
         const richiesta = /^\d{4}-\d\d-\d\d$/.test(salvato?.richiesta) ? salvato.richiesta : null;
