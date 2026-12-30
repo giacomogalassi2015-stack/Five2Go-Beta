@@ -36,7 +36,7 @@
 //     - LegalBlink (cookie consent) → script di terze parti
 // ═══════════════════════════════════════════════════════════════════════════
 
-const APP_VERSION  = 'v36';
+const APP_VERSION  = 'v37';
 const STATIC_CACHE = `five2go-static-${APP_VERSION}`;
 const CDN_CACHE    = `five2go-cdn-${APP_VERSION}`;
 const IMAGE_CACHE  = `five2go-images-${APP_VERSION}`;
@@ -129,7 +129,7 @@ self.addEventListener('fetch', event => {
     // Solo GET: POST (RPC Supabase) passano direttamente alla rete
     if (request.method !== 'GET') return;
 
-    // Demo segreta: sempre dalla rete, così chi la prova ha l'ultima versione
+    // Demo ritirata il 30/12/2026: l'indirizzo va sempre in rete, così nessuno vede una copia vecchia
     if (url.origin === self.location.origin && url.pathname.includes('/demo/')) return;
 
     // Pagine per Google (/en/ /it/ /fr/ /de/): sempre dalla rete, così gli orari non restano vecchi
