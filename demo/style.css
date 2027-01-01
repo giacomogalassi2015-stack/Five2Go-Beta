@@ -439,6 +439,7 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .v-passaporto { position: relative; }
 .v-zaino { position: relative; }
 .v-passaporto[data-premio]::after { content: attr(data-premio); position: absolute; z-index: 1; top: -9px; right: -7px; display: grid; place-items: center; width: 25px; height: 25px; border: 2px solid var(--ink); border-radius: 50%; background: var(--sole); font-size: .85rem; line-height: 1; }
+.p-storia { margin: 0 0 10px; padding: 10px 14px; border-radius: var(--r2); background: var(--avorio); font-style: italic; text-align: left; } .p-storia p { margin: 0 0 6px; } .p-storia p:last-child { margin: 0; }
 .p-ama { font-size: .92rem; font-weight: 700; }
 @media (max-width: 345px) { .o-linguette { gap: 4px; } .o-linguette button { padding: 0 2px; font-size: .78rem; } }
 

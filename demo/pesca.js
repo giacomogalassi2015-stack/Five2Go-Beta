@@ -665,12 +665,12 @@ const Pesca = (() => {
             albo.scrollTop = 0;
         };
         const scheda = (p) => {
-            const mio = collezione()[p.id];
+            const mio = collezione()[p.id], storia = Leggende.storia(p);
             const posti = p.borghiBonus.map((b) => NOMI[b]).join(', ');
-            albo.innerHTML = `<button class="btn alt p-torna">← Collezione</button><article class="p-scheda">${figura(p, !mio)}<h2>${mio ? e(p.nome) : '???'}</h2><p>${stelle(p)} <span class="p-tipo">${e(p.tipo)}</span></p>
+            albo.innerHTML = `<button class="btn alt p-torna">← Collezione</button><article class="p-scheda">${storia ? `<blockquote class="p-storia">${storia.map((x) => `<p>${e(x)}</p>`).join('')}</blockquote>` : ''}${figura(p, !mio)}<h2>${mio || storia ? e(p.nome) : '???'}</h2><p>${stelle(p)} <span class="p-tipo">${e(p.tipo)}</span></p>
                 ${mio ? `<p>${e(p.nota)}</p><dl><div><dt>Catturati</dt><dd>${Number(mio.n) || 0}</dd></div><div><dt>Record</dt><dd>${peso(Number(mio.record) || 0)}</dd></div></dl>
-                    ${p.leggenda ? '' : `<p>${e((COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo).come)} ${e(dati.tratti[p.tipo])}</p><p class="p-ama">Ama: ${gusti(p)}</p>`}` : '<p>Non l\'hai ancora scoperto.</p>'}
-                <p>${p.leggenda ? `Leggenda di <b>${NOMI[p.leggenda]}</b><br>${e(Leggende.indizio(p))}` : `Più facile a: <b>${p.borghiBonus.length === 5 ? 'tutti i borghi' : e(posti)}</b><br>${{ notte: 'Solo di notte', giorno: 'Solo di giorno' }[p.momento] ?? 'Giorno e notte'}`}</p></article>`;
+                    ${p.leggenda ? '' : `<p>${e((COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo).come)} ${e(dati.tratti[p.tipo])}</p><p class="p-ama">Ama: ${gusti(p)}</p>`}` : `<p>${storia ? 'Non l\'hai ancora pescato.' : 'Non l\'hai ancora scoperto.'}</p>`}
+                <p>${p.leggenda ? `Leggenda di <b>${NOMI[p.leggenda]}</b>${storia ? '' : `<br>${e(Leggende.indizio(p))}`}` : `Più facile a: <b>${p.borghiBonus.length === 5 ? 'tutti i borghi' : e(posti)}</b><br>${{ notte: 'Solo di notte', giorno: 'Solo di giorno' }[p.momento] ?? 'Giorno e notte'}`}</p></article>`;
             riempiFigure(albo);
             albo.scrollTop = 0;
             q('.p-torna').focus({ preventScroll: true });

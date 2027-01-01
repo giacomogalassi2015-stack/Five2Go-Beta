@@ -71,8 +71,8 @@ const PesciStore = (() => {
         const k = salvato?.carte, mie = {}; let scaglie = intero(k?.scaglie, 99999);
         for (const [c, n] of Object.entries(k?.mie && typeof k.mie === 'object' ? k.mie : {})) { const [id, v] = c.split('*'), s = specie(id); if (dati.vecchie[id]) { const resta = Object.keys(dati.carte.disegni).find((x) => v && dati.carte.disegni[x] === id); if (resta) mie[resta] = Math.min(999, (mie[resta] ?? 0) + intero(n, 999)); else scaglie += (v ? 50 : 10) * intero(n, 999); } else if (s && !(v && s.leggenda) && intero(n, 999) && (v === undefined || (['s', 'a', 'm'].includes(v) && (['raro', 'leggendario'].includes(s.rarita) || dati.carte.alternative.includes(id))))) { if (v === 's') scaglie += 50 * intero(n, 999); else mie[c] = Math.min(999, (mie[c] ?? 0) + intero(n, 999)); } } // Secret e carte delle specie tolte diventano monete, tranne quelle dipinte
         const carte = { mie, resa: scaglie || intero(k?.resa, 99999), gratis: /^\d{4}-\d\d-\d\d$/.test(k?.gratis) ? k.gratis : null, attesa: intero(k?.attesa, 99), bustine: intero(k?.bustine, 99) };
-        // Leggende e pesce del giorno (leggende.js): storia sentita, lanci giusti a vuoto; data dell'ultima consegna.
-        const leggende = Object.fromEntries(Object.keys(dati.regioni).map((b) => { const x = salvato?.leggende?.[b]; return [b, { sentita: x?.sentita === true, prove: intero(x?.prove, 99) }]; }));
+        // Leggende e pesce del giorno (leggende.js): storia sentita, cattura già raccontata, lanci giusti a vuoto; data dell'ultima consegna.
+        const leggende = Object.fromEntries(Object.keys(dati.regioni).map((b) => { const x = salvato?.leggende?.[b]; return [b, { sentita: x?.sentita === true, detta: x?.detta === true, prove: intero(x?.prove, 99) }]; }));
         const richiesta = /^\d{4}-\d\d-\d\d$/.test(salvato?.richiesta) ? salvato.richiesta : null;
         return { leggende, richiesta, carte, squadra, deposito, monete: Math.min(999999, intero(salvato?.monete, 999999) + resto + scaglie), borsa, attrezzi, tesori, canne, canna };
     };

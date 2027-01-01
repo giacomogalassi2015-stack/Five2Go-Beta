@@ -33,19 +33,21 @@ const Leggende = (() => {
     const presa = (p) => Boolean(Pesca.collezione()[p.id]);
     const sentita = (borgo) => PesciStore.leggi().leggende[borgo].sentita;
 
-    /** Scelta da mettere nel dialogo di un luogo; null se lì nessuno sa la storia. */
+    /** Scelta da mettere nel dialogo di un luogo. Ogni cosa si dice una volta sola: prima la storia, poi "L'ho presa"; dopo è null e la storia si rilegge nella Collezione. */
     const scelta = (borgo, luogo, indietro) => {
         const s = STORIE[borgo];
         if (s?.luogo !== luogo || !pronti()) return null;
-        const p = pesce(borgo);
-        return { i: '🗣️', t: presa(p) ? `Ho preso ${p.nome}!` : sentita(borgo) ? `Dov'è che trovo ${p.nome}?` : 'Raccontami una leggenda', s: 'Storia inventata per il gioco', gioco: true, vai: () => {
-            if (presa(p)) return { volto: s.volto, testo: `${p.nome}! Allora esiste davvero. Questa la racconto a tutti, ma dico che l'ho presa io.`, scelte: [torna(indietro)] };
-            const giaSentita = sentita(borgo);
-            PesciStore.cambia((a) => { a.leggende[borgo].sentita = true; return { ok: true }; });
-            if (!giaSentita) document.dispatchEvent(new CustomEvent('villaggio', { detail: ['leggenda', p.nome] }));
-            return { volto: s.volto, testo: giaSentita ? s.testo.at(-1) : s.testo, scelte: [{ i: '🎣', t: 'Vado a pescare!', pesca: true }, torna(indietro)] };
+        const p = pesce(borgo), mia = presa(p), stato = PesciStore.leggi().leggende[borgo];
+        if (mia ? stato.detta : stato.sentita) return null;
+        return { i: '🗣️', t: mia ? `Ho preso ${p.nome}!` : 'Raccontami una leggenda', s: 'Storia inventata per il gioco', gioco: true, vai: () => {
+            PesciStore.cambia((a) => { a.leggende[borgo][mia ? 'detta' : 'sentita'] = true; return { ok: true }; });
+            if (mia) return { volto: s.volto, testo: `${p.nome}! Allora esiste davvero. Questa la racconto a tutti, ma dico che l'ho presa io.`, scelte: [torna(indietro)] };
+            document.dispatchEvent(new CustomEvent('villaggio', { detail: ['leggenda', p.nome] }));
+            return { volto: s.volto, testo: s.testo, scelte: [{ i: '🎣', t: 'Vado a pescare!', s: 'La storia resta nella tua Collezione', pesca: true }, torna(indietro)] };
         } };
     };
+    /** La storia da rileggere nella Collezione: le sue frasi, oppure null se nessuno l'ha ancora raccontata. */
+    const storia = (p) => (p.leggenda && sentita(p.leggenda) ? STORIE[p.leggenda].testo : null);
     /** La leggenda che si può pescare adesso in un borgo, oppure null. */
     const adesso = (borgo, tempo) => (sentita(borgo) && STORIE[borgo].quando(tempo) ? pesce(borgo) : null);
     /** Tenta un lancio: il pesce leggendario oppure null. Ogni lancio giusto a vuoto avvicina quello sicuro. */
@@ -91,5 +93,5 @@ const Leggende = (() => {
         const { borgo, p } = delGiorno(), fatto = consegnato();
         return `<button class="o-richiesta" ${qui === borgo ? 'data-vai="spiaggia"' : `data-borgo="${borgo}"`}${fatto ? ' disabled' : ''}><i aria-hidden="true">🎁</i><span><b>Pesce del giorno: ${p.nome}</b><small>${fatto ? 'Consegnato! Domani ne cercano un altro.' : `Portalo ${qui === borgo ? 'qui in spiaggia' : `sul mare a ${Pesca.NOMI[borgo]}`}: vale una bustina`}</small></span><em aria-hidden="true">${fatto ? '✅' : '›'}</em></button>`;
     };
-    return { scelta, adesso, tenta, catturata, indizio, richiesta, riga, delGiorno, STORIE };
+    return { scelta, adesso, tenta, catturata, indizio, storia, richiesta, riga, delGiorno, STORIE };
 })();
