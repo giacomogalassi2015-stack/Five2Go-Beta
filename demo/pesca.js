@@ -510,7 +510,7 @@ const Pesca = (() => {
             msg.hidden = stato === 'preso';
             msg.setAttribute('aria-live', stato === 'cattura' ? 'off' : 'polite'); // in lotta cambia di continuo
             delete mare.dataset.allarme;
-            q('.p-luogo').innerHTML = `${Momento.crepuscolo ? '🌅' : Momento.icona}${tempo.cielo === 'sereno' ? '' : dati.clima.cielo[tempo.cielo].icona} <b>${e(dati.clima.cielo[tempo.cielo].nome)}</b> · ${e(dati.clima.mare[tempo.mare].nome)} · ${e(mio.nome)}`;
+            q('.p-luogo').innerHTML = `<b>${e(dati.clima.cielo[tempo.cielo].nome)}</b> · ${e(dati.clima.mare[tempo.mare].nome)} · ${e(mio.nome)}`;
             if (['pronto', 'fuga'].includes(stato) && Leggende.adesso(borgo, tempo) && !collezione()[Leggende.adesso(borgo, tempo).id]) q('.p-luogo').innerHTML += '<br><b class="p-leggenda">✨ Qualcosa si muove al largo…</b>';
             const fermi = ['pronto', 'fuga'].includes(stato);
             q('.p-aiuti').hidden = !fermi;
