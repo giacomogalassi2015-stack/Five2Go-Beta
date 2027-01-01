@@ -2291,21 +2291,22 @@ function _stopChiccoTalk() {
 }
 
 // Sotto la curiosità Chicco invita a cercare informazioni nel gioco o sulla mappa.
+// Il gioco è solo in italiano: nelle altre lingue il secondo testo (Gioca) è vuoto e il pulsante non compare.
 // Il gioco sta in demo/, copia generata da five2go-app con tools/pubblica_demo.py.
 const _CHICCO_INVITO = {
     it: ['Cerca informazioni nel nostro gioco sulle Cinque Terre, oppure sulla nostra mappa!', 'Gioca', 'Esplora la mappa'],
-    en: ['Find information in our Cinque Terre game (in Italian) or on our map!', 'Play', 'Explore the map'],
-    fr: ['Trouve des infos dans notre jeu sur les Cinque Terre (en italien) ou sur notre carte !', 'Jouer', 'Explorer la carte'],
-    de: ['Finde Infos in unserem Cinque-Terre-Spiel (auf Italienisch) oder auf unserer Karte!', 'Spielen', 'Karte erkunden'],
-    es: ['Busca información en nuestro juego de Cinque Terre (en italiano) o en nuestro mapa.', 'Jugar', 'Explorar el mapa'],
-    zh: ['在我们的五渔村小游戏（意大利语）或地图上查找信息！', '玩游戏', '探索地图'],
+    en: ['Find information on our map!', '', 'Explore the map'],
+    fr: ['Trouve des infos sur notre carte !', '', 'Explorer la carte'],
+    de: ['Finde Infos auf unserer Karte!', '', 'Karte erkunden'],
+    es: ['Busca información en nuestro mapa.', '', 'Explorar el mapa'],
+    zh: ['在我们的地图上查找信息！', '', '探索地图'],
 };
 function _chiccoInvitoHtml() {
     const [invito, gioca, mappa] = _CHICCO_INVITO[window.currentLang] || _CHICCO_INVITO.en;
     return `
         <p class="chicco-invito">${invito}</p>
         <div class="chicco-invito-btns">
-            <button type="button" class="gioca" onclick="window._chiccoGioca()"><span class="material-icons" aria-hidden="true">sports_esports</span>${gioca}</button>
+            ${gioca ? `<button type="button" class="gioca" onclick="window._chiccoGioca()"><span class="material-icons" aria-hidden="true">sports_esports</span>${gioca}</button>` : ''}
             <button type="button" onclick="window._chiccoMappa()"><span class="material-icons" aria-hidden="true">map</span>${mappa}</button>
         </div>`;
 }
