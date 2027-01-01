@@ -79,7 +79,7 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 .v-ora { font-style: normal; }
 .v-mondo { position: absolute; left: 0; top: 0; background-size: 100% 100%; image-rendering: pixelated; touch-action: manipulation; cursor: pointer; }
 .v-cosa { position: absolute; left: calc(var(--s) * (var(--x) - var(--w) / 2)); top: calc(var(--s) * (var(--y) - var(--h))); width: calc(var(--s) * var(--w)); height: calc(var(--s) * var(--h)); background-size: 100% 100%; image-rendering: pixelated; pointer-events: none; }
-.v-eroe { background-image: url(assets/personaggio.png?v=365f208b); background-size: 900% 100%; background-position: calc(var(--q) * 12.5%) 0; transform: scaleX(var(--lato)); filter: drop-shadow(0 2px 1px #0006); }
+.v-eroe { background-image: url(assets/personaggio.png?v=1921d906); background-size: 900% 100%; background-position: calc(var(--q) * 12.5%) 0; transform: scaleX(var(--lato)); filter: drop-shadow(0 2px 1px #0006); }
 .v-cosa.attivo { filter: drop-shadow(0 0 3px #ffcf3a) drop-shadow(0 0 3px #ffcf3a); }
 .v-onda { animation: v-onda 2.4s ease-in-out infinite alternate; }
 .v-oste { pointer-events: auto; transform-origin: bottom; animation: v-saluta 1.6s ease-in-out infinite alternate; }
@@ -535,7 +535,7 @@ select, input[type=date] { display: block; width: 100%; min-height: 44px; margin
 /* ── Copertina (copertina.js) ── */
 .copertina { width: 100%; max-width: 460px; height: 100dvh; max-height: none; margin: 0 auto; padding: 0; overflow: hidden; border: 0; background: #0d3a52; color: #fff; text-align: center; transition: opacity .45s, transform .45s; } .copertina::backdrop { background: #0d2a3c; }
 .copertina[open] { display: flex; flex-direction: column; justify-content: space-between; } .copertina.via { opacity: 0; transform: scale(1.06); }
-.c-sfondo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: c-nuota 9s ease-in-out infinite alternate; } @keyframes c-nuota { from { transform: scale(1.04) translateY(6px); } to { transform: scale(1.1) translateY(-10px); } }
+.c-sfondo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 50%; animation: c-nuota 9s ease-in-out infinite alternate; } @keyframes c-nuota { from { transform: scale(1.04) translateY(6px); } to { transform: scale(1.1) translateY(-10px); } }
 .c-alto, .c-basso { position: relative; padding: max(28px, env(safe-area-inset-top)) 20px; } .c-alto { padding-bottom: 60px; background: linear-gradient(#07263ae0, #07263a80 60%, #0000); } .c-basso { display: grid; justify-items: center; gap: 8px; padding-top: 70px; background: linear-gradient(#0000, #07263ae0 60%); }
 .copertina h1 { margin: 0; color: #fff; font: 800 clamp(3rem, 17vw, 4.8rem)/1 var(--titoli); text-shadow: 0 4px 0 #07263a, 0 0 30px #ffe15a80; } .copertina p { margin: 6px 0 0; font-weight: 700; } .c-alto p { color: #ffe9a0; font-size: 1.15rem; }
 .c-basso img { width: 92px; margin-bottom: -14px; } .c-basso .btn { min-width: 200px; margin: 0; background: var(--sole); color: var(--ink); font-size: 1.25rem; }

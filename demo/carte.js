@@ -2,9 +2,9 @@
 /* Carte dei pesci, all'Info Point: Carte.apri(). Bustine (una gratis al giorno, le altre con le monete di gioco: mai soldi veri) e album.
    Tre versioni: normale per tutte le specie; alternativa e animata solo per alcune rare e leggendarie.
    Le leggende dei borghi (leggende.js) hanno una carta sola, che si vince pescandole: niente bustine.
-   Le normali sono disegnate qui, dagli stessi pesci del gioco. Le alternative sono illustrazioni in assets/carta-<specie>.webp?v=365f208b:
+   Le normali sono disegnate qui, dagli stessi pesci del gioco. Le alternative sono illustrazioni in assets/carta-<specie>.webp?v=1921d906:
    esistono solo quelle elencate in pesci.json ("carte.alternative"), le altre non escono dalle bustine. Si aggiungono con tools/prepara_carte.py.
-   Le animate sono assets/carta-<specie>-animata.webp?v=365f208b ("carte.animate"): si muovono solo grandi o appena uscite, nell'album resta l'illustrazione ferma.
+   Le animate sono assets/carta-<specie>-animata.webp?v=1921d906 ("carte.animate"): si muovono solo grandi o appena uscite, nell'album resta l'illustrazione ferma.
    I doppioni si vendono per monete: il prezzo di ogni carta cambia ogni giorno, uguale per tutti, e una copia resta sempre nell'album.
    Chiave di una carta: "orata", "orata*a" (alternativa), "orata*m" (animata). I numeri stanno in pesci.json ("carte"), il salvataggio in pesciStore.js. */
 const Carte = (() => {
@@ -101,7 +101,7 @@ const Carte = (() => {
     const carta = (k, { mini = false, ferma = false } = {}) => {
         const { p, v } = leggi(k), numero = posizione(p), s = p.stats_base, file = e(p.id); // `file` a parte: così pubblica_demo.py mette la versione nel link
         const mossa = v === 'm' && !ferma && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const arte = mossa ? `<img src="assets/carta-${file}-animata.webp?v=365f208b" alt="" draggable="false" style="background:url(assets/carta-${file}.webp?v=365f208b) center / cover">` : 'am'.includes(v) ? `<img src="assets/carta-${file}.webp?v=365f208b" alt="" loading="lazy" draggable="false">` : `<canvas data-arte="${e(k)}" aria-hidden="true"></canvas>`;
+        const arte = mossa ? `<img src="assets/carta-${file}-animata.webp?v=1921d906" alt="" draggable="false" style="background:url(assets/carta-${file}.webp?v=1921d906) center / cover">` : 'am'.includes(v) ? `<img src="assets/carta-${file}.webp?v=1921d906" alt="" loading="lazy" draggable="false">` : `<canvas data-arte="${e(k)}" aria-hidden="true"></canvas>`;
         return `<div class="k-carta${mini ? ' mini' : ''}" data-v="${v}" data-r="${e(p.rarita)}" data-tipo="${e(p.tipo)}"${p.leggenda ? ' data-leggenda' : ''} role="img" aria-label="${e(p.nome)}, carta ${VERSIONI[v].toLowerCase()}, ${e(p.rarita)}"><div class="k-dentro">
             <div class="k-nome"><b>${e(p.nome)}</b><span>${s.ps}<small> PS</small></span></div><div class="k-arte">${arte}</div>
             <div class="k-riga"><span class="z-tipo">${e(p.tipo)}</span><span class="k-stelle">${'★'.repeat(Pesca.RARITA[p.rarita].stelle)}</span></div>
@@ -109,7 +109,7 @@ const Carte = (() => {
             <div class="k-forza"><span>ATT <b>${s.att}</b></span><span>DIF <b>${s.dif}</b></span><span>VEL <b>${s.vel}</b></span></div>
             <div class="k-piede"><span>${p.leggenda ? 'Leggenda · ' : v === 'n' ? '' : `${VERSIONI[v]} · `}Five2Go</span><span>${String(numero).padStart(2, '0')}/${dati.pesci.length}</span></div></div><i class="k-luce"></i></div>`;
     };
-    const dorso = '<div class="k-dorso"><img src="assets/chicco.png?v=365f208b" alt="" draggable="false"><b>Five2Go</b></div>';
+    const dorso = '<div class="k-dorso"><img src="assets/chicco.png?v=1921d906" alt="" draggable="false"><b>Five2Go</b></div>';
 
     /* ── Finestra ── */
     async function apri({ dove = document.body, chiusa = () => {}, suAmici = null } = {}) {
@@ -149,7 +149,7 @@ const Carte = (() => {
         const percento = (x) => `${String(Math.round(x * 1000) / 10).replace('.', ',')}%`;
         const vediBustine = () => {
             const { carte } = PesciStore.leggi(), gratis = carte.gratis !== Calendario.oggiQui(), vinte = carte.bustine, mancano = c.garanzia - carte.attesa;
-            corpo.innerHTML = `<div class="k-banco"><button class="k-bustina" data-apri aria-label="Apri una bustina: ${gratis || vinte ? 'gratis' : `${c.prezzo} monete`}"><i></i><img src="assets/chicco.png?v=365f208b" alt=""><b>Pesci delle<br>5 Terre</b><small>${c.perBustina} carte</small></button>
+            corpo.innerHTML = `<div class="k-banco"><button class="k-bustina" data-apri aria-label="Apri una bustina: ${gratis || vinte ? 'gratis' : `${c.prezzo} monete`}"><i></i><img src="assets/chicco.png?v=1921d906" alt=""><b>Pesci delle<br>5 Terre</b><small>${c.perBustina} carte</small></button>
                 <button class="btn" data-apri>${gratis ? '🎁 Apri: oggi è gratis' : vinte ? `🎁 Apri: ne hai ${vinte}` : `Apri · 🪙 ${c.prezzo}`}</button>
                 <p class="m-nota">${mancano <= 1 ? '✨ Nella prossima c\'è una carta speciale!' : `✨ Carta speciale sicura entro ${mancano} bustine`}</p>
                 <details class="r-tendina"><summary>Cosa può uscire</summary><table class="r-ciclo"><tr><th></th><th>Prime ${c.perBustina - 1}</th><th>Ultima</th></tr>${Object.keys(c.pesi).map((r) => `<tr><td>${e(r[0].toUpperCase() + r.slice(1))}</td><td>${percento(c.pesi[r] / 100)}</td><td>${percento((c.ultima[r] ?? 0) / 100)}</td></tr>`).join('')}</table>
