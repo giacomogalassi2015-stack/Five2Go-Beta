@@ -13,7 +13,7 @@ const Carte = (() => {
     let dati = null, aperto = false;
 
     /* ── Regole, senza schermo ── */
-    const speciale = (p) => !p.leggenda && ['raro', 'leggendario'].includes(p.rarita);
+    const speciale = (p) => !p.leggenda && (['raro', 'leggendario'].includes(p.rarita) || dati.carte.alternative.includes(p.id));
     const leggi = (chiave) => { const [id, v = 'n'] = chiave.split('*'); return { p: PesciStore.specie(id), v }; };
     /** Per id: due caricamenti insieme danno copie diverse dello stesso pesce. */
     const posizione = (p) => dati.pesci.findIndex((x) => x.id === p.id) + 1;
@@ -99,7 +99,7 @@ const Carte = (() => {
     const riempi = (dove) => dove.querySelectorAll('canvas[data-arte]').forEach(dipingi);
     /** Una carta. `mini` = in griglia: solo disegno e nome. */
     const carta = (k, { mini = false, ferma = false } = {}) => {
-        const { p, v } = leggi(k), numero = posizione(p), s = p.stats_base, file = e(p.id); // `file` a parte: così pubblica_demo.py mette la versione nel link
+        const { p, v } = leggi(k), numero = posizione(p), s = p.stats_base, file = e(dati.carte.disegni[k] ?? p.id); // `file` a parte: così pubblica_demo.py mette la versione nel link
         const mossa = v === 'm' && !ferma && !matchMedia('(prefers-reduced-motion: reduce)').matches;
         const arte = mossa ? `<img src="assets/carta-${file}-animata.webp?v=ed1d42ff" alt="" draggable="false" style="background:url(assets/carta-${file}.webp?v=ed1d42ff) center / cover">` : 'am'.includes(v) ? `<img src="assets/carta-${file}.webp?v=ed1d42ff" alt="" loading="lazy" draggable="false">` : `<canvas data-arte="${e(k)}" aria-hidden="true"></canvas>`;
         return `<div class="k-carta${mini ? ' mini' : ''}" data-v="${v}" data-r="${e(p.rarita)}" data-tipo="${e(p.tipo)}"${p.leggenda ? ' data-leggenda' : ''} role="img" aria-label="${e(p.nome)}, carta ${VERSIONI[v].toLowerCase()}, ${e(p.rarita)}"><div class="k-dentro">
@@ -153,7 +153,7 @@ const Carte = (() => {
                 <button class="btn" data-apri>${gratis ? '🎁 Apri: oggi è gratis' : vinte ? `🎁 Apri: ne hai ${vinte}` : `Apri · 🪙 ${c.prezzo}`}</button>
                 <p class="m-nota">${mancano <= 1 ? '✨ Nella prossima c\'è una carta speciale!' : `✨ Carta speciale sicura entro ${mancano} bustine`}</p>
                 <details class="r-tendina"><summary>Cosa può uscire</summary><table class="r-ciclo"><tr><th></th><th>Prime ${c.perBustina - 1}</th><th>Ultima</th></tr>${Object.keys(c.pesi).map((r) => `<tr><td>${e(r[0].toUpperCase() + r.slice(1))}</td><td>${percento(c.pesi[r] / 100)}</td><td>${percento((c.ultima[r] ?? 0) / 100)}</td></tr>`).join('')}</table>
-                <p>${c.alternative.length} pesci rari o leggendari hanno anche la carta alternativa: quando esce uno di loro, è alternativa nel ${percento(c.alternativa)} dei casi. Le animate sono le più rare: ${percento(c.animata)}, solo per ${c.animate.map((id) => PesciStore.specie(id).nome).join(' e ')}. L\'ultima carta è sempre una che ti manca, finché ce ne sono di quella rarità. I doppioni si vendono per 🪙 monete o si scambiano con un amico.</p></details></div>`;
+                <p>${c.alternative.length} pesci hanno anche la carta alternativa: quando esce uno di loro, è alternativa nel ${percento(c.alternativa)} dei casi. Le animate sono le più rare: ${percento(c.animata)}, solo ${c.animate.map((id) => PesciStore.specie(id).nome).join(' e ')}. L\'ultima carta è sempre una che ti manca, finché ce ne sono di quella rarità. I doppioni si vendono per 🪙 monete o si scambiano con un amico.</p></details></div>`;
         };
         const vediMano = () => {
             const chiuse = mano.filter((x) => !x.girata).length;
@@ -243,9 +243,9 @@ const Carte = (() => {
             else if ('vendi' in d) { const { mie } = PesciStore.leggi().carte, testo = venduto(vendi(Object.fromEntries([...scelte].map((k) => [k, mie[k] - 1])), giorno)); vedi('doppioni', testo); corpo.scrollTop = 0; }
             else if (d.una) { const testo = venduto(vendi({ [d.una]: 1 }, giorno)), su = corpo.scrollTop; vedi('album', testo); corpo.scrollTop = su; grande(d.una, testo); }
         };
-        const { resa } = PesciStore.leggi().carte; // le scaglie di una volta, diventate monete: si dice una volta sola
+        const { resa } = PesciStore.leggi().carte; // scaglie e carte di una volta, diventate monete: si dice una volta sola
         if (resa) PesciStore.cambia((a) => { a.carte.resa = 0; return { ok: true }; });
-        vedi('bustine', resa ? `Le scaglie non ci sono più: le tue sono diventate ${resa} 🪙 monete.` : '');
+        vedi('bustine', resa ? `Le scaglie e le carte tolte dal gioco sono diventate ${resa} 🪙 monete.` : '');
         q('.btn[data-apri]').focus({ preventScroll: true });
     }
 

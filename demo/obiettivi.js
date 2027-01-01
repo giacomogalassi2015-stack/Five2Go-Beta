@@ -1,6 +1,6 @@
 'use strict';
 /* Obiettivi: tre al giorno, uguali per tutti (li sceglie la data), e il pass della settimana da lunedì a domenica.
-   Ogni obiettivo dà monete e un bollino sul pass; il traguardo finale fa scegliere fra Caramella rara e Pietra evolutiva.
+   Ogni obiettivo dà monete e un bollino sul pass; il traguardo finale è una Caramella rara.
    Gli altri moduli raccontano cosa succede con Obiettivi.segna('pesca', {...}); i premi arrivano da soli. Si legge nel passaporto (villaggio.js). */
 const Obiettivi = (() => {
     const CHIAVE = 'five2go-obiettivi', MONETE = 15;
@@ -10,11 +10,10 @@ const Obiettivi = (() => {
         { a: 6, icona: '🪱', nome: '2 esche saporite', premio: { aiuti: { esca: 2 } } },
         { a: 9, icona: '🪙', nome: '50 monete', premio: { monete: 50 } },
         { a: 12, icona: '✨', nome: 'Esca luccicante', premio: { aiuti: { lustrino: 1 } } },
-        { a: 15, icona: '🎁', nome: 'Caramella o Pietra', scelta: true }
+        { a: 15, icona: '🍬', nome: 'Caramella rara: un pesce sale di livello', premio: { tesori: { caramella: 1 } } }
     ];
     const TESORI = {
-        caramella: { icona: '🍬', nome: 'Caramella rara', testo: 'Un pesce sale subito di un livello.' },
-        pietra: { icona: '💎', nome: 'Pietra evolutiva', testo: 'Un pesce al livello giusto si evolve subito: non contano peso e borgo.' }
+        caramella: { icona: '🍬', nome: 'Caramella rara' }
     };
     /* Un modello: su = cosa succede, quanti, se = condizione, chiave = conta solo cose diverse. `b` è il borgo del giorno. */
     const MODELLI = [
@@ -100,24 +99,14 @@ const Obiettivi = (() => {
         PASS.forEach((x, i) => {
             if (s.timbri < x.a || s.presi.includes(i)) return;
             s.presi.push(i);
-            if (x.scelta) s.scelte += 1; else premi.push(x.premio);
-            avvisi.push(`<b>🎟️ Pass della settimana</b> ${x.scelta ? 'Completato! Scegli il premio nel passaporto 📖' : `Premio: ${x.icona} ${e(x.nome)}`}`);
+            premi.push(x.premio);
+            avvisi.push(`<b>🎟️ Pass della settimana</b> Premio: ${x.icona} ${e(x.nome)}`);
         });
+        if (s.scelte) { premi.push({ tesori: { caramella: s.scelte } }); s.scelte = 0; } // premi di prima, mai ritirati
         salva(s);
         premi.forEach(PesciStore.premia);
         avvisi.forEach(avvisa);
         if (avvisi.length) document.dispatchEvent(new CustomEvent('villaggio', { detail: ['obiettivo', `${s.timbri} bollini`] }));
-    };
-    /** Riscuote il premio finale scelto. */
-    const scegli = async (quale) => {
-        if (!TESORI[quale]) return false;
-        try { await PesciStore.carica(); } catch { return false; }
-        const s = leggi();
-        if (!s.scelte) return false;
-        s.scelte -= 1;
-        salva(s);
-        PesciStore.premia({ tesori: { [quale]: 1 } });
-        return true;
     };
     /** Vero una volta al giorno: serve a ricordare che ci sono obiettivi nuovi. */
     const daAnnunciare = () => { const s = leggi(); if (s.avviso || s.fatti.every(Boolean)) return false; salva({ ...s, avviso: s.giorno }); return true; };
@@ -125,12 +114,11 @@ const Obiettivi = (() => {
     /** Pagina "Oggi" del passaporto. */
     const pagina = () => {
         const s = leggi(), lista = delGiorno(s.giorno), restano = 7 - (4 - Calendario.manca(s.giorno) + 6) % 7, ultimo = PASS.at(-1).a;
-        return `${s.scelte ? `<section class="o-premio"><h3>🎁 Pass completato! Scegli il premio</h3>${Object.entries(TESORI).map(([k, x]) => `<button data-tesoro="${k}"><i aria-hidden="true">${x.icona}</i><b>${x.nome}</b><small>${x.testo}</small></button>`).join('')}</section>` : ''}
-            <ul class="o-lista">${lista.map((o, n) => { const v = s.fatti[n] ? o.quanti : s.passi[n].length; return `<li${s.fatti[n] ? ' class="fatto"' : ''}><i aria-hidden="true">${o.icona}</i><div><b>${e(o.testo)}</b><span class="o-barra" style="--v:${v / o.quanti * 100}%"></span></div><strong>${s.fatti[n] ? '✅' : `${v}/${o.quanti}`}<small>🪙 ${MONETE}</small></strong></li>`; }).join('')}</ul>
+        return `<ul class="o-lista">${lista.map((o, n) => { const v = s.fatti[n] ? o.quanti : s.passi[n].length; return `<li${s.fatti[n] ? ' class="fatto"' : ''}><i aria-hidden="true">${o.icona}</i><div><b>${e(o.testo)}</b><span class="o-barra" style="--v:${v / o.quanti * 100}%"></span></div><strong>${s.fatti[n] ? '✅' : `${v}/${o.quanti}`}<small>🪙 ${MONETE}</small></strong></li>`; }).join('')}</ul>
             <h3 class="v-titoletto">🎟️ Pass della settimana</h3>
             <p class="o-conto"><b>${Math.min(s.timbri, ultimo)} bollini su ${ultimo}</b><span>${restano === 1 ? 'ultimo giorno' : `ancora ${restano} giorni`}</span></p>
-            <ol class="o-pass">${PASS.map((x, i) => `<li class="${s.presi.includes(i) ? 'preso' : ''}${x.scelta ? ' finale' : ''}"><i aria-hidden="true">${x.icona}</i><b>${x.nome}</b><small>${s.presi.includes(i) ? 'preso ✓' : `${x.a} bollini`}</small></li>`).join('')}</ol>`;
+            <ol class="o-pass">${PASS.map((x, i) => `<li class="${s.presi.includes(i) ? 'preso' : ''}${i === PASS.length - 1 ? ' finale' : ''}"><i aria-hidden="true">${x.icona}</i><b>${x.nome}</b><small>${s.presi.includes(i) ? 'preso ✓' : `${x.a} bollini`}</small></li>`).join('')}</ol>`;
     };
 
-    return { segna, scegli, pagina, daAnnunciare, delGiorno, leggi, TESORI, PASS, get daScegliere() { return leggi().scelte > 0; }, get mancano() { return leggi().fatti.filter((x) => !x).length; } };
+    return { segna, pagina, daAnnunciare, delGiorno, leggi, TESORI, PASS, get mancano() { return leggi().fatti.filter((x) => !x).length; } };
 })();

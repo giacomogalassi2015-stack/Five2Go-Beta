@@ -143,7 +143,10 @@ const Pesca = (() => {
     const collezione = () => {
         try {
             const c = JSON.parse(localStorage.getItem(CHIAVE))?.pesci;
-            return c && typeof c === 'object' ? c : {};
+            if (!c || typeof c !== 'object') return {};
+            // Le specie tolte dal gioco valgono come quella da cui venivano.
+            for (const [id, base] of Object.entries(dati?.vecchie ?? {})) if (c[id]) { c[base] ??= c[id]; delete c[id]; }
+            return c;
         } catch { return {}; }
     };
     const registra = (p, kg, borgo) => {
@@ -154,8 +157,8 @@ const Pesca = (() => {
         return { nuovo: !prima, primato: Boolean(prima) && kg > (Number(prima.record) || 0) };
     };
 
-    /** Le specie che si trovano in mare: le evoluzioni si ottengono solo facendo crescere la squadra. */
-    const pescabili = () => dati.pesci.filter((p) => !p.evoluta && !p.leggenda);
+    /** Le specie che si trovano in mare; le leggende hanno regole loro (leggende.js). */
+    const pescabili = () => dati.pesci.filter((p) => !p.leggenda);
 
     /** Probabilità di ogni specie in un borgo; `potenza` del lancio 0-1: lontano c'è acqua profonda, vicino il fondale. Certe specie ci sono solo di giorno o solo di notte.
         `tempo` (cielo.js): il clima avvicina certi tipi, e ogni specie ha cielo, mare e stagione preferiti. */
@@ -182,20 +185,13 @@ const Pesca = (() => {
 
     /* ── Disegno dei pesci: 40x26 pixel, muso a sinistra, bordo scuro automatico ── */
     const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-    /** Colore della regione, ma chiaro o scuro quanto l'originale, mescolato al colore di partenza. */
-    const tinta = (colore, regione, quanto) => {
-        const da = rgb(colore), r = rgb(regione), luce = ([x, y, z]) => 0.3 * x + 0.59 * y + 0.11 * z;
-        const l = stringi(luce(da), 60, 215), k = luce(r), verso = r.map((v) => (l < k ? v * l / k : v + (255 - v) * (l - k) / (255 - k)));
-        return `#${da.map((v, i) => Math.round(v + (verso[i] - v) * quanto).toString(16).padStart(2, '0')).join('')}`;
-    };
     const pronti = new Map();
-    /** `sagoma`: true oppure un colore, per la sola ombra. `regione`: il borgo di cattura, che dà i colori alla variante. */
-    function sprite(p, sagoma = false, regione = '') {
-        const nome = [p.id, sagoma, regione].join();
+    /** `sagoma`: true oppure un colore, per la sola ombra. */
+    function sprite(p, sagoma = false) {
+        const nome = [p.id, sagoma].join();
         if (pronti.has(nome)) return pronti.get(nome);
         const L = 40, H = 26, g = Array.from({ length: H }, () => Array(L).fill(null));
-        const { forma, segni, colori } = p.disegno, r = dati?.regioni[regione]?.colore;
-        const [dorso, pancia, dettaglio] = r ? [tinta(colori[0], r, p.evoluta || p.leggenda ? 0.28 : 0.72), tinta(colori[1], r, p.evoluta || p.leggenda ? 0.1 : 0.2), tinta(colori[2], r, p.evoluta || p.leggenda ? 0.1 : 0.45)] : colori;
+        const { forma, segni, colori: [dorso, pancia, dettaglio] } = p.disegno;
         const punto = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (g[y]?.[x] !== undefined) g[y][x] = c; };
         const disco = (cx, cy, rx, ry, c) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x / (rx + 0.4)) ** 2 + (y / (ry + 0.4)) ** 2 <= 1) punto(cx + x, cy + y, c); };
         const occhio = (x, y) => { punto(x, y, '#fff'); punto(x + 1, y, SCURO); punto(x, y - 1, '#fff'); punto(x + 1, y - 1, '#fff'); };
@@ -224,6 +220,7 @@ const Pesca = (() => {
             corpo(4, 30, 7); segna(12, 29, 13, 7); occhio(8, 11);
             for (let k = 0; k < 4; k++) { punto(15 + k, 15, dorso); punto(15 + k, 16, k < 3 ? dorso : pancia); }
             if (segni === 'fronte') for (let y = 7; y < 11; y++) { punto(9, y, dettaglio); punto(10, y - 1, dettaglio); }
+            if (segni === 'bollo') disco(19, 13, 2, 2, dettaglio);
             if (segni === 'coda') for (let y = 10; y < 17; y++) if (g[y][28]) punto(28, y, dettaglio);
         } else if (forma === 'grosso') {
             for (let x = 10; x < 28; x++) for (let y = 0; y < (x % 3 ? 2 : 4); y++) punto(x, 5 + Math.abs(x - 17) / 5 - y + 1, segni === 'spine' ? dettaglio : dorso);
@@ -240,24 +237,15 @@ const Pesca = (() => {
             disco(18, 13, 12, 9, pancia); for (let y = 4; y < 13; y++) for (let x = 5; x < 32; x++) if (g[y][x] === pancia) g[y][x] = dorso;
             segna(12, 29, 9, 5); occhio(10, 11);
         }
-        // Ornamenti delle evoluzioni: si appoggiano al corpo già disegnato, qualunque forma abbia.
+        // Ornamenti delle leggende: si appoggiano al corpo già disegnato, qualunque forma abbia.
         const [ox, oy] = { slanciato: [6, 12], alto: [8, 11], grosso: [8, 10], piatto: [7, 11], serpe: [5, 12], luna: [10, 11] }[forma];
         const cima = (x) => g.findIndex((riga) => riga[x]), fondo = (x) => H - 1 - [...g].reverse().findIndex((riga) => riga[x]);
         const ORNAMENTI = {
-            corona() { const x = ox + 2, y = Math.max(4, Math.min(cima(x), cima(x + 6)) + 1); for (let i = 0; i < 7; i++) { punto(x + i, y, '#d99a1e'); punto(x + i, y - 1, '#ffd24a'); if (i % 3 === 0) { punto(x + i, y - 2, '#ffd24a'); punto(x + i, y - 3, '#fff1a8'); } } punto(x + 3, y - 1, '#d8463c'); },
-            lanterna() { const y = Math.max(2, cima(ox + 2) - 3); for (let i = 0; i < 4; i++) punto(ox + 2 - i, y + (i ? 0 : 1), SCURO); disco(Math.max(1, ox - 4), y + 2, 1, 1, '#ffe15a'); punto(Math.max(1, ox - 4), y + 2, '#fffbe0'); },
-            lampo() { for (const [x, y] of [[4, -3], [3, -2], [2, -1], [1, 0], [2, 0], [3, 0], [4, 0], [3, 1], [2, 2], [1, 3]]) for (const k of [0, 9]) if (g[13 + y]?.[ox + 5 + x + k]) { punto(ox + 5 + x + k, 13 + y, '#ffe15a'); if (g[13 + y][ox + 6 + x + k]) punto(ox + 6 + x + k, 13 + y, '#ffe15a'); } },
-            fiamme() { for (let x = ox + 4; x < 30; x += 1) { const y = cima(x), alto = [1, 3, 5, 2][(x - ox) % 4]; for (let k = 1; k <= alto && y - k >= 0; k++) punto(x, y - k, k > 3 ? '#ffe15a' : k > 1 ? '#ff9a2e' : '#e2502a'); } },
-            perle() { for (let x = ox + 5; x < 32; x += 5) { const y = Math.round((cima(x) + fondo(x)) / 2); punto(x, y, '#fdfff0'); punto(x + 1, y, dettaglio); punto(x, y + 1, dettaglio); } },
-            benda() { for (let x = ox - 1; x < ox + 10; x++) { const y = cima(x); for (let k = -1; k < 2; k++) punto(x, y + k, (x + k) % 4 ? '#c8402c' : '#fff1d6'); } for (const [x, y] of [[10, 0], [11, -1], [12, -2], [11, 1], [12, 1]]) punto(ox + x, cima(ox + 9) + y, '#c8402c'); disco(ox, oy, 1, 1, SCURO); punto(ox + 1, oy - 1, SCURO); for (let i = 1; i < 9; i++) if (g[oy - 1 - Math.round(i / 2)]?.[ox + i]) punto(ox + i, oy - 1 - Math.round(i / 2), SCURO); for (let i = 1; i < 6; i++) if (g[oy + Math.round(i / 2)]?.[ox + i]) punto(ox + i, oy + Math.round(i / 2), SCURO); },
-            barile() { for (let x = ox + 7; x < ox + 20; x++) { const m = 6 - (x < ox + 9 || x > ox + 17 ? 1 : 0); for (let y = 13 - m; y <= 13 + m; y++) punto(x, y, (x - ox - 7) % 4 === 3 ? '#5b6670' : y % 4 === 1 ? '#7a4a24' : '#b07a42'); } },
-            barba() { for (let x = 3; x < 11; x++) { const y = fondo(x), lungo = [2, 4, 5, 6, 6, 5, 3, 2][x - 3]; for (let k = -2; k < lungo; k++) punto(x, Math.min(H - 1, y + k), k % 3 ? '#f4f0e6' : '#d8d2c4'); } },
             raggi() { for (let x = ox + 1; x < 30; x++) { const y = cima(x), k = (x - ox) % 4; for (let n = 1; n <= [4, 2, 1, 2][k] && y - n >= 0; n++) punto(x, y - n, n > 2 ? '#fff6c0' : '#ffe15a'); } disco(ox + 11, 13, 2, 2, '#ffe15a'); punto(ox + 11, 13, '#fffbe0'); },
             lucine() { for (const [x, y] of [[13, 12], [18, 14], [23, 12], [28, 14]]) { disco(x, y, 1, 1, dettaglio); punto(x, y, '#fbffe0'); } for (const [x, y] of [[8, 4], [15, 6], [23, 3], [30, 7], [12, 21], [21, 20], [29, 21]]) punto(x, y, dettaglio); },
             gradini() { for (let x = 12; x < 30; x++) { const y = 17 - 2 * Math.floor((x - 12) / 3); for (let k = y; k < 21; k++) if (g[k]?.[x]) punto(x, k, k === y ? '#fff4cc' : (x - 12) % 3 === 0 && k < y + 2 ? '#8a7a52' : '#cdb77e'); } disco(11, 6, 1, 1, '#fff4cc'); },
             schiuma() { for (let x = 6; x < 38; x++) { const y = cima(x); if (y > 0) punto(x, y - 1, '#ffffff'); if (y > 1 && x % 3 === 0) punto(x, y - 2, '#d8f7ff'); if (y > 3 && x % 7 === 0) punto(x + 1, y - 4, '#ffffff'); } },
-            conchiglie() { for (const [x, y, k] of [[14, 11, '#ff9a8a'], [20, 14, '#fffaf0'], [25, 11, '#8fd0d8']]) { disco(x, y, 1, 1, k); punto(x, y + 1, '#8a5f3a'); } for (const [x, y] of [[17, 9], [22, 9], [17, 16], [27, 14], [12, 14]]) punto(x, y, '#fff6d8'); },
-            crateri() { for (const [x, y, r] of [[18, 9, 2], [24, 14, 1], [15, 16, 1], [22, 18, 1]]) disco(x, y, r, r, dettaglio); }
+            conchiglie() { for (const [x, y, k] of [[14, 11, '#ff9a8a'], [20, 14, '#fffaf0'], [25, 11, '#8fd0d8']]) { disco(x, y, 1, 1, k); punto(x, y + 1, '#8a5f3a'); } for (const [x, y] of [[17, 9], [22, 9], [17, 16], [27, 14], [12, 14]]) punto(x, y, '#fff6d8'); }
         };
         for (const o of p.disegno.ornamenti ?? []) ORNAMENTI[o]?.();
         /** Luce sul dorso, ombra sotto la pancia e un accenno di squame. */
@@ -283,15 +271,13 @@ const Pesca = (() => {
         return tela;
     }
     const riempiFigure = (dove) => dove.querySelectorAll('canvas[data-pesce]').forEach((t) => {
-        const s = sprite(dati.pesci.find((p) => p.id === t.dataset.pesce), 'sagoma' in t.dataset, t.dataset.regione);
+        const s = sprite(dati.pesci.find((p) => p.id === t.dataset.pesce), 'sagoma' in t.dataset);
         t.width = s.width; t.height = s.height;
         t.getContext('2d').drawImage(s, 0, 0);
     });
-    const figura = (p, sagoma, regione = '') => `<canvas data-pesce="${e(p.id)}" data-regione="${e(regione)}"${sagoma ? ' data-sagoma' : ''} aria-hidden="true"></canvas>`;
-    /** Distintivo del borgo di origine. */
-    const badge = (borgo) => { const r = dati.regioni[borgo]; return r ? `<span class="r-borgo" style="--rc:${r.colore};--rt:${r.testo}"><i aria-hidden="true">${r.icona}</i> ${e(r.nome)}</span>` : ''; };
+    const figura = (p, sagoma) => `<canvas data-pesce="${e(p.id)}"${sagoma ? ' data-sagoma' : ''} aria-hidden="true"></canvas>`;
     /** Cosa piace a una specie: cielo, mare e stagione. Con `tempo` solo quello che c'è adesso. */
-    const gusti = (p, tempo) => (p.ama ?? []).filter((x) => !tempo || [tempo.cielo, tempo.mare, tempo.stagione].includes(x)).map((x) => { const c = dati.clima, v = c.cielo[x] ?? c.mare[x] ?? c.stagioni[x]; return `${v.icona} ${e(v.nome.toLowerCase())}`; }).join(' · ');
+    const gusti = (p, tempo) => (p.ama ?? []).filter((x) => !tempo || [tempo.cielo, tempo.mare, tempo.stagione].includes(x)).map((x) => { const c = dati.clima, v = c.cielo[x] ?? c.mare[x] ?? c.stagioni[x]; return e(v.nome.toLowerCase()); }).join(' · ');
     const stelle = (p) => `<span class="p-rarita" style="--r:${RARITA[p.rarita].colore}">${'★'.repeat(RARITA[p.rarita].stelle)} ${e(p.rarita)}</span>`;
 
     /* ── Suoni: sintetizzati al momento, nessun file. Si spengono dal pulsante nella finestra della pesca e la scelta resta salvata ── */
@@ -511,7 +497,7 @@ const Pesca = (() => {
             msg.setAttribute('aria-live', stato === 'cattura' ? 'off' : 'polite'); // in lotta cambia di continuo
             delete mare.dataset.allarme;
             q('.p-luogo').innerHTML = `<b>${e(dati.clima.cielo[tempo.cielo].nome)}</b> · ${e(dati.clima.mare[tempo.mare].nome)} · ${e(mio.nome)}`;
-            if (['pronto', 'fuga'].includes(stato) && Leggende.adesso(borgo, tempo) && !collezione()[Leggende.adesso(borgo, tempo).id]) q('.p-luogo').innerHTML += '<br><b class="p-leggenda">✨ Qualcosa si muove al largo…</b>';
+            if (['pronto', 'fuga'].includes(stato) && Leggende.adesso(borgo, tempo) && !collezione()[Leggende.adesso(borgo, tempo).id]) q('.p-luogo').innerHTML += '<br><b class="p-leggenda">La leggenda è vicina: lancia al largo</b>';
             const fermi = ['pronto', 'fuga'].includes(stato);
             q('.p-aiuti').hidden = !fermi;
             if (fermi) mostraAiuti(); else cassetta.hidden = vassoio.hidden = true;
@@ -674,7 +660,7 @@ const Pesca = (() => {
         };
         const griglia = () => {
             const presi = collezione(), caselle = (lista) => `<div class="p-griglia">${lista.map((p) => `<button data-id="${e(p.id)}" class="${presi[p.id] ? 'preso' : ''}"><small>N. ${String(dati.pesci.indexOf(p) + 1).padStart(2, '0')}</small>${figura(p, !presi[p.id])}<b>${presi[p.id] ? e(p.nome) : '???'}</b></button>`).join('')}</div>`;
-            albo.innerHTML = `<p>Pesca in tutti e cinque i borghi: ogni mare ha i suoi pesci, e di notte ne escono altri.</p>${caselle(pescabili())}<h3>🗣️ Leggende</h3><p>Una per borgo: trova chi te la racconta.</p>${caselle(dati.pesci.filter((p) => p.leggenda))}<h3>✨ Evoluzioni</h3><p>Non si pescano: le ottieni facendo crescere la squadra, nello Zaino.</p>${caselle(dati.pesci.filter((p) => p.evoluta))}`;
+            albo.innerHTML = `<p>Pesca in tutti e cinque i borghi: ogni mare ha i suoi pesci, e di notte ne escono altri.</p>${caselle(pescabili())}<h3>🗣️ Leggende</h3><p>Una per borgo: trova chi te la racconta.</p>${caselle(dati.pesci.filter((p) => p.leggenda))}`;
             riempiFigure(albo);
             albo.scrollTop = 0;
         };
@@ -682,10 +668,9 @@ const Pesca = (() => {
             const mio = collezione()[p.id];
             const posti = p.borghiBonus.map((b) => NOMI[b]).join(', ');
             albo.innerHTML = `<button class="btn alt p-torna">← Collezione</button><article class="p-scheda">${figura(p, !mio)}<h2>${mio ? e(p.nome) : '???'}</h2><p>${stelle(p)} <span class="p-tipo">${e(p.tipo)}</span></p>
-                ${mio ? `<p>${e(p.nota)}</p><dl><div><dt>${p.evoluta ? 'Evoluti' : 'Catturati'}</dt><dd>${Number(mio.n) || 0}</dd></div><div><dt>Record</dt><dd>${peso(Number(mio.record) || 0)}</dd></div></dl>
-                    ${p.evoluta || p.leggenda ? '' : `<p>🥊 ${e((COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo).come)} ${e(dati.tratti[p.tipo])}</p><p class="p-ama">💛 Ama: ${gusti(p)}</p>`}` : '<p>Non l\'hai ancora scoperto.</p>'}
-                ${p.leggenda ? '' : `<h3>Varianti</h3><div class="r-varianti">${Object.keys(dati.regioni).map((b) => { const presa = mio?.borghi?.includes(b); return `<div>${figura(p, !presa, presa ? b : '')}${badge(b)}</div>`; }).join('')}</div>`}
-                <p>${p.leggenda ? `🗣️ Leggenda di <b>${NOMI[p.leggenda]}</b><br>${e(Leggende.indizio(p))}` : p.evoluta ? `✨ Evoluzione di <b>${e(PesciStore.specie(p.evoluta).nome)}</b>` : `📍 Più facile a: <b>${p.borghiBonus.length === 5 ? 'tutti i borghi' : e(posti)}</b><br>${{ notte: '🌙 Solo di notte', giorno: '☀️ Solo di giorno' }[p.momento] ?? '🌗 Giorno e notte'}`}</p></article>`;
+                ${mio ? `<p>${e(p.nota)}</p><dl><div><dt>Catturati</dt><dd>${Number(mio.n) || 0}</dd></div><div><dt>Record</dt><dd>${peso(Number(mio.record) || 0)}</dd></div></dl>
+                    ${p.leggenda ? '' : `<p>${e((COMPORTAMENTI[p.comportamento] ?? COMPORTAMENTI.calmo).come)} ${e(dati.tratti[p.tipo])}</p><p class="p-ama">Ama: ${gusti(p)}</p>`}` : '<p>Non l\'hai ancora scoperto.</p>'}
+                <p>${p.leggenda ? `Leggenda di <b>${NOMI[p.leggenda]}</b><br>${e(Leggende.indizio(p))}` : `Più facile a: <b>${p.borghiBonus.length === 5 ? 'tutti i borghi' : e(posti)}</b><br>${{ notte: 'Solo di notte', giorno: 'Solo di giorno' }[p.momento] ?? 'Giorno e notte'}`}</p></article>`;
             riempiFigure(albo);
             albo.scrollTop = 0;
             q('.p-torna').focus({ preventScroll: true });
@@ -707,8 +692,7 @@ const Pesca = (() => {
             document.dispatchEvent(new CustomEvent('villaggio', { detail: ['pesca', p.nome] }));
             Obiettivi.segna('pesca', { specie: p.id, tipo: p.tipo, stelle: RARITA[p.rarita].stelle, taglia: io.taglia, kg, borgo, gradito: io.gradito });
             if (saliti.length) Obiettivi.segna('livello', {}, saliti.length);
-            const pronti = saliti.filter((x) => PesciStore.evoluzionePronta(x, borgo));
-            carta.innerHTML = `<div class="p-scheda">${vinta ? '<b class="p-nuovo">🃏 Leggenda! La sua carta è nell\'album</b>' : nuovo ? '<b class="p-nuovo">Nuova specie!</b>' : primato ? '<b class="p-nuovo">Nuovo record!</b>' : ''}${figura(p, false, borgo)}<h2>${e(p.nome)}</h2><p class="p-peso">${peso(kg)}</p>${bestione(kg) ? '<p class="p-stazza">Che bestione!</p>' : io.taglia > 0.75 ? '<p class="p-stazza">Grosso per la sua specie</p>' : ''}<p class="p-segni">${stelle(p)}<span class="p-tipo">${e(p.tipo)}</span>${badge(borgo)}</p>${io.gradito ? `<p class="p-ama">💛 È il suo momento: ${gusti(p, tempo)}</p>` : ''}<p>${e(p.nota)}</p><p class="p-dove">${messo.ok ? `Liv. ${livello} · ${messo.dove === 'squadra' ? '🎒 è in squadra!' : '📦 è nel deposito'}` : `Torna in mare. ${e(messo.motivo)}`}</p>${messo.primo ? '<p><b>Il tuo primo pesce!</b> Cresce a ogni altro pesce che prendi: lo trovi nello Zaino.</p>' : ''}${saliti.length ? `<p class="p-dove">⬆️ ${saliti.map((x) => `${e(PesciStore.specie(x.specieId).nome)} Liv. ${x.livello}`).join(' · ')}</p>` : ''}${pronti.length ? `<p><b>✨ ${pronti.map((x) => e(PesciStore.specie(x.specieId).nome)).join(', ')} ${pronti.length > 1 ? 'possono' : 'può'} evolversi!</b> Apri lo Zaino.</p>` : ''}${consumati() ? `<p class="p-dove">🔧 ${e(consumati())}</p>` : ''}<button class="btn p-ancora">🎣 Pesca ancora</button><button class="btn alt p-vedi">Vedi la scheda</button></div>`;
+            carta.innerHTML = `<div class="p-scheda">${vinta ? '<b class="p-nuovo">Leggenda! La sua carta è nell\'album</b>' : nuovo ? '<b class="p-nuovo">Nuova specie!</b>' : primato ? '<b class="p-nuovo">Nuovo record!</b>' : ''}${figura(p)}<h2>${e(p.nome)}</h2><p class="p-peso">${peso(kg)}</p>${bestione(kg) ? '<p class="p-stazza">Che bestione!</p>' : io.taglia > 0.75 ? '<p class="p-stazza">Grosso per la sua specie</p>' : ''}<p class="p-segni">${stelle(p)}<span class="p-tipo">${e(p.tipo)}</span></p>${io.gradito ? `<p class="p-ama">È il suo momento: ${gusti(p, tempo)}</p>` : ''}<p>${e(p.nota)}</p><p class="p-dove">${messo.ok ? `Liv. ${livello} · ${messo.dove === 'squadra' ? 'è in squadra!' : 'è nel deposito'}` : `Torna in mare. ${e(messo.motivo)}`}</p>${messo.primo ? '<p><b>Il tuo primo pesce!</b> Cresce a ogni altro pesce che prendi: lo trovi nello Zaino.</p>' : ''}${saliti.length ? `<p class="p-dove">${saliti.length > 1 ? 'Crescono' : 'Cresce'}: ${saliti.map((x) => `${e(PesciStore.specie(x.specieId).nome)} Liv. ${x.livello}`).join(' · ')}</p>` : ''}${consumati() ? `<p class="p-dove">${e(consumati())}</p>` : ''}<button class="btn p-ancora">🎣 Pesca ancora</button><button class="btn alt p-vedi">Vedi la scheda</button></div>`;
             riempiFigure(carta);
         };
         const mostraPreso = () => {
@@ -1085,7 +1069,7 @@ const Pesca = (() => {
         /** Pesce che nuota: la sagoma si vede sempre, i colori solo quando è vicino o fuori dall'acqua. Il corpo ondeggia dalla testa alla coda. */
         const vasca = Object.assign(document.createElement('canvas'), { width: 46, height: 44 }), v2 = vasca.getContext('2d');
         const nuota = (p, o) => {
-            const chi = p.chi ?? io.pesce, strati = [[sprite(chi, buio > 0.6 ? '#a9cde2' : true), /* di notte luccica sotto la luna */ p.fuori < 1 ? 0.62 : 0], [sprite(chi, false, borgo), p.fuori]];
+            const chi = p.chi ?? io.pesce, strati = [[sprite(chi, buio > 0.6 ? '#a9cde2' : true), /* di notte luccica sotto la luna */ p.fuori < 1 ? 0.62 : 0], [sprite(chi), p.fuori]];
             c.save();
             c.translate(p.x, p.y);
             c.scale(p.verso < 0 ? 1 : -1, 1); // il disegno guarda a sinistra
@@ -1136,5 +1120,5 @@ const Pesca = (() => {
         });
     }
 
-    return { apri, carica, probabilita, collezione, registra, gusti, NOMI, sprite, nuovaSfida, avanzaSfida, RARITA, COMPORTAMENTI, figura, riempiFigure, stelle, peso, badge, suoni, radio, bestione, vibra, get partita() { return partita; } };
+    return { apri, carica, probabilita, collezione, registra, gusti, NOMI, sprite, nuovaSfida, avanzaSfida, RARITA, COMPORTAMENTI, figura, riempiFigure, stelle, peso, suoni, radio, bestione, vibra, get partita() { return partita; } };
 })();

@@ -188,7 +188,7 @@ async function meteo() {
         const m = await Cielo.misure(), { temperature_2m: gradi, relative_humidity_2m: umido, wind_speed_10m: vento, weather_code: codice, wave_height: onda, sea_surface_temperature: acqua } = m;
         const { clima, pesci } = await PesciStore.carica(), tempo = Cielo.adesso(), c = clima.cielo[tempo.cielo];
         const ora = Momento.notte ? 'notte' : 'giorno', voglia = (p) => Cielo.gradito(p, tempo);
-        const ghiotti = pesci.filter((p) => !p.evoluta && voglia(p) && (p.momento ?? ora) === ora).sort((p, q) => voglia(q) - voglia(p)).slice(0, 3).map((p) => p.nome.toLowerCase());
+        const ghiotti = pesci.filter((p) => voglia(p) && (p.momento ?? ora) === ora).sort((p, q) => voglia(q) - voglia(p)).slice(0, 3).map((p) => p.nome.toLowerCase());
         const consiglio = vento > 25 || onda > 1.2 ? 'Prima di andare al molo controlla che i battelli partano.' : codice > 48 ? 'Meglio stare al coperto: passa dal mercato o dall\'oste.' : 'Bel momento per esplorare il borgo.';
         return `${tempo.cielo === 'sereno' ? Momento.icona : c.icona} ${c.nome}, ${Math.round(gradi)}°C · 💧 ${Math.round(umido)}% · 💨 ${Math.round(vento)} km/h${Number.isFinite(onda) ? `<br>🌊 Onde ${onda.toFixed(1).replace('.', ',')} m${Number.isFinite(acqua) ? ` · acqua ${Math.round(acqua)}°C` : ''}` : ''}<br>${consiglio}${ghiotti.length ? `<br>🎣 Adesso abboccano di più: ${ghiotti.join(', ')}.` : ''}`;
     } catch {
@@ -363,12 +363,11 @@ function vistaVillaggio(b) {
         (foglio.querySelector('[autofocus]') ?? foglio.querySelector('.f-chiudi')).focus();
     };
     foglio.onclick = ({ target }) => {
-        const { borgo: meta, vai, linguetta, tesoro, salva } = target.closest('[data-borgo], [data-vai], [data-linguetta], [data-tesoro], [data-salva]')?.dataset ?? {};
+        const { borgo: meta, vai, linguetta, salva } = target.closest('[data-borgo], [data-vai], [data-linguetta], [data-salva]')?.dataset ?? {};
         // Tocco fuori dal pannello: il bersaglio è il dialog stesso, non il suo contenuto.
         if (target === foglio || target.closest('.f-chiudi')) foglio.close();
         else if (target.closest('[data-azzera]')) { diario.timbri.clear(); diario.limoni.clear(); salvaPassaporto(b.id, diario); aggiornaPassaporto(); mostraFoglio(passaporto()); }
         else if (linguetta) { mostraFoglio(passaporto(linguetta)); foglio.querySelector('[aria-selected=true]').focus(); }
-        else if (tesoro) Obiettivi.scegli(tesoro).then((ok) => { if (ok && foglio.open) { mostraFoglio(passaporto('oggi')); aggiornaPassaporto(); foglio.querySelector('.o-lista').insertAdjacentHTML('beforebegin', `<p class="o-fatto" role="status">${Obiettivi.TESORI[tesoro].icona} È nello zaino: apri la scheda di un pesce per usarla.</p>`); } });
         else if (salva) Salvataggio.premi(salva, foglio);
         else if (meta) parti(meta);
         else if (vai) { foglio.close(); vaiAlPunto(punti.find((p) => p.id === vai)); }
@@ -395,8 +394,6 @@ function vistaVillaggio(b) {
     };
     const aggiornaPassaporto = () => {
         el('.v-conto').textContent = `${diario.timbri.size + diario.limoni.size}/${daTimbro.length + LIMONI.length}`;
-        PesciStore.carica().then(() => { const z = el('.v-zaino'); if (!z) return; const n = PesciStore.leggi().squadra.filter((p) => PesciStore.evoluzionePronta(p, b.id)).length; if (n) { z.dataset.premio = '✨'; z.setAttribute('aria-label', `Zaino: ${n} ${n > 1 ? 'pesci possono' : 'pesce può'} evolversi`); } else { delete z.dataset.premio; z.removeAttribute('aria-label'); } }).catch(() => { /* senza rete niente segno */ }); // c'è un'evoluzione pronta
-        if (Obiettivi.daScegliere) el('.v-passaporto').dataset.premio = '🎁'; else delete el('.v-passaporto').dataset.premio; // c'è un premio da scegliere
         el('.v-passaporto').setAttribute('aria-label', `Passaporto: ${diario.timbri.size} timbri su ${daTimbro.length}, ${diario.limoni.size} limoni su ${LIMONI.length}`);
         app.querySelectorAll('[data-l]').forEach((x) => { x.hidden = diario.limoni.has(Number(x.dataset.l)); });
     };
@@ -552,7 +549,7 @@ function vistaVillaggio(b) {
     const vaiAlPunto = (p) => { scelto = p; vaiA(p.posto); };
     el('.v-passaporto').onclick = () => { fermati(); mostraFoglio(passaporto('oggi')); };
     bottone.onclick = apriAttivo;
-    el('.v-zaino').onclick = () => { fermati(); Squadra.apri({ ...sopra, borgo: b.id }); };
+    el('.v-zaino').onclick = () => { fermati(); Squadra.apri(sopra); };
     el('.v-lista').onclick = () => { fermati(); mostraFoglio(sceltaBorghi(b.id)); };
 
     gioco.addEventListener('pointerdown', (e) => {

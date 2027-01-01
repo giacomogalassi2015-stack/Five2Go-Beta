@@ -1,7 +1,7 @@
 'use strict';
 /* Archivio dei pesci catturati: squadra (massimo 5: cresce a ogni pesce preso) e deposito (massimo 100).
    Solo dati e regole, niente schermo. Tutto resta su questo dispositivo, in localStorage.
-   Un pesce: { uid, specieId, livello, xp, peso, borgoCattura }. xp è il totale guadagnato, borgoCattura decide anche i colori.
+   Un pesce: { uid, specieId, livello, xp, peso, borgoCattura }. xp è il totale guadagnato, borgoCattura è dove è stato preso.
    Le funzioni che cambiano qualcosa rispondono { ok: true, ... } oppure { ok: false, motivo }.
    Regola: finché c'è almeno un pesce, la squadra non resta mai vuota. */
 const PesciStore = (() => {
@@ -13,11 +13,12 @@ const PesciStore = (() => {
     let riserva = null; // se il browser non salva, vale fino alla chiusura della pagina
     const carica = async () => {
         if (dati) return dati;
-        const r = await fetch('data/pesci.json?v=1d566ebb');
+        const r = await fetch('data/pesci.json?v=75c570f3');
         if (!r.ok) throw Error(r.status);
         return (dati = await r.json());
     };
-    const specie = (id) => dati.pesci.find((p) => p.id === id);
+    /** Le specie tolte dal gioco ("vecchie" in pesci.json) diventano quella da cui venivano. */
+    const specie = (id) => dati.pesci.find((p) => p.id === (dati.vecchie[id] ?? id));
 
     /* ── Crescita: i numeri stanno in pesci.json, alla voce "crescita" ── */
     /** Esperienza totale che serve per arrivare a un livello. */
@@ -65,10 +66,10 @@ const PesciStore = (() => {
         // Canne comprate (la prima è di tutti) e quella in mano.
         const canne = Object.keys(dati.canne).filter((k) => !dati.canne[k].prezzo || (Array.isArray(salvato?.canne) && salvato.canne.includes(k)));
         const canna = canne.includes(salvato?.canna) ? salvato.canna : canne[0];
-        const tesori = { caramella: intero(salvato?.tesori?.caramella, 99), pietra: intero(salvato?.tesori?.pietra, 99) }; // premi del pass (obiettivi.js)
-        // Carte (carte.js): { mie: { chiave: quante }, gratis: data dell'ultima bustina gratis, attesa: bustine senza speciali, bustine: vinte e ancora chiuse, resa: monete date per le vecchie scaglie e non ancora annunciate }.
+        const tesori = { caramella: Math.min(99, intero(salvato?.tesori?.caramella, 99) + intero(salvato?.tesori?.pietra, 99)) }; // premio del pass (obiettivi.js); la Pietra non c'è più
+        // Carte (carte.js): { mie: { chiave: quante }, gratis: data dell'ultima bustina gratis, attesa: bustine senza speciali, bustine: vinte e ancora chiuse, resa: monete date per scaglie e carte tolte e non ancora annunciate }.
         const k = salvato?.carte, mie = {}; let scaglie = intero(k?.scaglie, 99999);
-        for (const [c, n] of Object.entries(k?.mie && typeof k.mie === 'object' ? k.mie : {})) { const [id, v] = c.split('*'), s = specie(id); if (s && !(v && s.leggenda) && intero(n, 999) && (v === undefined || (['s', 'a', 'm'].includes(v) && ['raro', 'leggendario'].includes(s.rarita)))) { if (v === 's') scaglie += 50 * intero(n, 999); else mie[v ? `${id}*${v}` : id] = intero(n, 999); } } // le Secret non ci sono più: 50 monete l'una
+        for (const [c, n] of Object.entries(k?.mie && typeof k.mie === 'object' ? k.mie : {})) { const [id, v] = c.split('*'), s = specie(id); if (dati.vecchie[id]) { const resta = Object.keys(dati.carte.disegni).find((x) => v && dati.carte.disegni[x] === id); if (resta) mie[resta] = Math.min(999, (mie[resta] ?? 0) + intero(n, 999)); else scaglie += (v ? 50 : 10) * intero(n, 999); } else if (s && !(v && s.leggenda) && intero(n, 999) && (v === undefined || (['s', 'a', 'm'].includes(v) && (['raro', 'leggendario'].includes(s.rarita) || dati.carte.alternative.includes(id))))) { if (v === 's') scaglie += 50 * intero(n, 999); else mie[c] = Math.min(999, (mie[c] ?? 0) + intero(n, 999)); } } // Secret e carte delle specie tolte diventano monete, tranne quelle dipinte
         const carte = { mie, resa: scaglie || intero(k?.resa, 99999), gratis: /^\d{4}-\d\d-\d\d$/.test(k?.gratis) ? k.gratis : null, attesa: intero(k?.attesa, 99), bustine: intero(k?.bustine, 99) };
         // Leggende e pesce del giorno (leggende.js): storia sentita, lanci giusti a vuoto; data dell'ultima consegna.
         const leggende = Object.fromEntries(Object.keys(dati.regioni).map((b) => { const x = salvato?.leggende?.[b]; return [b, { sentita: x?.sentita === true, prove: intero(x?.prove, 99) }]; }));
@@ -248,32 +249,5 @@ const PesciStore = (() => {
         salva(a);
         return { ok: true, pesce: p };
     };
-    /* ── Evoluzioni: le strade di ogni specie stanno in pesci.json ("evoluzioni"). Contano livello, peso e, per alcune, il borgo dove ci si trova ── */
-    /** Cosa serve per una strada, e se c'è già. `borgo`: dove si è adesso. */
-    const requisiti = (p, strada, borgo) => {
-        const v = [{ che: 'livello', valore: strada.livello, ok: p.livello >= strada.livello }];
-        if (strada.pesoMin) v.push({ che: 'pesoMin', valore: strada.pesoMin, ok: p.peso >= strada.pesoMin });
-        if (strada.pesoMax) v.push({ che: 'pesoMax', valore: strada.pesoMax, ok: p.peso <= strada.pesoMax });
-        if (strada.borghi) v.push({ che: 'borgo', valore: strada.borghi, ok: strada.borghi.includes(borgo) });
-        return v;
-    };
-    /** La strada già aperta per un pesce nel borgo dove ci si trova, se c'è. */
-    const evoluzionePronta = (p, borgo) => specie(p.specieId).evoluzioni?.find((v) => requisiti(p, v, borgo).every((x) => x.ok));
-    /** Strade che la Pietra evolutiva apre a un pesce: basta il livello. */
-    const stradePietra = (p) => (specie(p.specieId).evoluzioni ?? []).filter((v) => p.livello >= v.livello);
-    /** Con `pietra` (la specie scelta) si consuma una Pietra e basta il livello. */
-    const evolvi = (uid, borgo, pietra) => {
-        const a = leggi(), p = [...a.squadra, ...a.deposito].find((x) => x.uid === uid);
-        const strada = pietra ? p && a.tesori.pietra && stradePietra(p).find((v) => v.in === pietra) : p && evoluzionePronta(p, borgo);
-        if (!strada) return no('Non è ancora il momento.');
-        if (pietra) a.tesori.pietra -= 1;
-        const prima = specie(p.specieId), dopo = specie(strada.in), max = dati.crescita.livelloMax;
-        const da = xpPerLivello(prima, p.livello), quota = p.livello < max ? (p.xp - da) / (xpPerLivello(prima, p.livello + 1) - da) : 0;
-        const xp = xpPerLivello(dopo, p.livello);
-        Object.assign(p, { specieId: dopo.id, xp: xp + (p.livello < max ? Math.floor((xpPerLivello(dopo, p.livello + 1) - xp) * quota) : 0) });
-        salva(a);
-        return { ok: true, pesce: p, prima, dopo };
-    };
-
-    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, xpPerLivello, livelloCattura, tutte: () => dati.pesci, daDare, consegna, crea, leggi, cambia, aggiungi, inDeposito, inSquadra, libera, prezzo, vendi, compra, potenzia, compraCanna, impugna, effettiAttrezzi, usaAttrezzi, premia, consuma, cresci, caramella, requisiti, evoluzionePronta, stradePietra, evolvi };
+    return { MAX_SQUADRA, MAX_DEPOSITO, carica, specie, xpPerLivello, livelloCattura, tutte: () => dati.pesci, daDare, consegna, crea, leggi, cambia, aggiungi, inDeposito, inSquadra, libera, prezzo, vendi, compra, potenzia, compraCanna, impugna, effettiAttrezzi, usaAttrezzi, premia, consuma, cresci, caramella };
 })();

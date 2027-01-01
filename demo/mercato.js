@@ -52,7 +52,7 @@ const Mercato = (() => {
         };
         const vediVendi = () => {
             const { squadra, deposito } = PesciStore.leggi();
-            const casella = (p, dentro) => { const s = specie(p); return `<button data-pesce-uid="${e(p.uid)}" aria-pressed="${scelti.has(p.uid)}" style="--r:${Pesca.RARITA[s.rarita].colore}">${Pesca.figura(s, false, p.borgoCattura)}<b>${e(s.nome)}</b><small>Liv. ${p.livello}${dentro ? ' · 🎒' : ''}</small>${Pesca.badge(p.borgoCattura)}<b class="z-prezzo">🪙 ${PesciStore.prezzo(p)}</b></button>`; };
+            const casella = (p, dentro) => { const s = specie(p); return `<button data-pesce-uid="${e(p.uid)}" aria-pressed="${scelti.has(p.uid)}" style="--r:${Pesca.RARITA[s.rarita].colore}">${Pesca.figura(s)}<b>${e(s.nome)}</b><small>Liv. ${p.livello}${dentro ? ' · 🎒' : ''}</small><b class="z-prezzo">🪙 ${PesciStore.prezzo(p)}</b></button>`; };
             corpo.innerHTML = squadra.length + deposito.length < 2
                 ? `<p class="z-niente">${squadra.length ? 'Hai un solo pesce: tienilo con te!<br>Pescane altri e torna a venderli.' : 'Non hai ancora pesci da vendere.<br>Vai alla Spiaggia e pesca!'}</p>`
                 : `<div class="z-box m-box">${deposito.map((p) => casella(p, false)).join('')}${squadra.map((p) => casella(p, true)).join('')}</div><p class="m-nota">🎒 = è nella tua squadra</p>`;
