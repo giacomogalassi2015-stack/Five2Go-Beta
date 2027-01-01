@@ -6,7 +6,7 @@
   "perBustina": 4, "prezzo": 40, "garanzia": 7, "alternativa": 0.35, "animata": 0.25,
   "pesi": { "comune": 52, "non comune": 33, "raro": 12, "leggendario": 3 },
   "ultima": { "non comune": 60, "raro": 32, "leggendario": 8 },
-  "vendita": { "min": 0.6, "max": 1.4, "valore": { "comune": 2, "non comune": 4, "raro": 9, "leggendario": 20, "speciale": 20, "animata": 50 } },
+  "vendita": { "min": 0.6, "max": 1.4, "valore": { "comune": 2, "non comune": 3, "raro": 7, "leggendario": 16, "speciale": 16, "animata": 40 } },
   "animate": ["scorfano", "murena"],
   "alternative": ["occhiata", "scorfano", "murena", "dentice", "grongo", "ricciola", "pesce-luna", "pesce-sciabola"],
   "disegni": {"occhiata*a": "occhiata-lampara", "scorfano*m": "scorfano-vulcano"}

@@ -11,10 +11,10 @@ const Pesca = (() => {
 
     /** Difficoltà e aspetto. zona: ampiezza della tensione giusta; finestra: secondi per ferrare; stanca e recupero: quanto in fretta cede e si avvicina; fiato: strappi prima di un riposo. */
     const RARITA = {
-        comune: { colore: '#5c6670', stelle: 1, zona: 0.42, finestra: 0.8, stanca: 0.11, recupero: 0.125, foga: 1.06, fiato: 2 },
-        'non comune': { colore: '#2f7d4f', stelle: 2, zona: 0.38, finestra: 0.62, stanca: 0.088, recupero: 0.115, foga: 1.05, fiato: 3 },
-        raro: { colore: '#2f6675', stelle: 3, zona: 0.35, finestra: 0.5, stanca: 0.068, recupero: 0.11, foga: 1.04, fiato: 3 },
-        leggendario: { colore: '#b0573a', stelle: 4, zona: 0.32, finestra: 0.42, stanca: 0.052, recupero: 0.105, foga: 1.02, fiato: 4 }
+        comune: { colore: '#5c6670', stelle: 1, zona: 0.445, finestra: 0.86, stanca: 0.11, recupero: 0.125, foga: 1.01, fiato: 2 },
+        'non comune': { colore: '#2f7d4f', stelle: 2, zona: 0.4, finestra: 0.67, stanca: 0.088, recupero: 0.115, foga: 1, fiato: 3 },
+        raro: { colore: '#2f6675', stelle: 3, zona: 0.37, finestra: 0.54, stanca: 0.068, recupero: 0.11, foga: 0.99, fiato: 3 },
+        leggendario: { colore: '#b0573a', stelle: 4, zona: 0.34, finestra: 0.46, stanca: 0.052, recupero: 0.105, foga: 0.97, fiato: 4 }
     };
     const FINESTRA_MINIMA = 0.38; // sotto non ci arriva nessuno
 

@@ -162,7 +162,7 @@ function battutaSentiero(b, s, volto, indietro) {
     const accesso = amore ? (b.id === 'manarola' ? 'È a senso unico da Riomaggiore: da qui non si entra.' : 'Per entrare servono Card e prenotazione.')
         : s.accesso === 'Gratuito' ? 'L\'accesso è gratuito, senza Card.' : 'Serve la Cinque Terre Card, Trekking o Treno. Niente prenotazione.';
     return { volto, testo: [fatica, accesso].filter(Boolean).join(' '),
-        carta: { sentiero: SentieriScene.ha(s.id) && s.id, icona: amore ? '💕' : '🥾', nome: amore ? 'Via dell\'Amore' : t(s.nome), dati: [[`${String(s.km).replace('.', ',')} km`, 'lunghezza'], [durata(s.minuti), 'a piedi'], [`${s.dislivello} m`, 'salita'], [s.difficolta_cai, LIVELLI[s.difficolta_cai] ?? 'difficoltà']] },
+        carta: { icona: amore ? '💕' : '🥾', nome: amore ? 'Via dell\'Amore' : t(s.nome), dati: [[`${String(s.km).replace('.', ',')} km`, 'lunghezza'], [durata(s.minuti), 'a piedi'], [`${s.dislivello} m`, 'salita'], [s.difficolta_cai, LIVELLI[s.difficolta_cai] ?? 'difficoltà']] },
         scelte: [amore && b.id !== 'manarola' && { i: '🎟️', t: 'Come prenoto?', vai: () => battutaAmore(qui, volto) }, s.gpx && link('📡', 'Scarica la traccia', s.gpx, 'File GPX'), link('🚧', 'È aperto?', PARCO, 'Stato ufficiale del Parco'), torna(indietro)] };
 }
 
@@ -265,13 +265,12 @@ function creaDialogo(el, { suFoglio, suScheda, suViaggio, suPesca, suMercato, su
         };
         const gruppo = (g, voci) => (misto ? `<h3 class="d-genere">${GENERI[g][0]} <small>${GENERI[g][1]}</small></h3>` : '') + voci.map(voce).join('');
         el.innerHTML = `<div class="d-corpo">${distintivo}<div class="d-pannello">
-            ${carta ? `<div class="d-carta">${carta.foto ? `<img src="${esc(carta.foto)}" alt="">` : ''}${carta.sentiero ? `<canvas data-sentiero="${esc(carta.sentiero)}" aria-hidden="true"></canvas>` : ''}<i aria-hidden="true">${carta.icona}</i><div><b>${esc(carta.nome)}</b>${carta.sotto ? `<small>${esc(carta.sotto)}</small>` : ''}</div>
+            ${carta ? `<div class="d-carta">${carta.foto ? `<img src="${esc(carta.foto)}" alt="">` : ''}<i aria-hidden="true">${carta.icona}</i><div><b>${esc(carta.nome)}</b>${carta.sotto ? `<small>${esc(carta.sotto)}</small>` : ''}</div>
                 ${carta.dati?.length ? `<ul>${carta.dati.map(([v, e]) => `<li><b>${esc(v)}</b>${esc(e)}</li>`).join('')}</ul>` : ''}${carta.righe ? `<ol>${carta.righe.map(([o, x]) => `<li><b>${esc(o)}</b> ${esc(x)}</li>`).join('')}</ol>` : ''}</div>` : ''}
             <div class="d-fumetto"><img class="d-volto${battuta.volto === 'chicco' ? ' d-chicco' : ''}" src="assets/${disegno}.png?v=ed1d42ff" alt=""><div class="d-parole"><h2 id="dialogo-nome">${esc(nome)}</h2><p class="d-testo" aria-hidden="true"></p><p class="d-voce" aria-live="polite"></p></div></div>
             ${gioco.length + guida.length ? `<div class="d-scelte" hidden>${gruppo('gioco', gioco)}${gruppo('guida', guida)}</div>` : ''}
             <div class="d-piede"><button class="d-avanti" hidden>Avanti ▼</button>${uscite.map((s) => `<button data-n="${scelte.indexOf(s)}" hidden><span aria-hidden="true">${s.i}</span> ${esc(s.t)}</button>`).join('')}</div></div></div>`;
         if (!el.open) el.showModal();
-        el.querySelectorAll('[data-sentiero]').forEach(SentieriScene.avvia);
         fumetto();
     };
 
