@@ -721,7 +721,7 @@
         .chicco-wbubble.bubble-out { animation: chiccoBubbleOut .25s ease forwards; }
         /* Lo scorrimento sta dentro, cosÃ¬ la punta non viene tagliata */
         .chicco-wbubble-body {
-            max-height: min(55vh, calc(100dvh - 172px - 24px));
+            max-height: min(70vh, calc(100dvh - 172px - 24px));
             overflow-y: auto;
             padding: 16px 44px 16px 16px;
         }
@@ -757,6 +757,19 @@
             font-family: Fraunces, Georgia, serif;
             font-size: 14px; line-height: 1.5; color: rgba(38,49,59,.8);
         }
+
+        /* Domanda e pulsanti sotto la curiosita' (usano anche lo spazio sotto la X) */
+        .chicco-invito { margin: 12px -28px 0 0; font-size: 14px; font-weight: 700; line-height: 1.4; }
+        .chicco-invito-btns { margin: 10px -28px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+        .chicco-invito-btns button {
+            flex: 1 1 auto; min-height: 44px; padding: 0 12px;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            border: 1px solid rgba(38,49,59,.18); border-radius: 12px; background: transparent; color: #26313B;
+            font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; touch-action: manipulation;
+        }
+        .chicco-invito-btns .gioca { background: #26313B; border-color: #26313B; color: #F6F2E7; }
+        .chicco-invito-btns .material-icons { font-size: 18px; }
+        .chicco-invito-btns button:focus-visible { outline: 2px solid #C2694A; outline-offset: 2px; }
 
         /* Attesa: tre puntini */
         .chicco-wbubble-loading { display: flex; align-items: center; gap: 4px; min-height: 28px; }

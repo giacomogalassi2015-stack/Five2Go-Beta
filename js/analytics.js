@@ -104,6 +104,8 @@
     prima(window, 'changeLanguage', (l) => azione('cambia_lingua', 'lingua', l));
     prima(window, 'toggleNearMe', () => azione('vicino_a_me', window.currentActiveTable, window._nearMeEnabled ? 'spento' : 'acceso'));
     prima(window, '_submitReport', (tipo, id, nome) => azione('segnalazione', TIPI[tipo] || tipo, nome || id));
+    prima(window, '_chiccoGioca', () => azione('chicco_gioca', 'chicco', 'Gioca'));
+    prima(window, '_chiccoMappa', () => azione('chicco_mappa', 'chicco', 'Esplora la mappa'));
     prima(window, 'apriTrenitalia', () => azione('link_esterno', 'www.trenitalia.com', 'Trenitalia'));
     prima(window.WL, 'toggle', (i) => azione(window.WL.has(i.wl_id) ? 'preferito_tolto' : 'preferito_aggiunto', i.wl_type, i.wl_name));
 

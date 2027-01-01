@@ -1215,10 +1215,10 @@ window.renderServicesGrid = async function() {
           + riga(`window.switchView('treno_card')`, 'train',               'bg-terra text-white', 'Cinque Terre Treno', true))}
 
         ${gruppo(window.t('svc_info'), 'md:grid-cols-2',
-            riga(`renderSimpleList('Numeri_utili')`, 'phone',          'bg-ink/10 text-ink',     window.t('menu_num'))
-          + riga(`renderSimpleList('Farmacie')`,     'local_pharmacy', 'bg-olive/10 text-olive', window.t('menu_pharm'))
+            riga('renderAlloggi()',                  'bed',            'bg-terra/10 text-terra', window.alloggiTitolo())
           + riga('renderBagagli()',                  'luggage',        'bg-sea/10 text-sea',     window.bagagliTitolo())
-          + riga('renderAlloggi()',                  'bed',            'bg-terra/10 text-terra', window.alloggiTitolo()))}
+          + riga(`renderSimpleList('Numeri_utili')`, 'phone',          'bg-ink/10 text-ink',     window.t('menu_num'))
+          + riga(`renderSimpleList('Farmacie')`,     'local_pharmacy', 'bg-olive/10 text-olive', window.t('menu_pharm')))}
 
         <button onclick="renderLegalPage()"
                 class="mx-auto my-3 min-h-[44px] flex items-center gap-2 px-4 text-sm font-semibold text-ink/70 touch-manipulation">
@@ -2290,6 +2290,34 @@ function _stopChiccoTalk() {
     document.getElementById('chicco-fab-wrap')?.classList.remove('chicco-talking');
 }
 
+// Sotto la curiosità Chicco invita a cercare informazioni nel gioco o sulla mappa.
+// Il gioco sta in demo/, copia generata da five2go-app con tools/pubblica_demo.py.
+const _CHICCO_INVITO = {
+    it: ['Cerca informazioni nel nostro gioco sulle Cinque Terre, oppure sulla nostra mappa!', 'Gioca', 'Esplora la mappa'],
+    en: ['Find information in our Cinque Terre game (in Italian) or on our map!', 'Play', 'Explore the map'],
+    fr: ['Trouve des infos dans notre jeu sur les Cinque Terre (en italien) ou sur notre carte !', 'Jouer', 'Explorer la carte'],
+    de: ['Finde Infos in unserem Cinque-Terre-Spiel (auf Italienisch) oder auf unserer Karte!', 'Spielen', 'Karte erkunden'],
+    es: ['Busca información en nuestro juego de Cinque Terre (en italiano) o en nuestro mapa.', 'Jugar', 'Explorar el mapa'],
+    zh: ['在我们的五渔村小游戏（意大利语）或地图上查找信息！', '玩游戏', '探索地图'],
+};
+function _chiccoInvitoHtml() {
+    const [invito, gioca, mappa] = _CHICCO_INVITO[window.currentLang] || _CHICCO_INVITO.en;
+    return `
+        <p class="chicco-invito">${invito}</p>
+        <div class="chicco-invito-btns">
+            <button type="button" class="gioca" onclick="window._chiccoGioca()"><span class="material-icons" aria-hidden="true">sports_esports</span>${gioca}</button>
+            <button type="button" onclick="window._chiccoMappa()"><span class="material-icons" aria-hidden="true">map</span>${mappa}</button>
+        </div>`;
+}
+window._chiccoGioca = function() {
+    try { localStorage.setItem('f2g_demo_ok', '1'); } catch(e) {} // senza, demo/ rimanda alla Home
+    location.href = './demo/#/borgo/riomaggiore'; // col borgo nell'indirizzo il gioco mostra la copertina
+};
+window._chiccoMappa = function() {
+    window._closeChiccoCard();
+    window.switchView('mappa');
+};
+
 window.toggleChicco = async function() {
     if (document.getElementById('chicco-weather-bubble')) { window._closeChiccoCard(); return; }
 
@@ -2349,7 +2377,7 @@ window.toggleChicco = async function() {
         html = '<div class="chicco-wbubble-weather">Dati meteo non disponibili.</div>';
     }
     const bodyEl = document.getElementById('chicco-wbubble-body');
-    if (bodyEl) bodyEl.innerHTML = html;
+    if (bodyEl) bodyEl.innerHTML = html + _chiccoInvitoHtml();
 };
 
 window._closeChiccoCard = function() {
